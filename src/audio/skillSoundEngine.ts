@@ -57,6 +57,49 @@ function playBespokeHeroAudio(
   const isUlt = tier === 'ult';
 
   switch (heroId) {
+    // ---- NEW GODS: Beerus Hakai, Madoka Cosmic Harp, Shinra Adolla, Whis Rewind, Ainz Clock, Saitama Punch, Yuno Wind, Asta Anti-Magic, Mereoleona Roar ----
+    case 'h_sec_beerus': {
+      s.subDrop(160, 28, isUlt ? 0.72 : 0.42, 0.24, 0.04);
+      s.tone(220, isUlt ? 0.5 : 0.28, 'sawtooth', 0.1, 0.02, 58);
+      s.noise(isUlt ? 0.55 : 0.3, 0.14, 0.06, 'lowpass', 1400, 180);
+      return true;
+    }
+    case 'h_sec_madoka':
+    case 'h_myth_whis':
+    case 'h_myth_aqua': {
+      const notes = heroId === 'h_sec_madoka' ? [523, 659, 784, 1046, 1318] : heroId === 'h_myth_whis' ? [880, 784, 659, 988, 1318] : [587, 698, 880, 1174];
+      notes.forEach((f, i) => s.tone(f, isUlt ? 0.26 : 0.16, 'sine', 0.085, i * 0.055));
+      if (isUlt) s.noise(0.4, 0.08, 0.1, 'bandpass', 1800, 3200, 3);
+      return true;
+    }
+    case 'h_sec_shinra':
+    case 'h_myth_mereo': {
+      s.subDrop(190, 42, isUlt ? 0.6 : 0.35, 0.2, 0.03);
+      s.noise(isUlt ? 0.52 : 0.3, 0.15, 0.02, 'bandpass', 650, 2600, 2);
+      s.tone(440, 0.28, 'sawtooth', 0.09, 0.05, 160);
+      return true;
+    }
+    case 'h_myth_saitama': {
+      s.subDrop(240, 24, isUlt ? 0.75 : 0.42, 0.26, 0.02);
+      s.noise(isUlt ? 0.48 : 0.24, 0.18, 0.02, 'lowpass', 1800, 140);
+      return true;
+    }
+    case 'h_myth_ainz': {
+      // Ominous clock chime + dark death resonance
+      [440, 415, 392, 311].forEach((f, i) => s.tone(f, 0.2, 'triangle', 0.085, i * 0.07));
+      s.subDrop(140, 32, isUlt ? 0.68 : 0.4, 0.22, 0.14);
+      return true;
+    }
+    case 'h_myth_yuno':
+    case 'h_myth_asta': {
+      for (let i = 0; i < (isUlt ? 4 : 2); i += 1) {
+        s.noise(0.08, 0.11, i * 0.06, 'bandpass', heroId === 'h_myth_yuno' ? 2200 : 900, heroId === 'h_myth_yuno' ? 3800 : 320, 3);
+        s.tone(heroId === 'h_myth_yuno' ? 680 + i * 110 : 280 - i * 35, 0.12, 'sawtooth', 0.085, i * 0.06);
+      }
+      if (isUlt) s.subDrop(170, 38, 0.48, 0.2, 0.2);
+      return true;
+    }
+
     // ---- GOJO SATORU: Infinity hum, Blue pull, Red repulsion, Hollow Purple! ----
     case 'h_sec_aether': {
       if (isUlt) {

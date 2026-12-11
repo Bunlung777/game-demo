@@ -1,4 +1,10 @@
 import React, { useEffect, useRef } from 'react';
+import {
+  drawBespokePixelSprite,
+  getBespokeSpriteUrl,
+  getLoadedBespokeSprite,
+  getRarityCardBackdrop,
+} from '../data/bespokeSprites';
 import { HERO_MAP } from '../data/heroes';
 import {
   FULLBODY_H,
@@ -36,10 +42,18 @@ export const HeroPortraitCanvas: React.FC<{
   pose = 'idle0',
   transparentBg = false,
 }) => {
-  const pngSrc = transparentBg
-    ? getAnimeFullBodyPngUrl(heroId, visualTier, equipped, pose)
-    : getAnimePortraitPngUrl(heroId, visualTier, equipped, pose);
-  const heroName = HERO_MAP[heroId]?.name ?? heroId;
+  const hero = HERO_MAP[heroId];
+  const bespokeUrl = getBespokeSpriteUrl(heroId);
+  const pngSrc = bespokeUrl
+    ? bespokeUrl
+    : transparentBg
+      ? getAnimeFullBodyPngUrl(heroId, visualTier, equipped, pose)
+      : getAnimePortraitPngUrl(heroId, visualTier, equipped, pose);
+  const heroName = hero?.name ?? heroId;
+  const bespokeBackdrop =
+    bespokeUrl && !transparentBg
+      ? getRarityCardBackdrop(hero?.rarity, hero?.appearance.auraColor)
+      : undefined;
 
   return (
     <img
@@ -53,6 +67,9 @@ export const HeroPortraitCanvas: React.FC<{
         width: size,
         height: size,
         borderColor,
+        background: bespokeBackdrop,
+        imageRendering: 'pixelated',
+        objectFit: 'contain',
       }}
     />
   );
@@ -107,16 +124,47 @@ export const HeroPreviewCanvas: React.FC<{
 
     let rafId = 0;
     let lastPose: HeroPose | null = null;
-    const render = (now: number) => {
-      const pose: HeroPose =
-        fixedPose ?? (Math.floor((now / 1000) * 2.4) % 2 === 0 ? 'idle0' : 'idle1');
-      if (pose !== lastPose) {
-        lastPose = pose;
-        ctx.clearRect(0, 0, FULLBODY_W, FULLBODY_H);
-        ctx.imageSmoothingEnabled = false;
+    let lastUsedBespoke = false;
+    let alive = true;
+    const hero = HERO_MAP[heroId];
 
+    const drawFrame = (pose: HeroPose) => {
+      ctx.clearRect(0, 0, FULLBODY_W, FULLBODY_H);
+      ctx.imageSmoothingEnabled = false;
+
+      const bespokeImg = getLoadedBespokeSprite(heroId, () => {
+        if (!alive) return;
+        lastPose = null;
+        if (fixedPose) drawFrame(fixedPose);
+      });
+
+      if (bespokeImg) {
+        lastUsedBespoke = true;
+        drawBespokePixelSprite(
+          ctx,
+          bespokeImg,
+          0,
+          0,
+          FULLBODY_W,
+          pose,
+          hero?.appearance.auraColor ?? '#a855f7',
+          hero?.rarity === 'secret'
+        );
+      } else {
+        lastUsedBespoke = false;
         const sprite = getAnimeFullBodyCanvas(heroId, visualTier, equipped, pose);
         ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H);
+      }
+    };
+
+    const render = (now: number) => {
+      if (!alive) return;
+      const pose: HeroPose =
+        fixedPose ?? (Math.floor((now / 1000) * 2.4) % 2 === 0 ? 'idle0' : 'idle1');
+      const bespokeReady = Boolean(getLoadedBespokeSprite(heroId));
+      if (pose !== lastPose || bespokeReady !== lastUsedBespoke) {
+        lastPose = pose;
+        drawFrame(pose);
       }
       if (!fixedPose) {
         rafId = requestAnimationFrame(render);
@@ -124,7 +172,10 @@ export const HeroPreviewCanvas: React.FC<{
     };
 
     rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+    };
   }, [equipped, fixedPose, heroId, transparentBg, visualTier]);
 
   return (

@@ -402,6 +402,88 @@ export const BESPOKE_HERO_SKILLS: Record<string, SkillDef[]> = {
     { name: 'จิตวิญญาณอวตาร อัลตร้าอินสติงต์', targetType: 'single_enemy', dmg: 2.55, buffInvincible: 1, buffCounter: 2, gainStack: 2, stackLabel: 'อัตนิยม', mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#67e8f9' },
     { name: 'ไม้ตายตำนาน: อัลตร้า คาเมฮาเมฮ่า', targetType: 'all_enemies', dmg: 4.05, consumeStacks: true, defBreak: 2, gaugeReduce: 35, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#e0f2fe' },
   ]),
+
+  // ======================== 10 GOD / DEITY-TIER HEROES (3 SECRET + 7 MYTHIC) ========================
+
+  // ULTIMATE MADOKA (SECRET healer — เทพีซัพสูงสุด: ชุบชีวิต + ล้างดีบัฟ + อมตะทีม + ดึงเกจ/ULT)
+  h_sec_madoka: makeKit('madoka', [
+    { name: 'ศรแสงแห่งความหวัง', targetType: 'single_enemy', dmg: 1.35, gaugeReduce: 25, teamMp: 12, playstyleTag: 'เทพีซัพสูงสุด · ชุบชีวิต + อมตะทีม 2T + เติม ULT/เกจ', mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 30, vfx: 'judgment', color: '#f9a8d4' },
+    { name: 'กฎแห่งวัฏจักรชำระล้าง', targetType: 'all_allies', cleanse: true, heal: 2.35, shield: 1.55, teamMp: 28, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'heal', color: '#fbcfe8' },
+    { name: 'ธนูอวยพรแห่งนิรันดร์', targetType: 'all_allies', teamGauge: 45, teamUlt: 35, buffAtk: 3, buffCrit: 3, buffSpd: 3, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'buff', color: '#ffd166' },
+    { name: 'ไม้ตายเทพเจ้า: คำอธิษฐานเหนือกาลเวลา', targetType: 'all_allies', revive: true, cleanse: true, heal: 3.6, shield: 2.2, buffInvincible: 2, teamUlt: 25, mpCost: 0, mpGain: 28, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#f472b6' },
+  ]),
+
+  // LORD BEERUS (SECRET mage — 4/4 ALL_ENEMIES: เทพทำลายล้างลบทั้งสนาม)
+  h_sec_beerus: makeKit('beerus', [
+    { name: 'ดีดนิ้วทำลายล้าง', targetType: 'all_enemies', dmg: 1.15, defBreak: 2, gainStack: 1, stackLabel: 'ฮาไค', playstyleTag: 'เทพทำลายล้าง AoE 100% · เกราะแตก + เจาะเกราะ + ลบสสารหมู่', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'void_hole', color: '#c084fc' },
+    { name: 'ทรงกลมพลังทำลายล้าง ฮาไค', targetType: 'all_enemies', dmg: 2.15, armorPierce: 0.65, mark: 2, gainStack: 2, stackLabel: 'ฮาไค', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'void_hole', color: '#a855f7' },
+    { name: 'พิโรธแห่งเทพเจ้าจักรวาลที่เจ็ด', targetType: 'all_enemies', dmg: 2.35, hits: 3, burn: 2, gaugeReduce: 30, gainStack: 2, stackLabel: 'ฮาไค', mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'judgment', color: '#e879f9' },
+    { name: 'ไม้ตายเทพเจ้า: มหาฮาไค ลบสสารจักรวาล', targetType: 'all_enemies', dmg: 4.45, consumeStacks: true, executeBonus: 0.5, armorPierce: 0.82, defBreak: 3, stun: 0.45, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#d946ef' },
+  ]),
+
+  // SHINRABANSHOMAN (SECRET mage — 4/4 ALL_ENEMIES: เทพเพลิงความเร็วแสง + จุดระเบิด + เทิร์นเสริม)
+  h_sec_shinra: makeKit('shinra', [
+    { name: 'ลูกเตะความเร็วแสง อะโดลล่า', targetType: 'all_enemies', dmg: 1.12, spdScale: 1.5, burn: 2, gainStack: 1, stackLabel: 'อะโดลล่า', playstyleTag: 'เทพเพลิงความเร็วแสง AoE 100% · จุดระเบิดไฟ + เทิร์นเสริม', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'fire_rain', color: '#fb923c' },
+    { name: 'ปีกสุริยันผลาญมิติ', targetType: 'all_enemies', dmg: 2.05, hits: 2, burn: 3, detonate: true, gainStack: 2, stackLabel: 'อะโดลล่า', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'dragon_breath', color: '#f97316' },
+    { name: 'เร่งเวลาเหนือกฎฟิสิกส์', targetType: 'all_enemies', dmg: 1.85, spdScale: 1.8, gaugeReduce: 35, extraTurn: true, gainStack: 1, stackLabel: 'อะโดลล่า', mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'divine_beam', color: '#fde047' },
+    { name: 'ไม้ตายเทพเจ้า: ปฐมกาลเพลิงสร้างโลก บันโชแมน', targetType: 'all_enemies', dmg: 4.35, hits: 4, consumeStacks: true, detonate: true, burn: 3, armorPierce: 0.72, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#fbbf24' },
+  ]),
+
+  // WHIS (MYTHIC healer — เทวดาย้อนเวลา: ชุบชีวิตบน S2 + ดึงเกจสูงสุด + เติม ULT 40%)
+  h_myth_whis: makeKit('whis', [
+    { name: 'คทาเทวดาสกัดจุด', targetType: 'single_enemy', dmg: 1.25, stun: 0.5, gaugeReduce: 30, playstyleTag: 'เทวดาย้อนเวลา · ชุบชีวิต S2 + ดึงเกจ 50% + เติม ULT 40%', mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 30, vfx: 'judgment', color: '#7dd3fc' },
+    { name: 'ย้อนเวลากาลจักรวาล 3 นาที', targetType: 'all_allies', revive: true, cleanse: true, heal: 2.15, shield: 1.3, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'heal', color: '#38bdf8' },
+    { name: 'ฝึกฝนอัตนิยมสมบูรณ์แบบ', targetType: 'all_allies', teamGauge: 40, teamMp: 30, buffSpd: 3, buffAtk: 3, buffCrit: 2, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#bae6fd' },
+    { name: 'ไม้ตายเทพ: เทวบัญชาเหนือห้วงเวลา', targetType: 'all_allies', revive: true, cleanse: true, heal: 3.1, teamGauge: 50, teamUlt: 40, buffInvincible: 1, mpCost: 0, mpGain: 26, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#7dd3fc' },
+  ]),
+
+  // AQUA (MYTHIC healer — เทพีสายน้ำ: ล้างดีบัฟ + ชุบชีวิต + บัฟทีมเต็มระบบ)
+  h_myth_aqua: makeKit('aqua', [
+    { name: 'หมัดเทพี ก๊อดโบลว์', targetType: 'single_enemy', dmg: 1.25, defBreak: 2, atkDown: 2, playstyleTag: 'เทพีสายน้ำ · ล้างดีบัฟ + บัฟทีมครบ 3 ค่า + มหาวารีชุบชีวิต', mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 28, vfx: 'blizzard', color: '#38bdf8' },
+    { name: 'เซเคร็ด เทิร์น อันเดด ชำระล้าง', targetType: 'all_allies', cleanse: true, heal: 2.2, teamMp: 26, shield: 1.15, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#67e8f9' },
+    { name: 'พรเทพีแห่งวารีสวรรค์', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, buffSpd: 3, teamGauge: 32, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#0ea5e9' },
+    { name: 'ไม้ตายเทพ: เซเคร็ด เรเซอร์เรกชัน มหาวารี', targetType: 'all_allies', revive: true, cleanse: true, heal: 3.35, shield: 1.75, teamUlt: 30, mpCost: 0, mpGain: 26, ultCost: 100, ultGain: 0, vfx: 'blizzard', color: '#38bdf8' },
+  ]),
+
+  // SAITAMA (MYTHIC tank — แทงก์อมตะยั่วยุ + สวนหมัดแรงตามค่าโล่ + หมัดซีเรียสเจาะเกราะ 80%)
+  h_myth_saitama: makeKit('saitama', [
+    { name: 'หมัดธรรมดาต่อเนื่อง', targetType: 'single_enemy', dmg: 1.45, shieldScale: true, atkDown: 2, playstyleTag: 'แทงก์อมตะไร้รอยขีดข่วน · ยั่วยุ + สวนหมัดแรงตามค่าโล่', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#fde047' },
+    { name: 'ยืนรับการโจมตีหน้าตาย', targetType: 'all_allies', shield: 2.05, buffTaunt: 3, buffCounter: 3, buffInvincible: 1, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'shield', color: '#facc15' },
+    { name: 'หมัดจริงจังสะเทือนพสุธา', targetType: 'all_enemies', dmg: 2.05, shieldScale: true, stun: 0.65, atkDown: 2, gaugeReduce: 35, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'judgment', color: '#ef4444' },
+    { name: 'ไม้ตายเทพ: หมัดซีเรียสผ่าเมฆา', targetType: 'all_enemies', dmg: 3.35, shieldScale: true, armorPierce: 0.8, stun: 0.75, shield: 1.6, buffCounter: 2, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#fde047' },
+  ]),
+
+  // AINZ OOAL GOWN (MYTHIC mage — 4/4 ALL_ENEMIES: พิษ/เผา/เลือดไหล + จุดระเบิด + พิพากษาความตาย)
+  h_myth_ainz: makeKit('ainz', [
+    { name: 'กราสป์ ฮาร์ต บีบหัวใจหมู่', targetType: 'all_enemies', dmg: 1.08, poison: 2, atkDown: 2, gainStack: 1, stackLabel: 'ความตาย', playstyleTag: 'จอมเวทอภิมหาเวท AoE 100% · พิษ/เผา/เลือดไหล + จุดระเบิด', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'void_hole', color: '#a855f7' },
+    { name: 'ฟอลเลน ดาวน์ มหาเวทระดับสิบ', targetType: 'all_enemies', dmg: 2.15, hits: 2, burn: 2, defBreak: 2, gainStack: 2, stackLabel: 'ความตาย', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'divine_beam', color: '#fbbf24' },
+    { name: 'อัญเชิญลูกแกะทมิฬแห่งความมืด', targetType: 'all_enemies', dmg: 2.0, poison: 3, bleed: 2, detonate: true, gaugeReduce: 25, gainStack: 2, stackLabel: 'ความตาย', mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#7e22ce' },
+    { name: 'ไม้ตายเทพ: เป้าหมายแห่งทุกชีวิตคือความตาย', targetType: 'all_enemies', dmg: 4.1, consumeStacks: true, perDebuff: 0.28, detonate: true, armorPierce: 0.72, stun: 0.5, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#fbbf24' },
+  ]),
+
+  // YUNO SPIRIT DIVE (MYTHIC mage — 4/4 ALL_ENEMIES: จอมเวทวายุความเร็วสูง ผลักเกจ + เจาะเกราะ)
+  h_myth_yuno: makeKit('yuno', [
+    { name: 'คมหอกสายลม เซเฟอร์', targetType: 'all_enemies', dmg: 1.1, spdScale: 1.5, gainStack: 1, stackLabel: 'ภูตลม', playstyleTag: 'จอมเวทวายุความเร็วสูง AoE 100% · ผลักเกจ + เจาะเกราะ', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'thunder', color: '#4ade80' },
+    { name: 'พายุขวานวายุ สปิริต ออฟ โบเรียส', targetType: 'all_enemies', dmg: 2.15, hits: 3, defBreak: 2, spdScale: 1.6, gainStack: 2, stackLabel: 'ภูตลม', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blade_dance', color: '#22c55e' },
+    { name: 'ดาราจักรสี่ใบโคลเวอร์กวาดนภา', targetType: 'all_enemies', dmg: 2.1, gaugeReduce: 35, mark: 2, armorPierce: 0.58, gainStack: 2, stackLabel: 'ภูตลม', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'judgment', color: '#86efac' },
+    { name: 'ไม้ตายเทพ: เซนต์ สปิริต ออฟ โบเรียส', targetType: 'all_enemies', dmg: 4.15, hits: 4, consumeStacks: true, spdScale: 1.8, armorPierce: 0.7, gaugeReduce: 40, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#4ade80' },
+  ]),
+
+  // ASTA DEVIL UNION (MYTHIC tank — แทงก์แอนตี้เมจิก: ยั่วยุ + อมตะ + สวนกลับ + เกราะแตกหมู่)
+  h_myth_asta: makeKit('asta', [
+    { name: 'ฟาดดาบทำลายเวท เดม่อนสเลเยอร์', targetType: 'single_enemy', dmg: 1.4, shieldScale: true, defBreak: 2, atkDown: 2, playstyleTag: 'แทงก์แอนตี้เมจิก · ยั่วยุ + อมตะ + สวนกลับเจาะเกราะ', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#ef4444' },
+    { name: 'เกราะปีศาจยูเนียน ลบล้างมนตรา', targetType: 'all_allies', shield: 1.95, buffTaunt: 3, buffCounter: 3, buffInvincible: 1, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'shield', color: '#dc2626' },
+    { name: 'คลื่นแอนตี้เมจิก แบล็คเฮอริเคน', targetType: 'all_enemies', dmg: 1.95, shieldScale: true, atkDown: 2, gaugeReduce: 30, stun: 0.55, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#991b1b' },
+    { name: 'ไม้ตายเทพ: อินฟินิท สแลช อีควิน็อกซ์', targetType: 'all_enemies', dmg: 3.2, shieldScale: true, armorPierce: 0.78, defBreak: 3, shield: 1.55, buffTaunt: 2, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ef4444' },
+  ]),
+
+  // MEREOLEONA VERMILLION (MYTHIC striker — S1-S3 SINGLE + ULT AoE: นักรบคลั่งหมัดเพลิง 5 ฮิต)
+  h_myth_mereo: makeKit('mereo', [
+    { name: 'หมัดราชสีห์เพลิง คาลิดัส บราเคียม', targetType: 'single_enemy', dmg: 1.42, hits: 2, burn: 2, gainStack: 1, stackLabel: 'ราชสีห์เพลิง', playstyleTag: 'นักรบคลั่งหมัดเพลิง · เผาไหม้ + เคาน์เตอร์ + เทิร์นเสริม -> ULT หมู่', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'fire_rain', color: '#f97316' },
+    { name: 'หมัดอัคคีทะลวงเกราะ ซีโร่', targetType: 'single_enemy', dmg: 2.55, hits: 4, burn: 3, detonate: true, armorPierce: 0.58, gainStack: 2, stackLabel: 'ราชสีห์เพลิง', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'dragon_breath', color: '#ef4444' },
+    { name: 'จิตวิญญาณเพลิงอมตะ เฮลไฟร์ อินคาร์เนต', targetType: 'single_enemy', dmg: 2.3, berserk: 0.65, buffCounter: 2, lifesteal: 0.3, extraTurn: true, gainStack: 2, stackLabel: 'ราชสีห์เพลิง', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'fire_rain', color: '#fbbf24' },
+    { name: 'ไม้ตายเทพ: เพอร์กาทอรี คาลิดัส บราเคียม', targetType: 'all_enemies', dmg: 4.15, hits: 5, consumeStacks: true, detonate: true, berserk: 0.55, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#f97316' },
+  ]),
 };
 
 // ============================================================================

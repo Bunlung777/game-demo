@@ -671,6 +671,166 @@ function renderBespokeHeroVfx(v: SkillVfxContext, vp: number): boolean {
   const isS2 = skillTier === 's2';
 
   switch (heroId) {
+    // ---- NEW GOD 1. LORD BEERUS: Hakai Violet Erasure Orb & Destruction Nova ----
+    case 'h_sec_beerus': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const orbX = actorCenter.x + (primaryTarget.x - actorCenter.x) * easeOutCubic(Math.min(1, vp * 1.4));
+      const orbY = actorCenter.y - 16 + (primaryTarget.y - (actorCenter.y - 16)) * easeOutCubic(Math.min(1, vp * 1.4));
+      const r = isUlt ? 24 + easeOutExpo(vp) * 86 : 16 + easeOutExpo(vp) * 44;
+      const g = ctx.createRadialGradient(orbX, orbY, 2, orbX, orbY, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.32, '#e879f9');
+      g.addColorStop(0.7, '#7e22ce');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, r, 0, Math.PI * 2);
+      ctx.fill();
+      drawMagicCircle(ctx, orbX, orbY, r * 0.88, r * 0.88, vp * 7, '#d946ef', '#ffffff', 8);
+      if (isUlt || isS3) {
+        for (const tc of targetCenters) {
+          drawFractalLightning(ctx, orbX, orbY, tc.x, tc.y, 7, 18, '#e879f9', 3, Math.floor(vp * 28), 3);
+        }
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 2. ULTIMATE MADOKA: Cosmic Rose Bow Beam & Starlight Petals ----
+    case 'h_sec_madoka': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      drawMagicCircle(ctx, actorCenter.x, actorCenter.y + 12, 36 + vp * 30, 14 + vp * 10, vp * 4, '#f9a8d4', '#fff1f2', 8);
+      if (isUlt || isS3) {
+        for (const tc of targetCenters) {
+          drawEnergyBeam(ctx, tc.x, 0, tc.x, tc.y + 24, isUlt ? 28 : 16, '#ec4899', '#fbcfe8', '#ffffff', vp, 5);
+          drawAnimeStarburst(ctx, tc.x, tc.y - 10, (isUlt ? 34 : 22) * (1 - vp * 0.35), 10, vp * 4, '#f472b6', '#ffffff');
+        }
+      } else {
+        drawEnergyBeam(ctx, actorCenter.x + 26, actorCenter.y - 6, primaryTarget.x, primaryTarget.y, 16, '#f472b6', '#fbcfe8', '#ffffff', vp, 4);
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 3. SHINRABANSHOMAN: Adolla Solar Wings & Supernova Kick ----
+    case 'h_sec_shinra': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      drawEnergyBeam(ctx, actorCenter.x + 18, actorCenter.y, ARENA_W + 20, primaryTarget.y, isUlt ? 46 : 26, '#dc2626', '#f97316', '#fef08a', vp, 8);
+      for (const tc of targetCenters) {
+        drawAnimeStarburst(ctx, tc.x, tc.y, (isUlt ? 54 : 32) * easeOutExpo(vp), 12, vp * 9, '#fb923c', '#ffffff');
+        drawCrossSlash(ctx, tc.x - 42, tc.y - 36, tc.x + 42, tc.y + 36, 12 * (1 - vp * 0.4), '#fbbf24', '#ffffff');
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 4. WHIS: Temporal Rewind Concentric Angel Rings ----
+    case 'h_myth_whis': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const cx = isUlt || isS2 || isS3 ? actorCenter.x + 40 : primaryTarget.x;
+      const cy = isUlt || isS2 || isS3 ? actorCenter.y - 10 : primaryTarget.y;
+      drawMagicCircle(ctx, cx, cy, 24 + easeOutExpo(vp) * 86, 24 + easeOutExpo(vp) * 86, -vp * 8, '#38bdf8', '#e0f2fe', 12);
+      drawMagicCircle(ctx, cx, cy, 18 + easeOutExpo(vp) * 58, 18 + easeOutExpo(vp) * 58, vp * 6, '#bae6fd', '#ffffff', 6);
+      for (const tc of targetCenters) {
+        drawAnimeStarburst(ctx, tc.x, tc.y - 12, 26 * (1 - vp * 0.3), 8, -vp * 5, '#7dd3fc', '#ffffff');
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 5. AQUA: Sacred Resurrection Water Pillar ----
+    case 'h_myth_aqua': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const tc of targetCenters) {
+        drawEnergyBeam(ctx, tc.x, tc.y + 32, tc.x, 0, isUlt ? 34 : 20, '#0284c7', '#38bdf8', '#e0f2fe', vp, 6);
+        drawMagicCircle(ctx, tc.x, tc.y + 18, 28 + vp * 16, 10 + vp * 6, vp * 5, '#38bdf8', '#ffffff', 6);
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 6. SAITAMA: Serious Punch Shockwave Cone ----
+    case 'h_myth_saitama': {
+      if (isUlt || isS3) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const sx = actorCenter.x + 26;
+        const sy = actorCenter.y - 4;
+        drawEnergyBeam(ctx, sx, sy, ARENA_W + 40, sy, isUlt ? 64 : 38, '#ef4444', '#facc15', '#ffffff', vp, 9);
+        for (const tc of targetCenters) {
+          drawAnimeStarburst(ctx, tc.x, tc.y, (isUlt ? 62 : 36) * easeOutExpo(vp), 14, vp * 3, '#fde047', '#ffffff');
+        }
+        ctx.restore();
+        return true;
+      }
+      return false;
+    }
+
+    // ---- NEW GOD 7. AINZ OOAL GOWN: Golden Clock & The Goal of All Life is Death ----
+    case 'h_myth_ainz': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const cx = primaryTarget.x;
+      const cy = primaryTarget.y - 14;
+      drawMagicCircle(ctx, cx, cy, 28 + easeOutExpo(vp) * (isUlt ? 94 : 52), 28 + easeOutExpo(vp) * (isUlt ? 94 : 52), vp * 4, '#fbbf24', '#c084fc', 12);
+      if (isUlt || isS2) {
+        drawEnergyBeam(ctx, cx, 0, cx, cy + 36, isUlt ? 48 : 30, '#581c87', '#a855f7', '#fef08a', vp, 7);
+      }
+      for (const tc of targetCenters) {
+        drawFractalLightning(ctx, cx, cy - 44, tc.x, tc.y, 6, 16, '#c084fc', 2.8, Math.floor(vp * 24), 3);
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 8. YUNO SPIRIT DIVE: Boreas Wind Halberd & Emerald Cyclone ----
+    case 'h_myth_yuno': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      drawEnergyBeam(ctx, actorCenter.x + 24, actorCenter.y - 8, ARENA_W + 20, primaryTarget.y, isUlt ? 42 : 24, '#15803d', '#4ade80', '#ecfdf5', vp, 7);
+      for (const tc of targetCenters) {
+        drawCrossSlash(ctx, tc.x - 46, tc.y - 44, tc.x + 46, tc.y + 44, 14 * (1 - vp * 0.35), '#4ade80', '#ffffff');
+        drawMagicCircle(ctx, tc.x, tc.y + 16, 26 + vp * 22, 10 + vp * 8, vp * 9, '#22c55e', '#ffffff', 4);
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 9. ASTA DEVIL UNION: Crimson-Black Anti-Magic Equinox X-Slash ----
+    case 'h_myth_asta': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const tc of targetCenters) {
+        drawCrossSlash(ctx, tc.x - 56, tc.y - 48, tc.x + 56, tc.y + 48, (isUlt ? 18 : 12) * (1 - vp * 0.35), '#dc2626', '#18181b');
+        drawCrossSlash(ctx, tc.x + 56, tc.y - 48, tc.x - 56, tc.y + 48, (isUlt ? 18 : 12) * (1 - vp * 0.35), '#ef4444', '#fecaca');
+        if (isUlt || isS3) {
+          drawFractalLightning(ctx, actorCenter.x + 20, actorCenter.y, tc.x, tc.y, 7, 20, '#ef4444', 3.2, Math.floor(vp * 26), 3);
+        }
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // ---- NEW GOD 10. MEREOLEONA: Purgatory Calidus Brachium Lion Fists ----
+    case 'h_myth_mereo': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const tc of targetCenters) {
+        drawAnimeStarburst(ctx, tc.x, tc.y, (isUlt ? 58 : 34) * easeOutExpo(vp), 10, vp * 8, '#ea580c', '#fef08a');
+        drawCrossSlash(ctx, tc.x - 44, tc.y - 26, tc.x + 44, tc.y + 26, 14 * (1 - vp * 0.4), '#f97316', '#ffffff');
+      }
+      if (isUlt) {
+        drawEnergyBeam(ctx, actorCenter.x + 20, actorCenter.y, ARENA_W + 20, primaryTarget.y, 44, '#b91c1c', '#f97316', '#fef08a', vp, 8);
+      }
+      ctx.restore();
+      return true;
+    }
+
     // ---- 1. GOJO SATORU: Blue + Red -> HOLLOW PURPLE ----
     case 'h_sec_aether': {
       if (isUlt) {

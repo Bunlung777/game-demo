@@ -28,14 +28,14 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     id: 'hero_standard',
     kind: 'hero',
     isLimited: false,
-    name: 'ตู้ฮีโร่ถาวร (อนิเมะ Pixel RPG 100 ตัว)',
+    name: 'ตู้ฮีโร่ถาวร (อนิเมะ Pixel RPG 110 ตัว + เทพเจ้า 10 ตัว)',
     subtitle:
-      'รวมฮีโร่อนิเมะเต็มตัว Pixel Art 96x96 ชื่อดัง โซโล ซาสึเกะ ทันจิโร่ เอสคานอร์ + ตัวลับ 0.05% โกโจ/อิทาจิ/ลูฟี่/นารูโตะ/อิจิโกะ!',
+      'รวมฮีโร่เทพเจ้าอนิเมะ 32-bit 128x128 ท่านบีรุส มาโดกะ ชินระ วิส อควา ไซตามะ ไอนซ์ ยูโน่ แอสต้า เมเรโอเลโอน่า + ตัวลับ 0.05%!',
     tag: 'ฮีโร่ถาวร',
     accentColor: '#ff4d8d',
     bgGradient: 'linear-gradient(135deg, #3e113d 0%, #1d143d 100%)',
     rateUpSlots: [],
-    featuredIds: ['h_sec_nyx', 'h_phoenixia', 'h_chronos'],
+    featuredIds: ['h_sec_beerus', 'h_sec_madoka', 'h_myth_ainz', 'h_myth_saitama'],
   },
   {
     id: 'gear_limited',

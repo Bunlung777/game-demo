@@ -1,3 +1,8 @@
+import {
+  drawBespokePixelSprite,
+  getLoadedBespokeSprite,
+  preloadAllBespokeSprites,
+} from './bespokeSprites';
 import { HERO_MAP } from './heroes';
 import { GEAR_MAP } from './items';
 import {
@@ -330,14 +335,30 @@ export function drawHeroPaperDoll(
     ctx.restore();
   }
 
-  // Strict Nearest-Neighbor 96x96 Full-Body Pixel Art Draw!
+  // Strict Nearest-Neighbor 128x128 Full-Body Pixel Art Draw!
+  preloadAllBespokeSprites();
+  const bespokeImg = getLoadedBespokeSprite(heroId);
+  if (bespokeImg) {
+    drawBespokePixelSprite(
+      ctx,
+      bespokeImg,
+      drawX,
+      drawY,
+      drawSize,
+      pose,
+      heroDef.appearance.auraColor,
+      heroDef.rarity === 'secret'
+    );
+    return;
+  }
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H, drawX, drawY, drawSize, drawSize);
   ctx.restore();
 }
 
-/** Strict 96x96 Nearest-Neighbor Full-Body Anime Pixel RPG Sprite Draw Helper */
+/** Strict 128x128 Nearest-Neighbor Full-Body Anime Pixel RPG Sprite Draw Helper */
 export function drawHeroPortrait(
   ctx: CanvasRenderingContext2D,
   heroId: string,
@@ -345,9 +366,24 @@ export function drawHeroPortrait(
   equipped: Record<GearSlot, string | null>,
   size: number
 ): void {
-  const sprite = getAnimePortraitCanvas(heroId, visualTier, equipped);
+  const heroDef = HERO_MAP[heroId];
+  const bespokeImg = getLoadedBespokeSprite(heroId);
   ctx.clearRect(0, 0, size, size);
   ctx.imageSmoothingEnabled = false;
+  if (bespokeImg && heroDef) {
+    drawBespokePixelSprite(
+      ctx,
+      bespokeImg,
+      0,
+      0,
+      size,
+      'idle0',
+      heroDef.appearance.auraColor,
+      heroDef.rarity === 'secret'
+    );
+    return;
+  }
+  const sprite = getAnimePortraitCanvas(heroId, visualTier, equipped);
   ctx.drawImage(sprite, 0, 0, PORTRAIT_W, PORTRAIT_H, 0, 0, size, size);
 }
 

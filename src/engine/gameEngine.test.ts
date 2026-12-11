@@ -286,10 +286,10 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(enhanced.ownedRunes[r1.id].enhanceLevel).toBe(1);
   });
 
-  it('has 100 heroes, zero pets, exact 0.05% secret rate, Limited vs Standard pools, Signature Weapon effects, and Featured Event', () => {
-    // 1. Exactly 100 unique heroes & zero pets!
-    expect(HERO_ROSTER).toHaveLength(100);
-    expect(new Set(HERO_ROSTER.map((h) => h.id)).size).toBe(100);
+  it('has 110 heroes (including 10 God heroes), zero pets, exact 0.05% secret rate, Limited vs Standard pools, Signature Weapon effects, and Featured Event', () => {
+    // 1. Exactly 110 unique heroes & zero pets!
+    expect(HERO_ROSTER).toHaveLength(110);
+    expect(new Set(HERO_ROSTER.map((h) => h.id)).size).toBe(110);
     expect(ALL_SLOTS).toEqual(['weapon', 'offhand', 'hat', 'armor', 'wings']);
     expect(GEAR_ITEMS.every((g) => (g.slot as string) !== 'pet')).toBe(true);
 
@@ -554,13 +554,13 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(RARITY_ORDER[hundred!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.mythic);
   });
 
-  it('gives every single one of the 100 heroes 4 completely unique skills (400 unique skill names and IDs)', () => {
+  it('gives every single one of the 110 heroes 4 completely unique skills (440 unique skill names and IDs)', () => {
     const allSkills = HERO_ROSTER.flatMap((h) =>
       h.skills.map((s) => ({ heroId: h.id, heroName: h.name, id: s.id, name: s.name }))
     );
-    expect(HERO_ROSTER).toHaveLength(100);
+    expect(HERO_ROSTER).toHaveLength(110);
     expect(HERO_ROSTER.every((h) => h.skills.length === 4)).toBe(true);
-    expect(allSkills).toHaveLength(400);
+    expect(allSkills).toHaveLength(440);
 
     // Check zero duplicate skill IDs
     const idCounts = new Map<string, string[]>();
@@ -730,7 +730,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(battle.allies.every((a) => (a.invincibleTurns ?? 0) >= 1)).toBe(true);
   });
 
-  it('enforces strict RPG role separation across all 100 heroes (DPS deals damage, Tank shields/taunts, Healer buffs/heals)', () => {
+  it('enforces strict RPG role separation across all 110 heroes (DPS deals damage, Tank shields/taunts, Healer buffs/heals)', () => {
     const violations: string[] = [];
 
     for (const hero of HERO_ROSTER) {
