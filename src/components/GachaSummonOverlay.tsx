@@ -622,7 +622,14 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
                             <span className="badge-up">+1 เศษ★</span>
                           )}
                         </div>
-                        <HeroPreviewCanvas heroId={h.id} visualTier={0} equipped={emptySlotRecord()} size={54} />
+                        <HeroPortraitCanvas
+                          heroId={h.id}
+                          visualTier={h.rarity === 'secret' ? 3 : h.rarity === 'mythic' ? 2 : 0}
+                          equipped={emptySlotRecord()}
+                          size={56}
+                          className="codex-portrait-canvas"
+                          borderColor={rMeta.border}
+                        />
                         <div className="ten-item-name">{h.name}</div>
                         <small className="ten-slot-label">{h.title}</small>
                       </div>

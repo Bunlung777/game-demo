@@ -1,3 +1,4 @@
+import { drawAnimeHeroPortrait, getAnimePortraitSpec } from './animePortraits';
 import { HERO_MAP } from './heroes';
 import { GEAR_MAP } from './items';
 import { makeRamp, PixelBuffer, shadeColor } from './pixelBuffer';
@@ -310,6 +311,49 @@ function paintDistinctHeroHeadAndFace(
   if (profile.faceAccent === 'bandana') {
     b.rect(11, 8 + bob, 10, 2, app.trim);
     b.line(10, 9 + bob, 7, 11 + bob, app.trim, 1);
+  }
+
+  // Mirror Iconic Anime Accessories onto the 32x36 In-Battle Sprite too!
+  const animeSpec = getAnimePortraitSpec(heroDef);
+  const hasAnimeAcc = (a: string) => animeSpec.accessory === a || animeSpec.accessory2 === a;
+
+  if (animeSpec.eyes === 'blindfold_peek') {
+    // Gojo-style black blindfold + glowing cyan peek pixel!
+    b.rect(12, 9 + bob, 8, 3, '#141224');
+    b.rect(18, 10 + bob, 2, 2, animeSpec.altEyeColor);
+  } else if (animeSpec.eyes === 'eyepatch_cool') {
+    b.rect(13, 10 + bob, 3, 2, '#181226');
+  } else if (animeSpec.eyes === 'anime_glasses') {
+    b.line(12, 10 + bob, 20, 10 + bob, '#e2e8f0', 1);
+  }
+
+  if (hasAnimeAcc('kitsune_ears')) {
+    b.tri(11, 8 + bob, 10, 3 + bob, 14, 6 + bob, app.hair, true);
+    b.tri(21, 8 + bob, 22, 3 + bob, 18, 6 + bob, app.hair, true);
+    b.set(11, 5 + bob, '#fda4af');
+    b.set(21, 5 + bob, '#fda4af');
+  } else if (hasAnimeAcc('cat_ears')) {
+    b.tri(11, 8 + bob, 11, 4 + bob, 14, 6 + bob, app.hair, true);
+    b.tri(21, 8 + bob, 21, 4 + bob, 18, 6 + bob, app.hair, true);
+  }
+
+  if (hasAnimeAcc('demon_horns')) {
+    b.line(12, 7 + bob, 9, 3 + bob, '#ff2e63', 1);
+    b.line(20, 7 + bob, 23, 3 + bob, '#ff2e63', 1);
+  } else if (hasAnimeAcc('dragon_horns')) {
+    b.line(12, 7 + bob, 8, 4 + bob, '#ffd166', 1);
+    b.line(20, 7 + bob, 24, 4 + bob, '#ffd166', 1);
+  }
+
+  if (hasAnimeAcc('raijin_halo')) {
+    b.ellipse(16, 13 + bob, 9, 7, '#ffd166', false);
+  }
+  if (hasAnimeAcc('half_hollow_mask')) {
+    b.rect(12, 10 + bob, 4, 4, '#f8fafc');
+    b.set(13, 11 + bob, '#ff2e63');
+  }
+  if (animeSpec.hair === 'saber_bun') {
+    b.line(16, 5 + bob, 18, 2 + bob, app.hair, 1); // iconic ahoge!
   }
 }
 
@@ -794,7 +838,7 @@ export function drawHeroPaperDoll(
   ctx.restore();
 }
 
-/** Zoomed Upper-Body / Face Portrait for Battle HUD & Epic Seven S3 Cut-Ins! */
+/** Hi-Res 48x48 Anime-Inspired Face Portrait for Battle HUD, Codex, Cut-Ins & Gacha Cutscenes! */
 export function drawHeroPortrait(
   ctx: CanvasRenderingContext2D,
   heroId: string,
@@ -802,65 +846,7 @@ export function drawHeroPortrait(
   equipped: Record<GearSlot, string | null>,
   size: number
 ): void {
-  const heroDef = HERO_MAP[heroId];
-  if (!heroDef) return;
-  const app = heroDef.appearance;
-
-  ctx.clearRect(0, 0, size, size);
-  ctx.imageSmoothingEnabled = false;
-
-  // Dynamic elemental backdrop gradient
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, '#130e24');
-  grad.addColorStop(0.65, `${app.auraColor}44`);
-  grad.addColorStop(1, '#090612');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-
-  const key = `portrait_${heroId}_vt${visualTier}_${equipped.armor}_${equipped.hat}_${equipped.wings}`;
-  const bustCanvas = getCached(key, () => {
-    const b = new PixelBuffer(32, 36);
-    const wingsItem = equipped.wings ? GEAR_MAP[equipped.wings] : null;
-    const armorItem = equipped.armor ? GEAR_MAP[equipped.armor] : null;
-    const hatItem = equipped.hat ? GEAR_MAP[equipped.hat] : null;
-
-    if (wingsItem) paintHeroWings(b, wingsItem.shape, wingsItem.palette, 0);
-    else if (visualTier >= 3) {
-      paintHeroWings(
-        b,
-        heroDef.element === 'shadow' || heroDef.element === 'fire' ? 'dragon_wings' : 'angel_wings',
-        { primary: app.auraColor, secondary: app.trim, accent: '#ffd166', glow: app.auraColor },
-        0
-      );
-    }
-
-    if (armorItem) paintHeroArmor(b, armorItem.shape, armorItem.palette);
-    else paintDistinctHeroBody(b, heroDef, visualTier, 0);
-
-    paintDistinctHeroHeadAndFace(b, heroDef, 0);
-
-    if (hatItem) paintHeroHat(b, hatItem.shape, hatItem.palette);
-    else if (visualTier >= 4) {
-      paintHeroHat(b, 'halo', { primary: '#ffd166', secondary: app.auraColor, accent: '#ffffff' });
-      paintHeroHat(b, heroDef.element === 'shadow' ? 'demon_horns' : 'crown', {
-        primary: app.auraColor,
-        secondary: app.trim,
-        accent: '#ffd166',
-      });
-    } else if (visualTier >= 2) {
-      paintHeroHat(
-        b,
-        heroDef.element === 'shadow' ? 'demon_horns' : heroDef.element === 'ice' ? 'tiara' : 'crown',
-        { primary: '#ffd166', secondary: app.trim, accent: app.auraColor }
-      );
-    }
-
-    b.applyColoredOutline();
-    return b.toCanvas();
-  });
-
-  // Crop upper bust (x: 4..28, y: 0..23) so the hero's distinct face & hair fill the portrait!
-  ctx.drawImage(bustCanvas, 4, 0, 24, 24, 0, 0, size, size);
+  drawAnimeHeroPortrait(ctx, heroId, visualTier, equipped, size);
 }
 
 // ============================================================================

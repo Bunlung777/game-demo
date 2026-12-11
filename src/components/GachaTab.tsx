@@ -11,7 +11,7 @@ import { ELEMENT_META, HERO_MAP, HERO_ROSTER } from '../data/heroes';
 import { GEAR_MAP, RARITY_META } from '../data/items';
 import { emptySlotRecord, getPullCostPreview } from '../engine/gameEngine';
 import type { BannerId, SaveState } from '../types/game';
-import { GearIconCanvas, HeroPreviewCanvas } from './PixelPreviews';
+import { GearIconCanvas, HeroPortraitCanvas } from './PixelPreviews';
 
 interface GachaTabProps {
   state: SaveState;
@@ -146,7 +146,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
                   </span>
                   {h.pool === 'limited' && <span className="mini-pool-tag pool-lim">LIMITED</span>}
                   {h.pool === 'secret' && <span className="mini-pool-tag pool-sec">0.05% ลับ</span>}
-                  <HeroPreviewCanvas
+                  <HeroPortraitCanvas
                     heroId={h.id}
                     visualTier={3}
                     equipped={
@@ -155,6 +155,8 @@ export const GachaTab: React.FC<GachaTabProps> = ({
                         : emptySlotRecord()
                     }
                     size={72}
+                    className="codex-portrait-canvas"
+                    borderColor={r.border}
                   />
                   <span className="featured-name">{h.name}</span>
                   <small className="subtle-copy">{h.title}</small>

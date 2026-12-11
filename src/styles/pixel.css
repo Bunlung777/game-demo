@@ -3863,3 +3863,11 @@ body {
   font-size: 13px;
   font-weight: 800;
 }
+
+.roster-portrait-canvas,
+.codex-portrait-canvas {
+  display: block;
+  border: 2px solid var(--border-bright);
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}

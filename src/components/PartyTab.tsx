@@ -25,7 +25,7 @@ import {
   MAX_STARS,
 } from '../engine/gameEngine';
 import type { GearSlot, Rarity, RuneMainStatType, RuneSlot, SaveState } from '../types/game';
-import { GearIconCanvas, HeroPreviewCanvas } from './PixelPreviews';
+import { GearIconCanvas, HeroPortraitCanvas, HeroPreviewCanvas } from './PixelPreviews';
 
 const isPctRuneMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
 
@@ -145,12 +145,13 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     <span style={{ color: r.color }}>LV.{owned.level}</span>
                     {inSquad && <span className="in-team-tag">ทีม</span>}
                   </div>
-                  <HeroPreviewCanvas
+                  <HeroPortraitCanvas
                     heroId={h.id}
                     visualTier={Math.min(4, owned.ascension + (owned.stars - 1))}
                     equipped={owned.equipped}
-                    ownedItems={state.ownedItems}
-                    size={44}
+                    size={48}
+                    className="roster-portrait-canvas"
+                    borderColor={r.border}
                   />
                   <span className="roster-tile-name">{h.name}</span>
                 </button>
@@ -747,11 +748,13 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                         </span>
                       </div>
                       <div className="gear-card-mid">
-                        <HeroPreviewCanvas
+                        <HeroPortraitCanvas
                           heroId={h.id}
                           visualTier={owned ? Math.min(4, owned.ascension + (owned.stars - 1)) : 0}
                           equipped={owned?.equipped ?? emptySlotRecord()}
-                          size={56}
+                          size={58}
+                          className="codex-portrait-canvas"
+                          borderColor={owned ? r.border : '#2f294a'}
                         />
                         <div className="gear-card-meta">
                           <div className="gear-name">{owned ? h.name : '???'}</div>
