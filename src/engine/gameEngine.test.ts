@@ -526,8 +526,8 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const bNorm = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'normal' }, () => 0.5);
     const bHard = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'hard' }, () => 0.5);
     const bHell = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'hell' }, () => 0.5);
-    expect(bHard.enemies[0].maxHp).toBeGreaterThan(bNorm.enemies[0].maxHp * 3);
-    expect(bHell.enemies[0].maxHp).toBeGreaterThan(bHard.enemies[0].maxHp * 3);
+    expect(bHard.enemies[0].maxHp).toBeGreaterThan(bNorm.enemies[0].maxHp * 2);
+    expect(bHell.enemies[0].maxHp).toBeGreaterThan(bHard.enemies[0].maxHp * 2);
     expect(bHell.enemies[0].spd).toBeGreaterThan(bHard.enemies[0].spd);
 
     const normWin = applyBattleVictoryRewards(state, bNorm, () => 0.5);

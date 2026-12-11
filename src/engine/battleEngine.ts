@@ -388,16 +388,15 @@ export function createBattle(
         : `กองกำลังศัตรูระดับ${diffMeta.label}`;
 
     const zoneMonsters = info.zoneDef.monsters;
-    const stepMult = 1 + stageIndex * 0.16;
-    const lateZoneHp = zoneIndex >= 4 ? Math.pow(1.42, zoneIndex - 3) : 1;
-    const lateZoneAtk = zoneIndex >= 4 ? Math.pow(1.26, zoneIndex - 3) : 1;
-    const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(2.5, info.endlessCycle)) * stepMult;
+    const stepMult = 1 + stageIndex * 0.1;
+    const lateZoneHp = zoneIndex >= 5 ? Math.pow(1.12, zoneIndex - 4) : 1;
+    const lateZoneAtk = zoneIndex >= 5 ? Math.pow(1.08, zoneIndex - 4) : 1;
+    const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(1.85, info.endlessCycle)) * stepMult;
     const hpScale = cycleScale * lateZoneHp * diffMeta.hpMult;
     const atkScale = cycleScale * lateZoneAtk * diffMeta.atkMult;
     const spdBonus =
-      zoneIndex * 2 +
-      stageIndex +
-      (zoneIndex >= 5 ? (zoneIndex - 4) * 4 : 0) +
+      zoneIndex +
+      Math.floor(stageIndex / 2) +
       diffMeta.spdBonus;
 
     if (info.isZoneBoss) {
