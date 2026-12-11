@@ -169,6 +169,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     size={32}
                     mode="bust"
                     borderColor={rarity?.border}
+                    stars={ally.stars ?? 1}
                   />
                 )}
                 <div className="ally-hud-meta">

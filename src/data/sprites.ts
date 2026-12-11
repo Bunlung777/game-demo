@@ -1,5 +1,8 @@
 import {
   drawBespokePixelSprite,
+  drawStarAwakeningBackAura,
+  drawStarAwakeningFrontAura,
+  getAwakened5StarForm,
   getLoadedBespokeSprite,
   preloadAllBespokeSprites,
 } from './bespokeSprites';
@@ -298,7 +301,8 @@ export function drawHeroPaperDoll(
   scale: number,
   pose: 'idle0' | 'idle1' | 'attack',
   timeSec: number,
-  swingProgress = 0
+  swingProgress = 0,
+  stars = 1
 ): void {
   const heroDef = HERO_MAP[heroId];
   if (!heroDef) return;
@@ -314,13 +318,15 @@ export function drawHeroPaperDoll(
   const hasSignatureResonance = Boolean(
     heroDef.signatureWeaponId && wpnItemPre && wpnItemPre.id === heroDef.signatureWeaponId
   );
-  if (hasSignatureResonance || heroDef.rarity === 'secret' || visualTier >= 4) {
+  if (hasSignatureResonance || heroDef.rarity === 'secret' || visualTier >= 4 || stars >= 3) {
     const ringCol =
-      heroDef.rarity === 'secret'
-        ? '#00f5d4'
-        : hasSignatureResonance && wpnItemPre?.signatureBonus
-          ? wpnItemPre.signatureBonus.vfxColor
-          : heroDef.appearance.auraColor;
+      stars >= 5
+        ? '#ffd166'
+        : heroDef.rarity === 'secret'
+          ? '#00f5d4'
+          : hasSignatureResonance && wpnItemPre?.signatureBonus
+            ? wpnItemPre.signatureBonus.vfxColor
+            : heroDef.appearance.auraColor;
     const pulse = Math.floor(timeSec * 4) % 2 === 0 ? 1 : 0;
     ctx.save();
     ctx.fillStyle = ringCol;
@@ -335,9 +341,13 @@ export function drawHeroPaperDoll(
     ctx.restore();
   }
 
-  // Strict Nearest-Neighbor 128x128 Full-Body Pixel Art Draw!
+  // Strict Nearest-Neighbor 128x128 Full-Body Pixel Art Draw (with 2★-5★ Aura & 5★ True Form!)
   preloadAllBespokeSprites();
-  const bespokeImg = getLoadedBespokeSprite(heroId);
+  const bespokeImg = getLoadedBespokeSprite(heroId, undefined, stars);
+  const awakenedMeta = stars >= 5 ? getAwakened5StarForm(heroId) : null;
+  const primaryAura = awakenedMeta?.auraPrimary ?? heroDef.appearance.auraColor;
+  const secondaryAura = awakenedMeta?.auraSecondary;
+
   if (bespokeImg) {
     drawBespokePixelSprite(
       ctx,
@@ -346,16 +356,25 @@ export function drawHeroPaperDoll(
       drawY,
       drawSize,
       pose,
-      heroDef.appearance.auraColor,
-      heroDef.rarity === 'secret'
+      primaryAura,
+      heroDef.rarity === 'secret',
+      stars,
+      timeSec,
+      secondaryAura
     );
     return;
   }
 
+  if (stars >= 2) {
+    drawStarAwakeningBackAura(ctx, drawX, drawY, drawSize, stars, primaryAura, timeSec, secondaryAura);
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H, drawX, drawY, drawSize, drawSize);
   ctx.restore();
+  if (stars >= 2) {
+    drawStarAwakeningFrontAura(ctx, drawX, drawY, drawSize, stars, primaryAura, timeSec, secondaryAura);
+  }
 }
 
 /** Strict 128x128 Nearest-Neighbor Full-Body Anime Pixel RPG Sprite Draw Helper */

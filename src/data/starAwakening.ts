@@ -10,6 +10,7 @@
  * - 5★: Ultimate Ascension (Game-changing ULT upgrade per hero role + signature bonus!)
  */
 
+import { getAwakened5StarForm } from './bespokeSprites';
 import type { HeroDef, HeroElement, HeroRole, SkillDef } from '../types/game';
 
 export interface StarAwakeningTierInfo {
@@ -139,16 +140,39 @@ export function getHeroStarAwakeningTiers(hero: HeroDef): StarAwakeningTierInfo[
   const s3 = ELEMENT_STAR3_LABEL[hero.element];
   const s4 = ROLE_STAR4_LABEL[hero.role];
   const s5 = ROLE_STAR5_LABEL[hero.role];
+  const trueForm = getAwakened5StarForm(hero.id);
+  const isGodTier = hero.rarity === 'secret' || hero.rarity === 'mythic';
 
   return [
-    { star: 2, badge: '2★', title: s2.title, desc: s2.desc },
-    { star: 3, badge: '3★', title: `${s3.title} (3★)`, desc: s3.desc },
-    { star: 4, badge: '4★', title: s4.title, desc: s4.desc },
+    {
+      star: 2,
+      badge: '2★',
+      title: s2.title,
+      desc: `${s2.desc} · ปลดล็อกเอฟเฟกต์วงเวทออร่าพื้น + ละอองพลัง 2★`,
+    },
+    {
+      star: 3,
+      badge: '3★',
+      title: `${s3.title} (3★)`,
+      desc: `${s3.desc} · ปลดล็อกรัศมีธาตุ + ดาวหมุนรอบตัว 3★`,
+    },
+    {
+      star: 4,
+      badge: '4★',
+      title: s4.title,
+      desc: `${s4.desc} · ปลดล็อกวงแหวนพลัง + สายฟ้าประจุเทพ 4★`,
+    },
     {
       star: 5,
       badge: '5★',
-      title: BESPOKE_STAR5_TITLE[hero.id] ?? s5.title,
-      desc: s5.desc,
+      title: trueForm
+        ? `5★ เปลี่ยนร่างจุติ: ${trueForm.formName}`
+        : BESPOKE_STAR5_TITLE[hero.id] ?? s5.title,
+      desc: trueForm
+        ? `[เปลี่ยนสไปรต์ร่างจุติ 5★ ทันที!] ${trueForm.formDesc} · ${s5.desc}`
+        : isGodTier
+          ? `[ปลดล็อกออร่าเทพเจ้า 5★ สูงสุด + วงแหวนดาวหกแฉก!] ${s5.desc}`
+          : s5.desc,
     },
   ];
 }

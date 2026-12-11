@@ -462,7 +462,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
                   heroScale,
                   'attack',
                   timeSec,
-                  0.35
+                  0.35,
+                  ally.stars ?? 1
                 );
                 ctx.restore();
               }
@@ -528,7 +529,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
           heroScale,
           pose,
           timeSec + idx * 0.7,
-          swingProg
+          swingProg,
+          ally.stars ?? 1
         );
         ctx.restore();
 

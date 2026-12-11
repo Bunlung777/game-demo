@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CODEX_CLAIM_GEMS } from '../data/banners';
 import { ELEMENT_META, HERO_MAP, HERO_ROSTER, ROLE_META } from '../data/heroes';
+import { getAwakened5StarForm } from '../data/bespokeSprites';
 import { getHeroPassive } from '../data/heroPassives';
 import { getHeroStarAwakeningTiers } from '../data/starAwakening';
 import { getEffectiveHeroSkills, getSkillCooldown } from '../engine/battleEngine';
@@ -77,6 +78,8 @@ export const PartyTab: React.FC<PartyTabProps> = ({
   const [filterRole, setFilterRole] = useState<HeroRole | 'all'>('all');
   const [filterRuneSlot, setFilterRuneSlot] = useState<RuneSlot | 'all'>('all');
   const [codexRarity, setCodexRarity] = useState<Rarity>('mythic');
+  const [preview5Star, setPreview5Star] = useState<boolean>(false);
+  const [codexPreview5Star, setCodexPreview5Star] = useState<boolean>(false);
 
   const safeHeroId = state.ownedHeroes[selectedHeroId]
     ? selectedHeroId
@@ -197,6 +200,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     size={64}
                     className="roster-portrait-canvas"
                     borderColor={r.border}
+                    stars={owned.stars}
                   />
                   <span className="roster-tile-name">{h.name}</span>
                 </button>
@@ -209,13 +213,30 @@ export const PartyTab: React.FC<PartyTabProps> = ({
         {heroDef && ownedHero && heroStats && (
           <section className="pixel-panel hero-showcase hero-showcase-compact">
             <div className="hero-showcase-top">
-              <HeroPreviewCanvas
-                heroId={heroDef.id}
-                visualTier={heroStats.visualTier}
-                equipped={ownedHero.equipped}
-                ownedItems={state.ownedItems}
-                size={144}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <HeroPreviewCanvas
+                  heroId={heroDef.id}
+                  visualTier={heroStats.visualTier}
+                  equipped={ownedHero.equipped}
+                  ownedItems={state.ownedItems}
+                  size={144}
+                  stars={preview5Star ? 5 : ownedHero.stars}
+                />
+                {ownedHero.stars < 5 && (
+                  <button
+                    type="button"
+                    className={`mini-text-btn ${preview5Star ? 'pixel-btn-primary' : ''}`}
+                    style={{ fontSize: 10, padding: '3px 7px' }}
+                    onClick={() => setPreview5Star((v) => !v)}
+                  >
+                    {preview5Star
+                      ? 'กลับดูร่างปัจจุบัน'
+                      : getAwakened5StarForm(heroDef.id)
+                        ? 'ดูตัวอย่างร่างจุติ 5★'
+                        : 'ดูตัวอย่างออร่า 5★'}
+                  </button>
+                )}
+              </div>
               <div className="hero-showcase-info">
                 <div className="hero-showcase-title">
                   <h2>
@@ -248,6 +269,9 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                   </div>
                   <span className="cp-badge">
                     ขั้น {ownedHero.ascension}/{MAX_ASCENSION} · {'★'.repeat(ownedHero.stars)}
+                    {getAwakened5StarForm(heroDef.id) && (ownedHero.stars >= 5 || preview5Star)
+                      ? ` · ร่างจุติ: ${getAwakened5StarForm(heroDef.id)!.formName}`
+                      : ''}
                   </span>
                 </div>
 
@@ -1119,9 +1143,21 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                   รับเพชรสมุดภาพทั้งหมด (+{unclaimedCount * CODEX_CLAIM_GEMS} เพชร!)
                 </button>
               )}
-              <h3 className="pity-heading">
-                สมุดภาพฮีโร่ ({Object.keys(state.ownedHeroes).length}/{HERO_ROSTER.length} ตัว)
-              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <h3 className="pity-heading" style={{ margin: 0 }}>
+                  สมุดภาพฮีโร่ ({Object.keys(state.ownedHeroes).length}/{HERO_ROSTER.length} ตัว)
+                </h3>
+                {(codexRarity === 'secret' || codexRarity === 'mythic') && (
+                  <button
+                    type="button"
+                    className={`mini-text-btn ${codexPreview5Star ? 'pixel-btn-primary' : ''}`}
+                    style={{ fontSize: 10, padding: '4px 8px' }}
+                    onClick={() => setCodexPreview5Star((v) => !v)}
+                  >
+                    {codexPreview5Star ? 'กำลังดูร่างจุติ 5★ (กลับร่างปกติ)' : 'ดูร่างจุติ 5★ ของเทพเจ้า!'}
+                  </button>
+                )}
+              </div>
               <div className="filter-pills">
                 {(['secret', 'mythic', 'legendary', 'epic', 'rare', 'common'] as Rarity[]).map(
                   (rar) => {
@@ -1178,10 +1214,15 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                           size={64}
                           className="codex-portrait-canvas"
                           borderColor={owned ? r.border : '#2f294a'}
+                          stars={codexPreview5Star ? 5 : owned?.stars ?? 1}
                         />
                         <div className="gear-card-meta">
                           <div className="gear-name">{owned ? h.name : '???'}</div>
-                          <small className="subtle-copy">{h.title}</small>
+                          <small className="subtle-copy">
+                            {codexPreview5Star && getAwakened5StarForm(h.id)
+                              ? `5★ ร่างจุติ: ${getAwakened5StarForm(h.id)!.formName}`
+                              : h.title}
+                          </small>
                         </div>
                       </div>
                       {canClaim ? (

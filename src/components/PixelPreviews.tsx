@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
   drawBespokePixelSprite,
+  drawStarAwakeningBackAura,
+  drawStarAwakeningFrontAura,
+  getAwakened5StarForm,
   getBespokeSpriteUrl,
   getLoadedBespokeSprite,
   getRarityCardBackdrop,
@@ -32,6 +35,7 @@ export const HeroPortraitCanvas: React.FC<{
   mode?: 'full' | 'bust';
   pose?: HeroPose;
   transparentBg?: boolean;
+  stars?: number;
 }> = ({
   heroId,
   visualTier = 0,
@@ -41,9 +45,10 @@ export const HeroPortraitCanvas: React.FC<{
   borderColor,
   pose = 'idle0',
   transparentBg = false,
+  stars = 1,
 }) => {
   const hero = HERO_MAP[heroId];
-  const bespokeUrl = getBespokeSpriteUrl(heroId);
+  const bespokeUrl = getBespokeSpriteUrl(heroId, stars);
   const pngSrc = bespokeUrl
     ? bespokeUrl
     : transparentBg
@@ -52,7 +57,7 @@ export const HeroPortraitCanvas: React.FC<{
   const heroName = hero?.name ?? heroId;
   const bespokeBackdrop =
     bespokeUrl && !transparentBg
-      ? getRarityCardBackdrop(hero?.rarity, hero?.appearance.auraColor)
+      ? getRarityCardBackdrop(hero?.rarity, hero?.appearance.auraColor, stars)
       : undefined;
 
   return (
@@ -66,7 +71,13 @@ export const HeroPortraitCanvas: React.FC<{
       style={{
         width: size,
         height: size,
-        borderColor,
+        borderColor: stars >= 5 ? '#ffd166' : borderColor,
+        boxShadow:
+          stars >= 5
+            ? '0 0 12px rgba(255, 209, 102, 0.75)'
+            : stars >= 3
+              ? `0 0 8px ${hero?.appearance.auraColor ?? '#a855f7'}66`
+              : undefined,
         background: bespokeBackdrop,
         imageRendering: 'pixelated',
         objectFit: 'contain',
@@ -113,7 +124,8 @@ export const HeroPreviewCanvas: React.FC<{
   size?: number;
   transparentBg?: boolean;
   fixedPose?: HeroPose;
-}> = ({ heroId, visualTier, equipped, size = 144, transparentBg = false, fixedPose }) => {
+  stars?: number;
+}> = ({ heroId, visualTier, equipped, size = 144, transparentBg = false, fixedPose, stars = 1 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -127,16 +139,23 @@ export const HeroPreviewCanvas: React.FC<{
     let lastUsedBespoke = false;
     let alive = true;
     const hero = HERO_MAP[heroId];
+    const awakenedMeta = stars >= 5 ? getAwakened5StarForm(heroId) : null;
+    const primaryAura = awakenedMeta?.auraPrimary ?? hero?.appearance.auraColor ?? '#a855f7';
+    const secondaryAura = awakenedMeta?.auraSecondary;
 
-    const drawFrame = (pose: HeroPose) => {
+    const drawFrame = (pose: HeroPose, timeSec: number) => {
       ctx.clearRect(0, 0, FULLBODY_W, FULLBODY_H);
       ctx.imageSmoothingEnabled = false;
 
-      const bespokeImg = getLoadedBespokeSprite(heroId, () => {
-        if (!alive) return;
-        lastPose = null;
-        if (fixedPose) drawFrame(fixedPose);
-      });
+      const bespokeImg = getLoadedBespokeSprite(
+        heroId,
+        () => {
+          if (!alive) return;
+          lastPose = null;
+          if (fixedPose) drawFrame(fixedPose, performance.now() / 1000);
+        },
+        stars
+      );
 
       if (bespokeImg) {
         lastUsedBespoke = true;
@@ -147,26 +166,37 @@ export const HeroPreviewCanvas: React.FC<{
           0,
           FULLBODY_W,
           pose,
-          hero?.appearance.auraColor ?? '#a855f7',
-          hero?.rarity === 'secret'
+          primaryAura,
+          hero?.rarity === 'secret',
+          stars,
+          timeSec,
+          secondaryAura
         );
       } else {
         lastUsedBespoke = false;
+        if (stars >= 2) {
+          drawStarAwakeningBackAura(ctx, 0, 0, FULLBODY_W, stars, primaryAura, timeSec, secondaryAura);
+        }
         const sprite = getAnimeFullBodyCanvas(heroId, visualTier, equipped, pose);
         ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H);
+        if (stars >= 2) {
+          drawStarAwakeningFrontAura(ctx, 0, 0, FULLBODY_W, stars, primaryAura, timeSec, secondaryAura);
+        }
       }
     };
 
     const render = (now: number) => {
       if (!alive) return;
+      const timeSec = now / 1000;
       const pose: HeroPose =
-        fixedPose ?? (Math.floor((now / 1000) * 2.4) % 2 === 0 ? 'idle0' : 'idle1');
-      const bespokeReady = Boolean(getLoadedBespokeSprite(heroId));
-      if (pose !== lastPose || bespokeReady !== lastUsedBespoke) {
+        fixedPose ?? (Math.floor(timeSec * 2.4) % 2 === 0 ? 'idle0' : 'idle1');
+      const bespokeReady = Boolean(getLoadedBespokeSprite(heroId, undefined, stars));
+      // Animate smoothly every frame when 2★+ star aura is active!
+      if (stars >= 2 || pose !== lastPose || bespokeReady !== lastUsedBespoke) {
         lastPose = pose;
-        drawFrame(pose);
+        drawFrame(pose, timeSec);
       }
-      if (!fixedPose) {
+      if (!fixedPose || stars >= 2) {
         rafId = requestAnimationFrame(render);
       }
     };
@@ -176,7 +206,7 @@ export const HeroPreviewCanvas: React.FC<{
       alive = false;
       cancelAnimationFrame(rafId);
     };
-  }, [equipped, fixedPose, heroId, transparentBg, visualTier]);
+  }, [equipped, fixedPose, heroId, stars, transparentBg, visualTier]);
 
   return (
     <canvas
