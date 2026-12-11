@@ -552,4 +552,38 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(hundred!.result.entries.some((e) => e.rarity === 'mythic')).toBe(true);
     expect(RARITY_ORDER[hundred!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.mythic);
   });
+
+  it('gives every single one of the 100 heroes 4 completely unique skills (400 unique skill names and IDs)', () => {
+    const allSkills = HERO_ROSTER.flatMap((h) =>
+      h.skills.map((s) => ({ heroId: h.id, heroName: h.name, id: s.id, name: s.name }))
+    );
+    expect(HERO_ROSTER).toHaveLength(100);
+    expect(HERO_ROSTER.every((h) => h.skills.length === 4)).toBe(true);
+    expect(allSkills).toHaveLength(400);
+
+    // Check zero duplicate skill IDs
+    const idCounts = new Map<string, string[]>();
+    for (const s of allSkills) {
+      idCounts.set(s.id, [...(idCounts.get(s.id) ?? []), `${s.heroId}:${s.name}`]);
+    }
+    const dupIds = [...idCounts.entries()].filter(([, list]) => list.length > 1);
+    expect(dupIds).toEqual([]);
+
+    // Check zero duplicate skill names across all 100 heroes
+    const nameCounts = new Map<string, string[]>();
+    for (const s of allSkills) {
+      nameCounts.set(s.name, [...(nameCounts.get(s.name) ?? []), `${s.heroId}(${s.heroName})`]);
+    }
+    const dupNames = [...nameCounts.entries()].filter(([, list]) => list.length > 1);
+    expect(dupNames).toEqual([]);
+
+    // Ensure zero heroes fell back to generic placeholder text
+    expect(allSkills.every((s) => !s.name.startsWith('โจมตีเฉพาะตัวของ'))).toBe(true);
+
+    // Spot-check iconic anime hero bespoke kits
+    expect(HERO_MAP.h_sec_aether.skills[3].name).toContain('ฮอลโลว์เพอร์เพิล');
+    expect(HERO_MAP.h_chronos.skills[3].name).toContain('อาชูร่า');
+    expect(HERO_MAP.h_phoenixia.skills[3].name).toContain('ฮิโนคามิ');
+    expect(HERO_MAP.h_sec_glacia.skills[3].name).toContain('บาจแรงกัน');
+  });
 });
