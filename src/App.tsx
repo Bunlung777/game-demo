@@ -178,7 +178,7 @@ export const App: React.FC = () => {
         setBattle((prev) => {
           const next = executeNextEnemyTurn(prev);
           if (next.lastAction && next.lastAction.seq !== prev.lastAction?.seq) {
-            sound8bit.playSlash(next.lastAction.popups.some((p) => p.isCrit));
+            sound8bit.playBattleActionSfx(next.lastAction);
           }
           return next;
         });
@@ -193,11 +193,7 @@ export const App: React.FC = () => {
           if (!sk) return prev;
           const next = executeAllySkill(prev, sk);
           if (next.lastAction && !next.lastAction.isBigUltCutIn) {
-            sound8bit.playSkillSfx(
-              next.lastAction.vfxType,
-              next.lastAction.skillTier ?? 's1',
-              next.lastAction.popups.some((p) => p.isCrit)
-            );
+            sound8bit.playBattleActionSfx(next.lastAction);
           }
           return next;
         });
@@ -312,12 +308,7 @@ export const App: React.FC = () => {
     if (battle.phase !== 'player_turn' || activeCutIn) return;
     const next = executeAllySkill(battle, skillId);
     if (next.lastAction && !next.lastAction.isBigUltCutIn) {
-      const hasCrit = next.lastAction.popups.some((p) => p.isCrit);
-      sound8bit.playSkillSfx(
-        next.lastAction.vfxType,
-        next.lastAction.skillTier ?? 's1',
-        hasCrit
-      );
+      sound8bit.playBattleActionSfx(next.lastAction);
     }
     setBattle(next);
   };
@@ -749,11 +740,7 @@ export const App: React.FC = () => {
             ownedHero={activeCutIn.actorHeroId ? state.ownedHeroes[activeCutIn.actorHeroId] : undefined}
             ownedItems={state.ownedItems}
             onFinish={() => {
-              sound8bit.playSkillSfx(
-                activeCutIn.vfxType,
-                'ult',
-                activeCutIn.popups.some((p) => p.isCrit)
-              );
+              sound8bit.playBattleActionSfx(activeCutIn);
               setActiveCutIn(null);
             }}
           />

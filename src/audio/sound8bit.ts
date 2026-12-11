@@ -1,7 +1,13 @@
-import type { Rarity } from '../types/game';
+import type { BattleActionVisual, Rarity } from '../types/game';
+import {
+  playSkillSoundProfile,
+  resolveSkillFromAction,
+  type SynthPrimitives,
+} from './skillSoundEngine';
 
 class Sound8BitEngine {
   private ctx: AudioContext | null = null;
+  private masterOut: AudioNode | null = null;
   private enabled = true;
 
   public setEnabled(enabled: boolean): void {
@@ -16,11 +22,25 @@ class Sound8BitEngine {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      // Studio DynamicsCompressor prevents clipping when multi-hit + sub-bass SFX overlap!
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      comp.knee.setValueAtTime(16, this.ctx.currentTime);
+      comp.ratio.setValueAtTime(6, this.ctx.currentTime);
+      const masterGain = this.ctx.createGain();
+      masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+      comp.connect(masterGain);
+      masterGain.connect(this.ctx.destination);
+      this.masterOut = comp;
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => undefined);
     }
     return this.ctx;
+  }
+
+  private getOutput(ctx: AudioContext): AudioNode {
+    return this.masterOut ?? ctx.destination;
   }
 
   private playTone(
@@ -48,7 +68,7 @@ class Sound8BitEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutput(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -84,7 +104,8 @@ class Sound8BitEngine {
     delay = 0,
     filterType: BiquadFilterType = 'bandpass',
     freq = 900,
-    endFreq?: number
+    endFreq?: number,
+    q = 1.4
   ): void {
     const ctx = this.getContext();
     if (!ctx) return;
@@ -102,6 +123,7 @@ class Sound8BitEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
+    filter.Q.setValueAtTime(q, now);
     filter.frequency.setValueAtTime(freq, now);
     if (endFreq !== undefined) {
       filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
@@ -114,9 +136,64 @@ class Sound8BitEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutput(ctx));
     src.start(now);
     src.stop(now + duration + 0.03);
+  }
+
+  private playSubDrop(
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    volume = 0.16,
+    delay = 0
+  ): void {
+    this.playTone(startFreq, duration, 'sine', volume, delay, endFreq);
+  }
+
+  public playBattleActionSfx(action: BattleActionVisual): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const synth: SynthPrimitives = {
+      ctx,
+      out: this.getOutput(ctx),
+      tone: (f, d, t, v, del, ef) => this.playTone(f, d, t, v, del, ef),
+      noise: (d, v, del, ft, f, ef, q) => this.playNoiseBurst(d, v, del, ft, f, ef, q),
+      subDrop: (sf, ef, d, v, del) => this.playSubDrop(sf, ef, d, v, del),
+    };
+
+    if (action.actorSide === 'enemy') {
+      if (action.skillName.includes('ข้ามเทิร์น')) {
+        // Crystalline stun/freeze skip chime
+        this.playTone(1320, 0.12, 'sine', 0.07, 0, 880);
+        return;
+      }
+      if (action.skillName.includes('ต่อเนื่อง')) {
+        // Burn/Poison DoT tick crackle
+        this.playNoiseBurst(0.18, 0.085, 0, 'bandpass', 1200, 380);
+        return;
+      }
+      if (action.vfxType === 'enemy_aoe') {
+        this.playSubDrop(145, 40, 0.34, 0.14, 0);
+        this.playNoiseBurst(0.26, 0.1, 0.02, 'lowpass', 1100, 200);
+      } else {
+        this.playTone(340, 0.1, 'sawtooth', 0.08, 0, 110);
+        this.playNoiseBurst(0.08, 0.07, 0.01, 'bandpass', 900, 300);
+      }
+      // If an ally triggered Counterattack or Invincible block, layer feedback sound!
+      if (action.popups.some((p) => p.text.includes('อมตะ'))) {
+        this.playTone(988, 0.14, 'sine', 0.075, 0.06, 1318);
+      }
+      if (action.popups.some((p) => p.text.includes('เคาน์เตอร์'))) {
+        this.playTone(880, 0.08, 'sawtooth', 0.085, 0.14, 240);
+        this.playTone(1320, 0.09, 'triangle', 0.07, 0.16);
+      }
+      return;
+    }
+
+    const skill = resolveSkillFromAction(action);
+    playSkillSoundProfile(synth, action, skill);
   }
 
   public playSkillSfx(

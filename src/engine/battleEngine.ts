@@ -1045,6 +1045,7 @@ export function executeAllySkill(
     targetIds,
     vfxType: skill.vfxType,
     accentColor: sigBonus ? sigBonus.vfxColor : skill.accentColor,
+    skillId: skill.id,
     skillName: skill.name,
     skillTier,
     isBigUltCutIn,

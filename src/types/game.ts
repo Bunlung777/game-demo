@@ -354,6 +354,7 @@ export interface BattleActionVisual {
   targetIds: string[];
   vfxType: SkillVfxType;
   accentColor: string;
+  skillId?: string;
   skillName: string;
   skillTier?: 's1' | 's2' | 's3' | 'ult';
   isBigUltCutIn?: boolean;
