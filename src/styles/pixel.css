@@ -4135,3 +4135,36 @@ body {
   color: #d8f8ff;
   margin-top: 2px;
 }
+
+/* Level-Up +1 / +5 / +10 / MAX Buttons */
+.levelup-btn-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.levelup-step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 6px;
+  line-height: 1.2;
+}
+
+.levelup-step-btn span {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.levelup-step-btn small {
+  font-size: 10px;
+  opacity: 0.9;
+  font-weight: 700;
+}
+
+.levelup-max-btn {
+  margin-top: 6px;
+  font-size: 12px;
+}

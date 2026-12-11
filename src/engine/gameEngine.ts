@@ -482,16 +482,95 @@ export function createInitialSave(): SaveState {
 // ============================================================================
 // HERO PROGRESSION
 // ============================================================================
+export const EXP_PER_POTION = 120;
+
+export interface LevelUpPotionPreview {
+  targetLevel: number;
+  levelsGained: number;
+  potionsNeeded: number;
+  potionsToUse: number;
+  resultingLevel: number;
+  canAffordExact: boolean;
+  canUse: boolean;
+}
+
+/**
+ * Calculates exact EXP potions required to raise a hero by +N levels or to current Level Cap ('max').
+ * Also computes the highest level reachable when availablePotions < potionsNeeded for 'max' mode.
+ */
+export function getLevelUpPotionPreview(
+  owned: OwnedHero,
+  availablePotions: number,
+  mode: number | 'max'
+): LevelUpPotionPreview {
+  const cap = getHeroLevelCap(owned.ascension);
+  if (owned.level >= cap) {
+    return {
+      targetLevel: cap,
+      levelsGained: 0,
+      potionsNeeded: 0,
+      potionsToUse: 0,
+      resultingLevel: cap,
+      canAffordExact: false,
+      canUse: false,
+    };
+  }
+
+  const targetLevel = mode === 'max' ? cap : Math.min(cap, owned.level + Math.max(1, mode));
+  let neededExp = 0;
+  for (let lv = owned.level; lv < targetLevel; lv += 1) {
+    neededExp += expForHeroLevel(lv);
+  }
+  neededExp = Math.max(0, neededExp - owned.exp);
+  const potionsNeeded = Math.max(1, Math.ceil(neededExp / EXP_PER_POTION));
+
+  const safeAvail = Math.max(0, availablePotions);
+  const canAffordExact = safeAvail >= potionsNeeded;
+
+  if (mode === 'max') {
+    const potionsToUse = Math.min(safeAvail, potionsNeeded);
+    let simLevel = owned.level;
+    let simExp = owned.exp + potionsToUse * EXP_PER_POTION;
+    while (simLevel < cap && simExp >= expForHeroLevel(simLevel)) {
+      simExp -= expForHeroLevel(simLevel);
+      simLevel += 1;
+    }
+    return {
+      targetLevel,
+      levelsGained: targetLevel - owned.level,
+      potionsNeeded,
+      potionsToUse,
+      resultingLevel: simLevel,
+      canAffordExact,
+      canUse: potionsToUse > 0,
+    };
+  }
+
+  return {
+    targetLevel,
+    levelsGained: targetLevel - owned.level,
+    potionsNeeded,
+    potionsToUse: canAffordExact ? potionsNeeded : 0,
+    resultingLevel: canAffordExact ? targetLevel : owned.level,
+    canAffordExact,
+    canUse: canAffordExact && targetLevel > owned.level,
+  };
+}
+
 export function feedHeroPotion(state: SaveState, heroId: string, potionCount = 1): SaveState {
   const owned = state.ownedHeroes[heroId];
-  if (!owned || state.materials.expPotions <= 0) return state;
+  if (!owned || state.materials.expPotions <= 0 || potionCount <= 0) return state;
 
   const cap = getHeroLevelCap(owned.ascension);
   if (owned.level >= cap) return state;
 
-  const usable = Math.min(potionCount, state.materials.expPotions);
+  // Never consume more potions than needed to reach the hero's current Level Cap!
+  const maxPreview = getLevelUpPotionPreview(owned, state.materials.expPotions, 'max');
+  const usable = Math.min(potionCount, maxPreview.potionsToUse);
+  if (usable <= 0) return state;
+
   let level = owned.level;
-  let exp = owned.exp + usable * 120;
+  let exp = owned.exp + usable * EXP_PER_POTION;
 
   while (level < cap && exp >= expForHeroLevel(level)) {
     exp -= expForHeroLevel(level);

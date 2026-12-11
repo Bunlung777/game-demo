@@ -21,6 +21,7 @@ import {
   getAscensionCost,
   getGearMainStatLabel,
   getGearVisualTier,
+  getLevelUpPotionPreview,
   MAX_ASCENSION,
   MAX_STARS,
 } from '../engine/gameEngine';
@@ -84,10 +85,18 @@ export const PartyTab: React.FC<PartyTabProps> = ({
     state.coins >= ascCost.coins;
   const canAwaken =
     Boolean(ownedHero) && ownedHero.stars < MAX_STARS && ownedHero.shards >= 1;
-  const canPotion =
-    Boolean(ownedHero && heroStats) &&
-    ownedHero.level < heroStats!.levelCap &&
-    state.materials.expPotions > 0;
+  const lv1Preview = ownedHero
+    ? getLevelUpPotionPreview(ownedHero, state.materials.expPotions, 1)
+    : null;
+  const lv5Preview = ownedHero
+    ? getLevelUpPotionPreview(ownedHero, state.materials.expPotions, 5)
+    : null;
+  const lv10Preview = ownedHero
+    ? getLevelUpPotionPreview(ownedHero, state.materials.expPotions, 10)
+    : null;
+  const lvMaxPreview = ownedHero
+    ? getLevelUpPotionPreview(ownedHero, state.materials.expPotions, 'max')
+    : null;
 
   const ownedHeroList = HERO_ROSTER.filter((h) => Boolean(state.ownedHeroes[h.id])).sort(
     (a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]
@@ -312,24 +321,70 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     เลเวล {ownedHero.level}/{heroStats.levelCap}
                   </span>
                 </div>
-                <div className="auth-btn-row">
+                <div className="levelup-btn-grid-3">
                   <button
                     type="button"
-                    className="pixel-btn pixel-btn-success"
-                    disabled={!canPotion}
-                    onClick={() => onFeedPotion(heroDef.id, 1)}
+                    className={`pixel-btn levelup-step-btn ${lv1Preview?.canUse ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                    disabled={!lv1Preview?.canUse}
+                    onClick={() => lv1Preview && onFeedPotion(heroDef.id, lv1Preview.potionsToUse)}
                   >
-                    ดื่ม 1 ขวด (+120 EXP)
+                    <span>+1 เลเวล</span>
+                    <small>
+                      {ownedHero.level >= heroStats.levelCap
+                        ? 'เต็มแล้ว'
+                        : `ใช้ ${lv1Preview?.potionsNeeded ?? 0} ขวด`}
+                    </small>
                   </button>
                   <button
                     type="button"
-                    className="pixel-btn pixel-btn-primary"
-                    disabled={!canPotion}
-                    onClick={() => onFeedPotion(heroDef.id, 5)}
+                    className={`pixel-btn levelup-step-btn ${lv5Preview?.canUse ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                    disabled={!lv5Preview?.canUse}
+                    onClick={() => lv5Preview && onFeedPotion(heroDef.id, lv5Preview.potionsToUse)}
                   >
-                    ดื่ม 5 ขวดรวด!
+                    <span>+{lv5Preview?.levelsGained || 5} เลเวล</span>
+                    <small>
+                      {ownedHero.level >= heroStats.levelCap
+                        ? 'เต็มแล้ว'
+                        : `ใช้ ${lv5Preview?.potionsNeeded ?? 0} ขวด`}
+                    </small>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pixel-btn levelup-step-btn ${lv10Preview?.canUse ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                    disabled={!lv10Preview?.canUse}
+                    onClick={() => lv10Preview && onFeedPotion(heroDef.id, lv10Preview.potionsToUse)}
+                  >
+                    <span>+{lv10Preview?.levelsGained || 10} เลเวล</span>
+                    <small>
+                      {ownedHero.level >= heroStats.levelCap
+                        ? 'เต็มแล้ว'
+                        : `ใช้ ${lv10Preview?.potionsNeeded ?? 0} ขวด`}
+                    </small>
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  className={`pixel-btn full-width-btn levelup-max-btn ${lvMaxPreview?.canUse ? 'pixel-btn-primary' : 'pixel-btn-ghost'}`}
+                  disabled={!lvMaxPreview?.canUse}
+                  onClick={() => lvMaxPreview && onFeedPotion(heroDef.id, lvMaxPreview.potionsToUse)}
+                >
+                  {ownedHero.level >= heroStats.levelCap ? (
+                    <span>เลเวลเต็มเพดานแล้ว (LV.{heroStats.levelCap})</span>
+                  ) : lvMaxPreview?.canAffordExact ? (
+                    <span>
+                      อัปเลเวลเต็ม MAX (LV.{heroStats.levelCap}) · ใช้ {lvMaxPreview.potionsNeeded} ขวด
+                    </span>
+                  ) : lvMaxPreview && lvMaxPreview.potionsToUse > 0 ? (
+                    <span>
+                      อัปสูงสุดที่น้ำยาพอ (LV.{lvMaxPreview.resultingLevel}) · ใช้ {lvMaxPreview.potionsToUse} ขวด (เต็ม LV.{heroStats.levelCap} ใช้ {lvMaxPreview.potionsNeeded} ขวด)
+                    </span>
+                  ) : (
+                    <span>
+                      อัปเลเวลเต็ม MAX (LV.{heroStats.levelCap}) · ต้องใช้ {lvMaxPreview?.potionsNeeded ?? 0} ขวด
+                    </span>
+                  )}
+                </button>
               </div>
 
               {/* Ascension with Dungeon Shards -> Changes Appearance! */}

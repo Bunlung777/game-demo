@@ -27,6 +27,7 @@ import {
   feedHeroPotion,
   getClaimableQuestCount,
   getHeroLevelCap,
+  getLevelUpPotionPreview,
   grantHeroToRoster,
   grantItemToInventory,
   pullGacha,
@@ -86,6 +87,26 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const after = computeHeroStats(ascended, 'h_kaelos')!;
     expect(after.visualTier).toBeGreaterThan(before.visualTier);
     expect(after.atk).toBeGreaterThan(before.atk);
+
+    // Verify exact +1 / +5 / +10 / MAX potion previews and zero-waste cap leveling
+    const richState = {
+      ...ascended,
+      materials: { ...ascended.materials, expPotions: 500 },
+    };
+    const p1 = getLevelUpPotionPreview(richState.ownedHeroes.h_kaelos, 500, 1);
+    const p5 = getLevelUpPotionPreview(richState.ownedHeroes.h_kaelos, 500, 5);
+    const p10 = getLevelUpPotionPreview(richState.ownedHeroes.h_kaelos, 500, 10);
+    const pMax = getLevelUpPotionPreview(richState.ownedHeroes.h_kaelos, 500, 'max');
+    expect(p1.potionsNeeded).toBeGreaterThan(0);
+    expect(p5.potionsNeeded).toBeGreaterThan(p1.potionsNeeded);
+    expect(p10.potionsNeeded).toBeGreaterThan(p5.potionsNeeded);
+    expect(pMax.targetLevel).toBe(40);
+    expect(pMax.canAffordExact).toBe(true);
+
+    // Feeding MAX potions hits exact level cap 40 and never wastes extra potions!
+    const maxed = feedHeroPotion(richState, 'h_kaelos', pMax.potionsNeeded + 50);
+    expect(maxed.ownedHeroes.h_kaelos.level).toBe(40);
+    expect(maxed.materials.expPotions).toBe(500 - pMax.potionsNeeded);
   });
 
   it('enhances weapons to +3 unlocking sub-stats, rerolls sub-stats, and evolves duplicate star tier', () => {
