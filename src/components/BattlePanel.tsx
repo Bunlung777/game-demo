@@ -117,7 +117,8 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     heroId={ally.heroId}
                     visualTier={ally.visualTier ?? 0}
                     equipped={ownedHeroes[ally.heroId]?.equipped ?? emptySlotRecord()}
-                    size={26}
+                    size={32}
+                    mode="bust"
                     borderColor={rarity?.border}
                   />
                 )}

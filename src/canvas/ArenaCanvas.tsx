@@ -620,8 +620,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         ? getUnitCenter(anim.targetIds[0])
         : { x: 268, y: 124 };
 
-      // Draw Active Hero Squad (Left Side — with E7 Dash Trails & Levitation Magic Circles!)
-      const heroScale = 1.9;
+      // Draw Active Hero Squad (Left Side — Strict 64x64 Nearest-Neighbor Anime Pixel Art!)
+      const heroScale = 2.0;
       battle.allies.forEach((ally, idx) => {
         if (!ally.heroId) return;
         const pos = ALLY_POS[idx] ?? ALLY_POS[0];

@@ -32,13 +32,13 @@ export const FEATURED_EVENT_TITLE = 'อีเวนต์หน้าตู้:
 export const FEATURED_EVENT_HERO_ID = 'h_selena_eclipse';
 export const FEATURED_EVENT_WEAPON_ID = 'w_eclipse_solblade';
 export const FEATURED_EVENT_SUBTITLE =
-  'ทดลองทีมรวมดารา! "เซเลน่า (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "ซอง จินอู (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
+  'ทดลองทีมรวมดาราอนิเมะ! "เซเลน่า (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "อุจิวะ อิทาจิ (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
 
 export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
   {
     index: 0,
-    name: 'บทที่ 1: ทดลองทีม เซเลน่า + โกโจ + ซอง จินอู!',
-    subtitle: 'ตัวละครอนิเมะ & มันฮวาพร้อมอาวุธประจำตัวครบทีมให้กดสกิลและชมคัตอิน S3 ฟรี!',
+    name: 'บทที่ 1: ทดลองทีม เซเลน่า + โกโจ + อิทาจิ!',
+    subtitle: 'ทีมฮีโร่อนิเมะ Pixel Art 64x64 พร้อมอาวุธประจำตัวครบทีมให้กดสกิลและชมคัตอิน S3 ฟรี!',
     isTrialStage: true,
     zoneVisualIndex: 3,
     recommendedCp: 400,

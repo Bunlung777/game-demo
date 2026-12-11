@@ -1,8 +1,8 @@
-import { drawAnimeHeroPortrait, getAnimePortraitSpec } from './animePortraits';
 import { HERO_MAP } from './heroes';
 import { GEAR_MAP } from './items';
+import { getHero64SpriteCanvas, PIXEL_SPRITE_SIZE } from './pixelArt64';
 import { makeRamp, PixelBuffer, shadeColor } from './pixelBuffer';
-import type { GearItem, GearSlot, HeroDef, MonsterDef, OwnedItem } from '../types/game';
+import type { GearItem, GearSlot, MonsterDef, OwnedItem } from '../types/game';
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -270,404 +270,18 @@ function paintHeroOffhand(b: PixelBuffer, shape: string, pal: GearItem['palette'
   }
 }
 
-function buildHighResAnimeChibi(
-  heroDef: HeroDef,
-  visualTier: number,
-  equipped: Record<GearSlot, string | null>,
-  bob: number,
-  flap: number
-): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 144;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
 
-  ctx.imageSmoothingEnabled = true;
-  const app = heroDef.appearance;
-  const spec = getAnimePortraitSpec(heroDef);
-  const ink = '#140c24';
-  const yOff = bob * 3.5;
-  const cx = 64;
-
-  const isGojo = heroDef.id === 'h_sec_aether';
-  const isJinwoo = heroDef.id === 'h_sec_nyx';
-  const isLuffy = heroDef.id === 'h_sec_glacia';
-  const isNaruto = heroDef.id === 'h_sec_ignis';
-  const isIchigo = heroDef.id === 'h_sec_zeus';
-  const isTanjiro = heroDef.id === 'h_phoenixia';
-  const isZoro = heroDef.id === 'h_chronos';
-  const isSasuke = heroDef.id === 'h_obsidian';
-  const isSaber = heroDef.id === 'h_myth_valkyria';
-  const isSukuna = heroDef.id === 'h_myth_crimson';
-  const isDokja = heroDef.id === 'h_myth_borealis';
-  const isChungmyung = heroDef.id === 'h_myth_zephyrus';
-
-  const hairCol = isIchigo
-    ? '#f97316'
-    : isNaruto || isSaber
-      ? '#fde047'
-      : isSukuna
-        ? '#fda4af'
-        : isZoro
-          ? '#4ade80'
-          : isSasuke
-            ? '#1e293b'
-            : app.hair;
-  const hairDark = shadeColor(hairCol, -0.32);
-
-  const drawInkPath = (fill: string, strokeW = 2.8) => {
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = strokeW;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  };
-
-  // 1. Back Accessories / Wings / Cape / Gear 5 Steam Halo / Truth Orbs / Zoro Swords
-  const wingsItem = equipped.wings ? GEAR_MAP[equipped.wings] : null;
-  if (wingsItem || visualTier >= 1) {
-    const wCol = wingsItem ? wingsItem.palette.primary : app.trim;
-    const wAcc = wingsItem ? wingsItem.palette.accent : app.auraColor;
-    if (wingsItem?.shape.includes('wings') || visualTier >= 3) {
-      // Crisp Chibi Wings!
-      ctx.beginPath();
-      ctx.moveTo(cx - 12, 72 + yOff);
-      ctx.quadraticCurveTo(10, 32 + flap * 4, 14, 92 + flap * 3);
-      ctx.quadraticCurveTo(38, 86, cx - 12, 82 + yOff);
-      drawInkPath(wCol, 2.5);
-
-      ctx.beginPath();
-      ctx.moveTo(cx + 12, 72 + yOff);
-      ctx.quadraticCurveTo(118, 32 + flap * 4, 114, 92 + flap * 3);
-      ctx.quadraticCurveTo(90, 86, cx + 12, 82 + yOff);
-      drawInkPath(wCol, 2.5);
-    } else {
-      // Flowing Heroic Cape!
-      ctx.beginPath();
-      ctx.moveTo(cx - 16, 62 + yOff);
-      ctx.lineTo(24 + flap * 3, 122);
-      ctx.lineTo(cx + 18, 116);
-      ctx.lineTo(cx + 16, 62 + yOff);
-      ctx.closePath();
-      drawInkPath(wCol, 2.5);
-      ctx.strokeStyle = wAcc;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-  }
-
-  if (isLuffy) {
-    // Gear 5 Floating White Steam Cloud Scarf Ring!
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(cx, 66 + yOff, 32, Math.PI * 0.85, Math.PI * 2.15);
-    ctx.stroke();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-  if (isNaruto) {
-    // Floating Truth-Seeking Black Orbs behind shoulders
-    for (const [ox, oy] of [[24, 52], [38, 34], [90, 34], [104, 52]]) {
-      ctx.beginPath();
-      ctx.arc(ox, oy + yOff, 6.5, 0, Math.PI * 2);
-      drawInkPath('#090714', 2);
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  }
-  if (isZoro) {
-    // 2 extra crossed katana hilts at hip/back
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(28, 72 + yOff);
-    ctx.lineTo(86, 108 + yOff);
-    ctx.stroke();
-  }
-
-  // 2. Legs & Boots
-  for (const lx of [cx - 16, cx + 4]) {
-    ctx.beginPath();
-    ctx.roundRect(lx, 96 + yOff * 0.4, 12, 34, 4);
-    drawInkPath(app.armorSecondary, 2.6);
-    ctx.beginPath();
-    ctx.roundRect(lx - 2, 122, 15, 11, 4);
-    drawInkPath(visualTier >= 2 ? app.trim : '#4a3525', 2.6);
-  }
-
-  // 3. Torso / Iconic Anime Outfit
-  const armorItem = equipped.armor ? GEAR_MAP[equipped.armor] : null;
-  const coatCol = armorItem
-    ? armorItem.palette.primary
-    : isDokja || isSukuna
-      ? '#f8fafc'
-      : isTanjiro
-        ? '#16a34a'
-        : isNaruto
-          ? '#f59e0b'
-          : app.armorPrimary;
-
-  ctx.beginPath();
-  if (isDokja || isJinwoo || heroDef.role === 'mage' || heroDef.role === 'healer') {
-    // Stylish long trench coat / robe silhouette
-    ctx.moveTo(cx - 18, 60 + yOff);
-    ctx.lineTo(cx + 18, 60 + yOff);
-    ctx.lineTo(cx + 26, 112 + yOff);
-    ctx.lineTo(cx - 26, 112 + yOff);
-    ctx.closePath();
-  } else {
-    ctx.roundRect(cx - 19, 60 + yOff, 38, 40, 8);
-  }
-  drawInkPath(coatCol, 2.8);
-
-  // Outfit inner detail!
-  if (isTanjiro) {
-    // Green-black checker squares
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(cx - 14, 64 + yOff, 9, 9);
-    ctx.fillRect(cx + 4, 64 + yOff, 9, 9);
-    ctx.fillRect(cx - 5, 76 + yOff, 9, 9);
-  } else if (isLuffy) {
-    // Open white shirt showing chest X scar
-    ctx.fillStyle = spec.skin;
-    ctx.fillRect(cx - 8, 62 + yOff, 16, 28);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(cx - 6, 68 + yOff);
-    ctx.lineTo(cx + 6, 82 + yOff);
-    ctx.moveTo(cx + 6, 68 + yOff);
-    ctx.lineTo(cx - 6, 82 + yOff);
-    ctx.stroke();
-  } else if (isSaber) {
-    // Silver armor chestplate over blue dress
-    ctx.beginPath();
-    ctx.roundRect(cx - 16, 62 + yOff, 32, 24, 5);
-    drawInkPath('#e2e8f0', 2.2);
-  } else if (isIchigo) {
-    // White shinigami cross sash
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 14, 63 + yOff);
-    ctx.lineTo(cx + 14, 92 + yOff);
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = app.trim;
-    ctx.fillRect(cx - 4, 62 + yOff, 8, 34);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(cx - 17, 88 + yOff, 34, 4);
-  }
-
-  // Arms
-  ctx.beginPath();
-  ctx.roundRect(cx - 27, 62 + yOff, 10, 26, 5);
-  drawInkPath(coatCol, 2.4);
-  ctx.beginPath();
-  ctx.roundRect(cx + 17, 62 + yOff, 10, 26, 5);
-  drawInkPath(spec.skin, 2.4);
-
-  // Offhand Shield / Book / Dagger
-  const offhandItem = equipped.offhand ? GEAR_MAP[equipped.offhand] : null;
-  if (offhandItem) {
-    ctx.beginPath();
-    ctx.arc(cx - 24, 78 + yOff, 12, 0, Math.PI * 2);
-    drawInkPath(offhandItem.palette.primary, 2.4);
-    ctx.fillStyle = offhandItem.palette.accent;
-    ctx.beginPath();
-    ctx.arc(cx - 24, 78 + yOff, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 4. Crisp Chibi Anime Head (Expressive Large Head with Smooth Jawline!)
-  if (spec.hair === 'empress_long' || isChungmyung || isSaber) {
-    // Back long hair
-    ctx.beginPath();
-    ctx.ellipse(cx, 48 + yOff, 29, 30, 0, 0, Math.PI * 2);
-    drawInkPath(hairDark, 2.6);
-  }
-
-  ctx.beginPath();
-  ctx.ellipse(cx, 40 + yOff, 23, 21, 0, 0, Math.PI * 2);
-  drawInkPath(spec.skin, 2.8);
-
-  // Anime Eyes (Crystal-Clear & Unmistakable!)
-  const eyeY = 42 + yOff;
-  if (isGojo) {
-    // Iconic Black Blindfold + 1 Glowing Neon Cyan Eye Peeking!
-    ctx.beginPath();
-    ctx.roundRect(cx - 22, 33 + yOff, 44, 15, 4);
-    drawInkPath('#120e24', 2.4);
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(cx + 10, 41 + yOff, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cx + 9, 39.5 + yOff, 2.3, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Left Eye
-    if (isZoro) {
-      ctx.strokeStyle = '#991b1b';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(cx - 13, 33 + yOff);
-      ctx.lineTo(cx - 7, 50 + yOff);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(cx - 9, eyeY, 6, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = isSasuke ? '#ef4444' : app.eye;
-      ctx.beginPath();
-      ctx.arc(cx - 8.5, eyeY + 0.5, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx - 10.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(cx - 15, eyeY - 4);
-      ctx.quadraticCurveTo(cx - 9, eyeY - 8, cx - 3, eyeY - 4);
-      ctx.stroke();
-    }
-
-    // Right Eye
-    ctx.fillStyle = isIchigo ? '#18181b' : '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(cx + 9, eyeY, 6, 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isIchigo ? '#fbbf24' : isSasuke ? '#a855f7' : spec.altEyeColor;
-    ctx.beginPath();
-    ctx.arc(cx + 8.5, eyeY + 0.5, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cx + 7, eyeY - 1.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(cx + 3, eyeY - 4);
-    ctx.quadraticCurveTo(cx + 9, eyeY - 8, cx + 15, eyeY - 4);
-    ctx.stroke();
-  }
-
-  // Ichigo Half Hollow Skull Mask on right face!
-  if (isIchigo) {
-    ctx.beginPath();
-    ctx.moveTo(cx + 2, 24 + yOff);
-    ctx.quadraticCurveTo(cx + 25, 28 + yOff, cx + 21, 56 + yOff);
-    ctx.lineTo(cx, 58 + yOff);
-    ctx.closePath();
-    drawInkPath('#f8fafc', 2.2);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(cx + 5, 30 + yOff);
-    ctx.lineTo(cx + 18, 35 + yOff);
-    ctx.stroke();
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.arc(cx + 10, eyeY, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(cx + 10, eyeY, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Sukuna Cursed Face Tattoos & Lower Red Eyes!
-  if (isSukuna) {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(cx - 12, eyeY + 6, 6, 2.5);
-    ctx.fillRect(cx + 6, eyeY + 6, 6, 2.5);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx - 14, 28 + yOff);
-    ctx.lineTo(cx + 14, 28 + yOff);
-    ctx.stroke();
-  }
-
-  // 5. Stylish Sculpted Anime Hair Bangs & Spikes!
-  ctx.beginPath();
-  ctx.moveTo(cx - 25, 38 + yOff);
-  ctx.quadraticCurveTo(cx - 24, 14 + yOff, cx, 13 + yOff);
-  ctx.quadraticCurveTo(cx + 24, 14 + yOff, cx + 25, 38 + yOff);
-  ctx.lineTo(cx + 18, 28 + yOff);
-  ctx.lineTo(cx + 10, 39 + yOff);
-  ctx.lineTo(cx, 27 + yOff);
-  ctx.lineTo(cx - 10, 39 + yOff);
-  ctx.lineTo(cx - 18, 28 + yOff);
-  ctx.closePath();
-  drawInkPath(hairCol, 2.8);
-
-  // Top Hair Spikes / Ahoge / Cloud / Pony
-  if (isGojo || isIchigo || isNaruto || isSukuna || isLuffy || spec.hair === 'flame_spiky') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 16, 19 + yOff);
-    ctx.lineTo(cx - 22, 6 + yOff);
-    ctx.lineTo(cx - 6, 15 + yOff);
-    ctx.lineTo(cx, 2 + yOff);
-    ctx.lineTo(cx + 8, 15 + yOff);
-    ctx.lineTo(cx + 22, 6 + yOff);
-    ctx.lineTo(cx + 16, 19 + yOff);
-    ctx.closePath();
-    drawInkPath(hairCol, 2.5);
-  }
-  if (isSaber) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(cx, 15 + yOff);
-    ctx.quadraticCurveTo(cx + 3, 2 + yOff, cx + 14, 5 + yOff);
-    ctx.stroke();
-  }
-  if (isChungmyung) {
-    ctx.beginPath();
-    ctx.moveTo(cx + 4, 15 + yOff);
-    ctx.quadraticCurveTo(cx + 28, 3 + yOff, cx + 36, 26 + yOff);
-    ctx.lineTo(cx + 18, 22 + yOff);
-    ctx.closePath();
-    drawInkPath(hairCol, 2.4);
-  }
-
-  // Equipped Hat or Evolution Halo / Horns
-  const hatItem = equipped.hat ? GEAR_MAP[equipped.hat] : null;
-  if (hatItem) {
-    ctx.beginPath();
-    ctx.roundRect(cx - 16, 11 + yOff, 32, 9, 4);
-    drawInkPath(hatItem.palette.primary, 2.2);
-    ctx.fillStyle = hatItem.palette.accent;
-    ctx.fillRect(cx - 4, 12 + yOff, 8, 6);
-  } else if (visualTier >= 4 || heroDef.rarity === 'secret') {
-    ctx.strokeStyle = heroDef.rarity === 'secret' ? '#00f5d4' : '#ffd166';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.ellipse(cx, 7 + yOff, 18, 4.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  return c;
-}
-
+/**
+ * Strict 64x64 Native Anime Pixel Art Renderer for Battle Arena & Previews.
+ * - Uses PixelBuffer(64, 64) with Nearest-Neighbor scaling (imageSmoothingEnabled = false)
+ * - 1:1 square aspect ratio (zero stretching, zero anti-aliasing)
+ */
 export function drawHeroPaperDoll(
   ctx: CanvasRenderingContext2D,
   heroId: string,
-  visualTier: number, // 0..4 (changes appearance dramatically!)
+  visualTier: number,
   equipped: Record<GearSlot, string | null>,
-  ownedItems: Record<string, OwnedItem> | undefined,
+  _ownedItems: Record<string, OwnedItem> | undefined,
   x: number,
   y: number,
   scale: number,
@@ -677,136 +291,52 @@ export function drawHeroPaperDoll(
 ): void {
   const heroDef = HERO_MAP[heroId];
   if (!heroDef) return;
-  const app = heroDef.appearance;
-  const frame = pose === 'idle1' ? 1 : 0;
-  const flap = Math.round(Math.sin(timeSec * 4.4));
 
-  const eqKey = `hd_${heroId}_vt${visualTier}_${frame}_${flap}_${equipped.wings}_${equipped.armor}_${equipped.hat}_${equipped.offhand}`;
-  const bodyCanvas = getCached(eqKey, () =>
-    buildHighResAnimeChibi(heroDef, visualTier, equipped, frame, flap)
-  );
+  const sprite64 = getHero64SpriteCanvas(heroId, visualTier, equipped, pose);
+  const drawSize = Math.round(32 * scale);
+  const lungeOffset = swingProgress > 0 ? Math.round(Math.sin(swingProgress * Math.PI) * 5 * scale) : 0;
+  const drawX = Math.round(x + lungeOffset);
+  const drawY = Math.round(y);
 
-  // Tier 4 / Secret Awakened Rotating Magic Rune Circle beneath feet!
-  if (visualTier >= 4 || heroDef.rarity === 'secret') {
-    ctx.save();
-    ctx.strokeStyle = heroDef.rarity === 'secret' ? '#00f5d4' : app.auraColor;
-    ctx.globalAlpha = 0.55 + 0.25 * Math.sin(timeSec * 5);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(x + 16 * scale, y + 32 * scale, 16 * scale, 5 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Radiant Elemental Aura Glow behind hero
+  // Pixelated Rarity / Signature Pedestal Under Boots (strict integer pixels, no blurry blur!)
   const wpnItemPre = equipped.weapon ? GEAR_MAP[equipped.weapon] : null;
   const hasSignatureResonance = Boolean(
     heroDef.signatureWeaponId && wpnItemPre && wpnItemPre.id === heroDef.signatureWeaponId
   );
-
-  if (
-    visualTier >= 2 ||
-    heroDef.rarity === 'secret' ||
-    heroDef.rarity === 'mythic' ||
-    heroDef.rarity === 'legendary' ||
-    hasSignatureResonance
-  ) {
-    const auraCol =
+  if (hasSignatureResonance || heroDef.rarity === 'secret' || visualTier >= 4) {
+    const ringCol =
       heroDef.rarity === 'secret'
         ? '#00f5d4'
         : hasSignatureResonance && wpnItemPre?.signatureBonus
           ? wpnItemPre.signatureBonus.vfxColor
-          : app.auraColor;
-    const auraR = (22 + visualTier * 4 + (hasSignatureResonance ? 5 : 0)) * scale;
-    const grad = ctx.createRadialGradient(
-      x + 16 * scale,
-      y + 18 * scale,
-      2,
-      x + 16 * scale,
-      y + 18 * scale,
-      auraR
-    );
-    grad.addColorStop(0, `${auraCol}66`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(x - 14 * scale, y - 10 * scale, 60 * scale, 60 * scale);
-  }
-
-  // Smooth HD Vector Chibi Hero Body!
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(bodyCanvas, Math.round(x), Math.round(y), Math.round(32 * scale), Math.round(36 * scale));
-  ctx.restore();
-
-  // Signature Weapon Resonance Ring beneath hero!
-  if (hasSignatureResonance) {
-    const sigCol = wpnItemPre?.signatureBonus?.vfxColor ?? '#ffd166';
+          : heroDef.appearance.auraColor;
+    const pulse = Math.floor(timeSec * 4) % 2 === 0 ? 1 : 0;
     ctx.save();
-    ctx.strokeStyle = sigCol;
-    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(timeSec * 6);
-    ctx.lineWidth = Math.max(1.5, scale * 0.7);
-    ctx.beginPath();
-    ctx.ellipse(x + 16 * scale, y + 31 * scale, 13 * scale, 4 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.fillStyle = ringCol;
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(drawX + Math.round(drawSize * 0.2), drawY + drawSize - 5, Math.round(drawSize * 0.6), 2);
+    ctx.fillRect(drawX + Math.round(drawSize * 0.28) - pulse, drawY + drawSize - 3, Math.round(drawSize * 0.44) + pulse * 2, 2);
     ctx.restore();
   }
 
-  // Orbiting Elemental Sparkles for Tier 2+ Hero Evolution!
-  if (visualTier >= 2) {
-    const count = Math.min(4, visualTier);
-    for (let i = 0; i < count; i += 1) {
-      const ang = timeSec * 3.2 + (Math.PI * 2 * i) / count;
-      const sx = x + 16 * scale + Math.cos(ang) * 14 * scale;
-      const sy = y + 18 * scale + Math.sin(ang) * 9 * scale;
-      ctx.fillStyle = i % 2 === 0 ? app.auraColor : '#ffd166';
-      ctx.fillRect(Math.round(sx), Math.round(sy), Math.ceil(scale * 1.4), Math.ceil(scale * 1.4));
-    }
-  }
-
-  // Well-proportioned Evolved Weapon anchored naturally at Hero's right hand
-  const wpnItem = equipped.weapon ? GEAR_MAP[equipped.weapon] : null;
-  const wpnOwned = wpnItem && ownedItems ? ownedItems[wpnItem.id] : null;
-  const wpnVisualTier = wpnOwned
-    ? Math.min(4, Math.max(wpnOwned.stars - 1, Math.floor(wpnOwned.enhanceLevel / 4)))
-    : Math.min(4, visualTier);
-  const wpnShape = wpnItem?.shape ?? app.weaponShape;
-  const weaponCanvas = getWeaponCanvas(wpnItem, app.weaponShape, app.auraColor, wpnVisualTier);
-
-  // Heroic RPG-proportioned weapon scale (readable, weighty, balanced — neither tiny nor oversized!)
-  const wpnFit =
-    wpnShape === 'greatsword' || wpnShape === 'dragonblade'
-      ? { factor: 0.84, gripX: 8, gripY: 23 }
-      : wpnShape === 'scythe' || wpnShape === 'spear'
-        ? { factor: 0.86, gripX: 12, gripY: 19 }
-        : wpnShape === 'staff' || wpnShape === 'wand'
-          ? { factor: 0.84, gripX: 12, gripY: 20 }
-          : wpnShape === 'bow'
-            ? { factor: 0.74, gripX: 20, gripY: 16 }
-            : wpnShape === 'axe'
-              ? { factor: 0.78, gripX: 10, gripY: 22 }
-              : { factor: 0.76, gripX: 8, gripY: 23 }; // sword, katana
-
-  const wpnDrawSize = 32 * scale * wpnFit.factor;
-  const handX = x + 21 * scale;
-  const handY = y + (20.5 + (frame === 1 ? 1 : 0)) * scale;
-
+  // Strict Nearest-Neighbor 64x64 Pixel Art Draw!
   ctx.save();
-  ctx.translate(Math.round(handX), Math.round(handY));
-  const angle =
-    swingProgress > 0 ? -1.25 + swingProgress * 2.55 : Math.sin(timeSec * 2.5) * 0.08;
-  ctx.rotate(angle);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
-    weaponCanvas,
-    Math.round(-(wpnFit.gripX / 32) * wpnDrawSize),
-    Math.round(-(wpnFit.gripY / 32) * wpnDrawSize),
-    Math.round(wpnDrawSize),
-    Math.round(wpnDrawSize)
+    sprite64,
+    0,
+    0,
+    PIXEL_SPRITE_SIZE,
+    PIXEL_SPRITE_SIZE,
+    drawX,
+    drawY,
+    drawSize,
+    drawSize
   );
   ctx.restore();
 }
 
-/** Hi-Res 48x48 Anime-Inspired Face Portrait for Battle HUD, Codex, Cut-Ins & Gacha Cutscenes! */
+/** Strict 64x64 Nearest-Neighbor Pixel Portrait Draw Helper */
 export function drawHeroPortrait(
   ctx: CanvasRenderingContext2D,
   heroId: string,
@@ -814,7 +344,10 @@ export function drawHeroPortrait(
   equipped: Record<GearSlot, string | null>,
   size: number
 ): void {
-  drawAnimeHeroPortrait(ctx, heroId, visualTier, equipped, size);
+  const sprite64 = getHero64SpriteCanvas(heroId, visualTier, equipped, 'idle0');
+  ctx.clearRect(0, 0, size, size);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sprite64, 0, 0, PIXEL_SPRITE_SIZE, PIXEL_SPRITE_SIZE, 0, 0, size, size);
 }
 
 // ============================================================================

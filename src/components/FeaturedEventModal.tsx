@@ -60,7 +60,7 @@ export const FeaturedEventModal: React.FC<FeaturedEventModalProps> = ({
                 heroId={hero.id}
                 visualTier={3}
                 equipped={{ ...emptySlotRecord(), weapon: weapon.id }}
-                size={96}
+                size={128}
               />
               <div className="event-sig-box">
                 <GearIconCanvas item={weapon} size={46} visualTier={3} />

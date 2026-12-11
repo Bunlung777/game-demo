@@ -33,11 +33,11 @@ const ELEMENT_COLORS: Record<HeroElement, { aura: string; trim: string; eye: str
 };
 
 const PORTRAIT_BY_ROLE: Record<HeroRole, string> = {
-  tank: '/assets/hero_knight.jpg',
-  striker: '/assets/hero_knight.jpg',
-  mage: '/assets/hero_mage.jpg',
-  healer: '/assets/hero_mage.jpg',
-  assassin: '/assets/hero_assassin.jpg',
+  tank: '',
+  striker: '',
+  mage: '',
+  healer: '',
+  assassin: '',
 };
 
 const RARITY_STAT_SCALE: Record<Rarity, { hp: number; atk: number; def: number; crit: number; spd: number; ultMult: number }> = {
@@ -466,7 +466,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
     armorSecondary: '#170c2e',
     weaponShape: 'dragonblade',
     auraColor: '#ffd166',
-    portraitAsset: '/assets/hero_mage.jpg',
+    portraitAsset: '',
   },
   skills: [
     {
@@ -533,7 +533,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
 };
 
 const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
-  // ======================== 5 SECRET HEROES (0.05% ULTRA-RARE ANIME & MANHWA LEGENDS!) ========================
+  // ======================== 5 SECRET HEROES (0.05% ULTRA-RARE ANIME LEGENDS!) ========================
   {
     id: 'h_sec_aether',
     name: 'โกโจ ซาโตรุ',
@@ -544,25 +544,23 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
     role: 'mage',
     weaponShape: 'staff',
     signatureWeaponId: 'w_sig_sec_aether',
-    portraitAsset: '/assets/hero_gojo.jpg',
     hair: '#f1f5f9',
     armor: '#172554',
     catchphrase: 'ทั้งสวรรค์และใต้หล้า มีเพียงตัวข้าผู้เดียวเท่านั้นที่ทรงเกียรติ... Hollow Purple!!',
   },
   {
     id: 'h_sec_nyx',
-    name: 'ซอง จินอู',
-    title: 'จักรพรรดิเงา · Solo Leveling (ตัวลับ)',
+    name: 'อุจิวะ อิทาจิ',
+    title: 'เนตรวงแหวนหมื่นบุปผา · Naruto (ตัวลับ)',
     rarity: 'secret',
     pool: 'secret',
     element: 'shadow',
     role: 'assassin',
     weaponShape: 'katana',
     signatureWeaponId: 'w_sig_sec_nyx',
-    portraitAsset: '/assets/hero_jinwoo.jpg',
-    hair: '#1e1b4b',
-    armor: '#0f0a1e',
-    catchphrase: 'Arise... จงตื่นขึ้น กองทัพเงาแห่งจักรพรรดิ!!',
+    hair: '#18181b',
+    armor: '#111118',
+    catchphrase: 'จงหลงใหลอยู่ในจันทรานิรันดร์... Tsukuyomi & Amaterasu!!',
   },
   {
     id: 'h_sec_ignis',
@@ -575,7 +573,7 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
     weaponShape: 'dragonblade',
     signatureWeaponId: 'w_sig_sec_ignis',
     hair: '#fde047',
-    armor: '#7c2d12',
+    armor: '#ea580c',
     catchphrase: 'ตราบใดที่ยังมีเพื่อนพ้อง ข้าไม่มีวันยอมแพ้... Baryon Rasenshuriken!!',
   },
   {
@@ -588,9 +586,8 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
     role: 'striker',
     weaponShape: 'dragonblade',
     signatureWeaponId: 'w_sig_sec_glacia',
-    portraitAsset: '/assets/hero_luffy.jpg',
     hair: '#ffffff',
-    armor: '#334155',
+    armor: '#e2e8f0',
     catchphrase: 'ฮ่าๆ นี่แหละจุดสูงสุดของข้า... เกียร์ 5 Bajrang Gun!!',
   },
   {
@@ -639,31 +636,31 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
   },
   {
     id: 'h_myth_borealis',
-    name: 'คิม ดกจา',
-    title: 'ราชาปีศาจแห่งความรอด · ORV (LIMITED)',
+    name: 'ริมุรุ เทมเพสต์',
+    title: 'จอมมารสไลม์ · Tensura (LIMITED)',
     rarity: 'mythic',
     pool: 'limited',
     element: 'ice',
     role: 'mage',
     weaponShape: 'sword',
     signatureWeaponId: 'w_sig_borealis',
-    hair: '#1e293b',
-    armor: '#e2e8f0',
-    catchphrase: 'เรื่องราวนี้มีตอนจบที่พวกเราทุกคนจะรอดชีวิต!',
+    hair: '#93c5fd',
+    armor: '#1e293b',
+    catchphrase: 'ราชาแห่งปัญญา ราฟาเอล... Megiddo เทพแสงพิพากษา!!',
   },
   {
     id: 'h_myth_zephyrus',
-    name: 'ชองมยอง',
-    title: 'กระบี่ดอกเหมย · Mount Hua Sect (LIMITED)',
+    name: 'คิริโตะ (แบล็กซอร์ดแมน)',
+    title: 'นักดาบดำดาบคู่ · SAO (LIMITED)',
     rarity: 'mythic',
     pool: 'limited',
     element: 'storm',
     role: 'assassin',
     weaponShape: 'katana',
     signatureWeaponId: 'w_sig_zephyrus',
-    hair: '#1e293b',
-    armor: '#0f172a',
-    catchphrase: 'บุปผาเหมยจงเบ่งบานเหนือยุทธภพ... 24 กระบวนท่าดอกเหมย!',
+    hair: '#18181b',
+    armor: '#111827',
+    catchphrase: 'Starburst Stream!! สิบหกคอมโบดาบคู่ไร้เทียมทาน!',
   },
   {
     id: 'h_myth_solarius',
@@ -676,26 +673,26 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
     weaponShape: 'axe',
     signatureWeaponId: 'w_excalibur_prism',
     hair: '#fbbf24',
-    armor: '#854d0e',
+    armor: '#ca8a04',
     catchphrase: 'ใครกันที่ตัดสินให้มึงรอด? กูนี่แหละผู้ตัดสิน... Cruel Sun!!',
   },
   {
     id: 'h_myth_morpheus',
-    name: 'ยู จุงฮยอก',
-    title: 'ผู้ถดถอยแห่งหายนะ · Omniscient Reader',
+    name: 'กัตส์ (นักรบดำ)',
+    title: 'นักดาบเกราะคลั่ง · Berserk',
     rarity: 'mythic',
     pool: 'standard',
     element: 'shadow',
     role: 'striker',
-    weaponShape: 'katana',
+    weaponShape: 'greatsword',
     signatureWeaponId: 'w_sig_morpheus',
-    hair: '#0f172a',
-    armor: '#1e1b4b',
-    catchphrase: 'ต่อให้ต้องย้อนเวลากี่ร้อยรอบ ข้าก็จะไปให้ถึงตอนจบ!',
+    hair: '#18181b',
+    armor: '#18181b',
+    catchphrase: 'ต่อให้เป็นเทพหรือปีศาจ ข้าก็จะฟันให้ขาดสะบั้น... Dragonslayer!!',
   },
 
   // ======================== 12 MORE LEGENDARY (6 LIMITED + 6 STANDARD) ========================
-  { id: 'h_leg_kagura', name: 'คามาโดะ เนซึโกะ', title: 'อสูรเพลิงโลหิต · Demon Slayer (LIMITED)', rarity: 'legendary', pool: 'limited', element: 'fire', role: 'healer', weaponShape: 'wand', signatureWeaponId: 'w_sig_kagura', hair: '#18181b', armor: '#9d174d', catchphrase: 'มนต์อสูรโลหิต... ระเบิดเพลิง!!' },
+  { id: 'h_leg_kagura', name: 'คามาโดะ เนซึโกะ', title: 'อสูรเพลิงโลหิต · Demon Slayer (LIMITED)', rarity: 'legendary', pool: 'limited', element: 'fire', role: 'healer', weaponShape: 'wand', signatureWeaponId: 'w_sig_kagura', hair: '#18181b', armor: '#db2777', catchphrase: 'มนต์อสูรโลหิต... ระเบิดเพลิง!!' },
   { id: 'h_leg_ryoma', name: 'โทมิโอกะ กิยู', title: 'เสาหลักวารี · Demon Slayer (LIMITED)', rarity: 'legendary', pool: 'limited', element: 'ice', role: 'assassin', weaponShape: 'katana', signatureWeaponId: 'w_sig_ryoma', hair: '#1e293b', armor: '#7f1d1d', catchphrase: 'ปราณวารี กระบวนท่าที่ 11... นิ่งสงบ!!' },
   { id: 'h_leg_freya', name: 'ฟรีเรน', title: 'จอมเวทผู้ปราบจอมมาร · Frieren (LIMITED)', rarity: 'legendary', pool: 'limited', element: 'light', role: 'mage', weaponShape: 'staff', signatureWeaponId: 'w_sig_freya', hair: '#f8fafc', armor: '#e2e8f0', catchphrase: 'Zoltraak... เวทมนตร์สังหารจอมมาร!' },
   { id: 'h_leg_lucifer', name: 'เดนจิ', title: 'มนุษย์เลื่อยยนต์ · Chainsaw Man (LIMITED)', rarity: 'legendary', pool: 'limited', element: 'shadow', role: 'striker', weaponShape: 'axe', signatureWeaponId: 'w_sig_lucifer', hair: '#fde047', armor: '#1e293b', catchphrase: 'Chainsaw Man ออกโรงสับไม่เลี้ยง!!' },
@@ -705,9 +702,9 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
   { id: 'h_leg_titus', name: 'ออลไมท์', title: 'สัญลักษณ์แห่งสันติภาพ · MHA', rarity: 'legendary', pool: 'standard', element: 'light', role: 'tank', weaponShape: 'axe', signatureWeaponId: 'w_sig_titus', hair: '#fde047', armor: '#1d4ed8', catchphrase: 'ไม่ต้องกลัวแล้ว เพราะฉันมาแล้ว... United States of Smash!!' },
   { id: 'h_leg_sylvia', name: 'มาคิมะ', title: 'ปีศาจควบคุม · Chainsaw Man', rarity: 'legendary', pool: 'standard', element: 'shadow', role: 'mage', weaponShape: 'wand', signatureWeaponId: 'w_sig_sylvia', hair: '#fb7185', armor: '#18181b', catchphrase: 'จงคุกเข่าต่อหน้าคำสั่งของฉัน... Bang!' },
   { id: 'h_leg_dante', name: 'เร็นโงคุ เคียวจูโร่', title: 'เสาหลักเพลิง · Demon Slayer', rarity: 'legendary', pool: 'standard', element: 'fire', role: 'striker', weaponShape: 'katana', signatureWeaponId: 'w_sig_dante', hair: '#fbbf24', armor: '#991b1b', catchphrase: 'จงจุดไฟในหัวใจ... ปราณเพลิง นรกภูมิเก้า!!' },
-  { id: 'h_leg_lilith', name: 'ชา ฮีอิน', title: 'นักเต้นดาบแรงก์ S · Solo Leveling', rarity: 'legendary', pool: 'standard', element: 'light', role: 'assassin', weaponShape: 'sword', signatureWeaponId: 'w_sig_lilith', hair: '#fef08a', armor: '#9f1239', catchphrase: 'ระบำดาบแสง... ไม่มีอสูรตัวใดรอด!' },
+  { id: 'h_leg_lilith', name: 'มิกาสะ แอคเคอร์แมน', title: 'คมดาบหน่วยสำรวจ · Attack on Titan', rarity: 'legendary', pool: 'standard', element: 'light', role: 'assassin', weaponShape: 'sword', signatureWeaponId: 'w_sig_lilith', hair: '#18181b', armor: '#14532d', catchphrase: 'โลกใบนี้ช่างโหดร้าย แต่ก็งดงาม... ฉันจะปกป้องทุกคนเอง!' },
   { id: 'h_leg_seraph', name: 'เอมิเลีย', title: 'ภูตน้ำแข็งเงิน · Re:Zero', rarity: 'legendary', pool: 'standard', element: 'ice', role: 'healer', weaponShape: 'staff', signatureWeaponId: 'w_sig_seraph', hair: '#f1f5f9', armor: '#6d28d9', catchphrase: 'บุปผาน้ำแข็งจงปกป้องทุกชีวิต!' },
-  { id: 'h_leg_bjorn', name: 'อาร์เธอร์ เลย์วิน', title: 'จักรพรรดิแสงเอเธอร์ · TBATE', rarity: 'legendary', pool: 'standard', element: 'storm', role: 'striker', weaponShape: 'sword', signatureWeaponId: 'w_sig_bjorn', hair: '#c2410c', armor: '#1e293b', catchphrase: 'ดาบเอเธอร์และสี่ธาตุ... Destruction!!' },
+  { id: 'h_leg_bjorn', name: 'ซุน โกคู (Ultra Instinct)', title: 'แก่นแท้แห่งอัตนิยม · Dragon Ball', rarity: 'legendary', pool: 'standard', element: 'storm', role: 'striker', weaponShape: 'sword', signatureWeaponId: 'w_sig_bjorn', hair: '#f1f5f9', armor: '#ea580c', catchphrase: 'นี่แหละพลังเหนือขีดจำกัด... Kamehameha Ultra Instinct!!' },
 
   // ======================== 17 MORE EPIC (6 LIMITED + 11 STANDARD) ========================
   { id: 'h_ep_sakura', name: 'ซากุระ', title: 'นักดาบกลีบซากุระ (LIMITED)', rarity: 'epic', pool: 'limited', element: 'light', role: 'assassin', weaponShape: 'katana', hair: '#fbcfe8', armor: '#831843' },

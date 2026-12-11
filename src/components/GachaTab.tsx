@@ -142,7 +142,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
                   style={{ borderColor: r.border, backgroundColor: r.bg }}
                 >
                   <span className="featured-rarity" style={{ color: r.color }}>
-                    {r.label} · {el.label}
+                    [{r.tierCode}] {r.label} · {el.label}
                   </span>
                   {h.pool === 'limited' && <span className="mini-pool-tag pool-lim">LIMITED</span>}
                   {h.pool === 'secret' && <span className="mini-pool-tag pool-sec">0.05% ลับ</span>}
@@ -154,8 +154,8 @@ export const GachaTab: React.FC<GachaTabProps> = ({
                         ? { ...emptySlotRecord(), weapon: h.signatureWeaponId }
                         : emptySlotRecord()
                     }
-                    size={72}
-                    className="codex-portrait-canvas"
+                    size={64}
+                    className="codex-portrait-canvas gacha-sprite-stage"
                     borderColor={r.border}
                   />
                   <span className="featured-name">{h.name}</span>

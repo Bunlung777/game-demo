@@ -149,7 +149,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     heroId={h.id}
                     visualTier={Math.min(4, owned.ascension + (owned.stars - 1))}
                     equipped={owned.equipped}
-                    size={48}
+                    size={64}
                     className="roster-portrait-canvas"
                     borderColor={r.border}
                   />
@@ -164,23 +164,13 @@ export const PartyTab: React.FC<PartyTabProps> = ({
         {heroDef && ownedHero && heroStats && (
           <section className="pixel-panel hero-showcase hero-showcase-compact">
             <div className="hero-showcase-top">
-              <div className="hero-visual-pair">
-                <HeroPortraitCanvas
-                  heroId={heroDef.id}
-                  visualTier={heroStats.visualTier}
-                  equipped={ownedHero.equipped}
-                  size={74}
-                  className="codex-portrait-canvas"
-                  borderColor={RARITY_META[heroDef.rarity].border}
-                />
-                <HeroPreviewCanvas
-                  heroId={heroDef.id}
-                  visualTier={heroStats.visualTier}
-                  equipped={ownedHero.equipped}
-                  ownedItems={state.ownedItems}
-                  size={74}
-                />
-              </div>
+              <HeroPreviewCanvas
+                heroId={heroDef.id}
+                visualTier={heroStats.visualTier}
+                equipped={ownedHero.equipped}
+                ownedItems={state.ownedItems}
+                size={128}
+              />
               <div className="hero-showcase-info">
                 <div className="hero-showcase-title">
                   <h2>
@@ -762,7 +752,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                           heroId={h.id}
                           visualTier={owned ? Math.min(4, owned.ascension + (owned.stars - 1)) : 0}
                           equipped={owned?.equipped ?? emptySlotRecord()}
-                          size={58}
+                          size={64}
                           className="codex-portrait-canvas"
                           borderColor={owned ? r.border : '#2f294a'}
                         />

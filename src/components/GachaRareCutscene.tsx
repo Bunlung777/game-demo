@@ -253,7 +253,7 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                 heroId={hero.id}
                 visualTier={entry.rarity === 'secret' ? 3 : 2}
                 equipped={equippedHero}
-                size={168}
+                size={128}
                 transparentBg
               />
             ) : (
@@ -292,7 +292,8 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                     heroId={hero.id}
                     visualTier={entry.rarity === 'secret' ? 3 : 2}
                     equipped={equippedHero}
-                    size={140}
+                    size={128}
+                    mode="bust"
                     className="e7-face-canvas"
                   />
                   <div className="e7-eye-glint" style={{ backgroundColor: accentColor }} />
@@ -362,14 +363,15 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                   heroId={hero.id}
                   visualTier={entry.rarity === 'secret' ? 3 : 2}
                   equipped={equippedHero}
-                  size={84}
+                  size={64}
+                  mode="bust"
                   borderColor={rMeta.border}
                 />
                 <HeroPreviewCanvas
                   heroId={hero.id}
                   visualTier={entry.rarity === 'secret' ? 3 : 2}
                   equipped={equippedHero}
-                  size={146}
+                  size={128}
                   transparentBg
                 />
               </>

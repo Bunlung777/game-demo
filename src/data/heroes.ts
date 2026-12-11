@@ -43,7 +43,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#1e293b',
       weaponShape: 'sword',
       auraColor: '#5ec8ff',
-      portraitAsset: '/assets/hero_knight.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -127,7 +127,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#2e1065',
       weaponShape: 'wand',
       auraColor: '#ff7b3b',
-      portraitAsset: '/assets/hero_mage.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -209,7 +209,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#0f172a',
       weaponShape: 'katana',
       auraColor: '#ff4d8d',
-      portraitAsset: '/assets/hero_assassin.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -298,7 +298,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#0c4a6e',
       weaponShape: 'spear',
       auraColor: '#67e8f9',
-      portraitAsset: '/assets/hero_mage.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -383,7 +383,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#0f172a',
       weaponShape: 'katana',
       auraColor: '#38bdf8',
-      portraitAsset: '/assets/hero_knight.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -469,7 +469,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#d97706',
       weaponShape: 'wand',
       auraColor: '#ffd166',
-      portraitAsset: '/assets/hero_mage.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -558,7 +558,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#27272a',
       weaponShape: 'greatsword',
       auraColor: '#ff7b3b',
-      portraitAsset: '/assets/hero_knight.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -644,7 +644,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#10002b',
       weaponShape: 'scythe',
       auraColor: '#ff2e63',
-      portraitAsset: '/assets/hero_assassin.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -734,7 +734,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#ca8a04',
       weaponShape: 'spear',
       auraColor: '#ffd166',
-      portraitAsset: '/assets/hero_knight.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -824,7 +824,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#38bdf8',
       weaponShape: 'wand',
       auraColor: '#67e8f9',
-      portraitAsset: '/assets/hero_mage.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -911,7 +911,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#111827',
       weaponShape: 'katana',
       auraColor: '#ff7b3b',
-      portraitAsset: '/assets/hero_tanjiro.jpg',
+      portraitAsset: '',
     },
     skills: [
       {
@@ -1000,7 +1000,7 @@ const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [
       armorSecondary: '#4a044e',
       weaponShape: 'dragonblade',
       auraColor: '#ff2e63',
-      portraitAsset: '/assets/hero_assassin.jpg',
+      portraitAsset: '',
     },
     skills: [
       {

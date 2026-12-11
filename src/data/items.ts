@@ -20,10 +20,11 @@ export const RARITY_ORDER: Record<Rarity, number> = {
 
 export const RARITY_META: Record<
   Rarity,
-  { label: string; color: string; bg: string; border: string; overflowCoins: number }
+  { label: string; tierCode: string; color: string; bg: string; border: string; overflowCoins: number }
 > = {
   common: {
     label: 'ธรรมดา',
+    tierCode: 'N',
     color: '#cbd5e1',
     bg: '#232838',
     border: '#64748b',
@@ -31,6 +32,7 @@ export const RARITY_META: Record<
   },
   rare: {
     label: 'หายาก',
+    tierCode: 'R',
     color: '#5ec8ff',
     bg: '#132d45',
     border: '#38bdf8',
@@ -38,6 +40,7 @@ export const RARITY_META: Record<
   },
   epic: {
     label: 'เอปิค',
+    tierCode: 'SR',
     color: '#d896ff',
     bg: '#301a4a',
     border: '#c084fc',
@@ -45,6 +48,7 @@ export const RARITY_META: Record<
   },
   legendary: {
     label: 'ตำนาน',
+    tierCode: 'SSR',
     color: '#ffd166',
     bg: '#422e0e',
     border: '#fbbf24',
@@ -52,6 +56,7 @@ export const RARITY_META: Record<
   },
   mythic: {
     label: 'เทพเจ้า',
+    tierCode: 'UR',
     color: '#ff70a6',
     bg: '#4a102b',
     border: '#ff4d8d',
@@ -59,6 +64,7 @@ export const RARITY_META: Record<
   },
   secret: {
     label: 'ตัวลับ',
+    tierCode: 'UR+',
     color: '#67fff0',
     bg: '#082633',
     border: '#00f5d4',

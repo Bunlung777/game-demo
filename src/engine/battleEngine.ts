@@ -348,11 +348,11 @@ export function createBattle(
     subtitle = eStage.subtitle;
     const spdBonus = eIdx * 4 + 2;
 
-    // Trial stage: Dream All-Star Squad (Selena + Gojo Satoru + Sung Jin-Woo) with Signature Weapons!
+    // Trial stage: Dream Anime All-Star Squad (Selena + Gojo Satoru + Uchiha Itachi) with Signature Weapons!
     if (eStage.isTrialStage) {
       const trialSelena = buildTrialFeaturedHeroUnit();
       const gojo = HERO_MAP.h_sec_aether;
-      const jinwoo = HERO_MAP.h_sec_nyx;
+      const itachi = HERO_MAP.h_sec_nyx;
       const mkGuest = (hero: typeof gojo, sigId: string, slotIdx: number): BattleUnit => {
         const sig = GEAR_MAP[sigId];
         return {
@@ -385,7 +385,7 @@ export function createBattle(
       allies = [
         trialSelena,
         mkGuest(gojo, 'w_sig_sec_aether', 1),
-        mkGuest(jinwoo, 'w_sig_sec_nyx', 2),
+        mkGuest(itachi, 'w_sig_sec_nyx', 2),
       ];
     }
 

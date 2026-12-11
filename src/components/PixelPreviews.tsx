@@ -1,8 +1,18 @@
 import React, { useEffect, useRef } from 'react';
-import { drawGearPreview, drawHeroPaperDoll } from '../data/sprites';
+import { HERO_MAP } from '../data/heroes';
+import {
+  getHero64SpriteCanvas,
+  getHero64SpritePngUrl,
+  PIXEL_SPRITE_SIZE,
+} from '../data/pixelArt64';
+import { drawGearPreview } from '../data/sprites';
 import type { GearItem, GearSlot, OwnedItem } from '../types/game';
-import { AnimePortraitSvg } from './AnimePortraitSvg';
 
+/**
+ * 64x64 Native Transparent PNG Anime Pixel Art Component
+ * - Strictly Nearest-Neighbor scaled (image-rendering: pixelated)
+ * - 1:1 square aspect ratio (zero stretching, zero anti-aliasing)
+ */
 export const HeroPortraitCanvas: React.FC<{
   heroId: string;
   visualTier?: number;
@@ -10,18 +20,33 @@ export const HeroPortraitCanvas: React.FC<{
   size?: number;
   className?: string;
   borderColor?: string;
+  mode?: 'full' | 'bust';
 }> = ({
   heroId,
-  size = 34,
+  visualTier = 0,
+  equipped,
+  size = 64,
   className = 'hero-portrait-thumb',
   borderColor,
+  mode,
 }) => {
+  const resolvedMode = mode ?? (size <= 36 ? 'bust' : 'full');
+  const pngSrc = getHero64SpritePngUrl(heroId, visualTier, equipped ?? null, resolvedMode);
+  const heroName = HERO_MAP[heroId]?.name ?? heroId;
+
   return (
-    <AnimePortraitSvg
-      heroId={heroId}
-      size={size}
-      className={className}
-      borderColor={borderColor}
+    <img
+      src={pngSrc}
+      alt={heroName}
+      width={size}
+      height={size}
+      draggable={false}
+      className={`pixel-sprite-64 ${className}`}
+      style={{
+        width: size,
+        height: size,
+        borderColor,
+      }}
     />
   );
 };
@@ -52,6 +77,11 @@ export const GearIconCanvas: React.FC<{
   );
 };
 
+/**
+ * Animated 64x64 Native Pixel Art Hero Showcase Canvas
+ * - Exact 64x64 native backing buffer (zero anti-aliasing)
+ * - Nearest-Neighbor scaled to display size (1x=64px, 2x=128px)
+ */
 export const HeroPreviewCanvas: React.FC<{
   heroId: string;
   visualTier: number;
@@ -59,7 +89,7 @@ export const HeroPreviewCanvas: React.FC<{
   ownedItems?: Record<string, OwnedItem>;
   size?: number;
   transparentBg?: boolean;
-}> = ({ heroId, visualTier, equipped, ownedItems, size = 128, transparentBg = false }) => {
+}> = ({ heroId, visualTier, equipped, size = 128, transparentBg = false }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -69,54 +99,39 @@ export const HeroPreviewCanvas: React.FC<{
     if (!ctx) return;
 
     let rafId = 0;
+    let lastPose: 'idle0' | 'idle1' | null = null;
     const render = (now: number) => {
-      const timeSec = now / 1000;
-      ctx.save();
-      ctx.setTransform(2, 0, 0, 2, 0, 0);
-      ctx.clearRect(0, 0, size, size);
-      ctx.imageSmoothingEnabled = true;
+      const pose: 'idle0' | 'idle1' = Math.floor((now / 1000) * 2.4) % 2 === 0 ? 'idle0' : 'idle1';
+      if (pose !== lastPose) {
+        lastPose = pose;
+        ctx.clearRect(0, 0, PIXEL_SPRITE_SIZE, PIXEL_SPRITE_SIZE);
+        ctx.imageSmoothingEnabled = false;
 
-      if (!transparentBg) {
-        // Ground pedestal glow
-        ctx.fillStyle = 'rgba(20, 16, 40, 0.72)';
-        ctx.beginPath();
-        ctx.ellipse(size / 2, size - 13, size * 0.34, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (!transparentBg) {
+          // Crisp integer pixel shadow pedestal under boots
+          ctx.fillStyle = 'rgba(12, 9, 24, 0.72)';
+          ctx.fillRect(18, 57, 26, 4);
+          ctx.fillRect(21, 56, 20, 6);
+        }
+
+        const sprite64 = getHero64SpriteCanvas(heroId, visualTier, equipped, pose);
+        ctx.drawImage(sprite64, 0, 0, PIXEL_SPRITE_SIZE, PIXEL_SPRITE_SIZE);
       }
-
-      const scale = (size / 128) * 2.45;
-      const heroX = Math.floor((size - 32 * scale) / 2) - 2;
-      const heroY = size - 16 - Math.round(32 * scale);
-      const pose = Math.floor(timeSec * 2.4) % 2 === 0 ? 'idle0' : 'idle1';
-      drawHeroPaperDoll(
-        ctx,
-        heroId,
-        visualTier,
-        equipped,
-        ownedItems,
-        heroX,
-        heroY,
-        scale,
-        pose,
-        timeSec,
-        0
-      );
-      ctx.restore();
       rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [equipped, heroId, ownedItems, size, transparentBg, visualTier]);
+  }, [equipped, heroId, transparentBg, visualTier]);
 
   return (
     <canvas
       ref={ref}
-      width={size * 2}
-      height={size * 2}
-      className={transparentBg ? 'hero-preview-canvas-transparent' : 'hero-preview-canvas'}
-      style={{ width: size, height: size, imageRendering: 'auto' }}
-      aria-label="ภาพตัวอย่างฮีโร่และรูปลักษณ์ขั้นวิวัฒนาการ"
+      width={PIXEL_SPRITE_SIZE}
+      height={PIXEL_SPRITE_SIZE}
+      className={transparentBg ? 'hero-preview-canvas-transparent pixel-sprite-64' : 'hero-preview-canvas pixel-sprite-64'}
+      style={{ width: size, height: size }}
+      aria-label="ภาพตัวอย่างฮีโร่ Pixel Art 64x64"
     />
   );
 };

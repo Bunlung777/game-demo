@@ -82,7 +82,7 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
   ),
   mkSigWeapon(
     'w_sig_sec_nyx',
-    'มีดสั้นเขี้ยวคามิชคู่',
+    'ดาบโทสึกะแห่งซุซาโนะโอะ',
     'secret',
     'secret',
     'h_sec_nyx',
@@ -90,14 +90,14 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
     64,
     28,
     18,
-    { primary: '#c084fc', secondary: '#1e0a3c', accent: '#ff2e63', glow: '#a855f7' },
+    { primary: '#ef4444', secondary: '#18181b', accent: '#ff2e63', glow: '#ef4444' },
     {
-      title: 'อำนาจจักรพรรดิเงา',
-      desc: 'อาวุธประจำตัวซอง จินอู! สกิลแรงขึ้น +45%, SPD +15, CRIT +25% ปลดปล่อยคมมีดเงาปลิดชีพ!',
+      title: 'เนตรวงแหวนหมื่นบุปผา',
+      desc: 'อาวุธประจำตัวอุจิวะ อิทาจิ! สกิลแรงขึ้น +45%, SPD +15, CRIT +25% ปลดปล่อยเปลวเพลิงทมิฬและคมดาบปลิดชีพ!',
       skillDmgPct: 45,
       bonusCrit: 25,
       bonusSpd: 15,
-      vfxColor: '#c084fc',
+      vfxColor: '#ef4444',
       extraEffect: 'execute_nova',
     }
   ),

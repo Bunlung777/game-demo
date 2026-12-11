@@ -64,7 +64,8 @@ export const UltimateCutInOverlay: React.FC<UltimateCutInOverlayProps> = ({
               heroId={heroDef.id}
               visualTier={action.actorVisualTier ?? 0}
               equipped={equippedForCutIn}
-              size={144}
+              size={128}
+              mode="bust"
               className="e7-face-canvas"
             />
             <div className="e7-eye-glint" style={{ backgroundColor: accent }} />
@@ -107,7 +108,8 @@ export const UltimateCutInOverlay: React.FC<UltimateCutInOverlayProps> = ({
               visualTier={action.actorVisualTier ?? 0}
               equipped={equippedForCutIn}
               ownedItems={ownedItems}
-              size={104}
+              size={128}
+              transparentBg
             />
           </div>
         </div>
