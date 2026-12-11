@@ -1704,10 +1704,11 @@ body {
   background: #151226;
   border: 2px solid var(--border-pixel);
   color: var(--text-muted);
-  padding: 5px 10px;
+  padding: 4px 7px;
   font-family: var(--font-thai);
   font-weight: 800;
-  font-size: 11px;
+  font-size: 10.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -3406,12 +3407,13 @@ body {
    COMPACT SINGLE-SCREEN BATTLE & PARTY ERGONOMICS (MOBILE + DESKTOP 2-COL!)
    ========================================= */
 .top-hud {
-  padding: 5px 8px;
+  padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px
+    max(8px, env(safe-area-inset-left));
 }
 
 .main-content {
   padding: 8px;
-  padding-bottom: 68px;
+  padding-bottom: calc(70px + env(safe-area-inset-bottom));
 }
 
 .tab-stack {
@@ -3664,7 +3666,7 @@ body {
   }
 
   .top-hud {
-    padding: 7px 14px;
+    padding: calc(7px + env(safe-area-inset-top)) 14px 7px;
   }
 
   .brand-title {
@@ -3765,7 +3767,7 @@ body {
   }
 
   .top-hud {
-    padding: 3px 10px;
+    padding: calc(3px + env(safe-area-inset-top)) 10px 3px;
     gap: 4px 8px;
     flex-wrap: nowrap;
   }
@@ -4150,8 +4152,8 @@ body {
    ========================================= */
 .gacha-skip-btn {
   position: fixed;
-  top: 14px;
-  right: 14px;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
   z-index: 95;
   background: rgba(15, 11, 29, 0.88);
   border: 2px solid var(--border-bright);
@@ -4296,9 +4298,9 @@ body {
 
 .cutscene-top-bar {
   position: fixed;
-  top: 12px;
-  left: 14px;
-  right: 14px;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(14px + env(safe-area-inset-left));
+  right: calc(14px + env(safe-area-inset-right));
   z-index: 10;
   display: flex;
   justify-content: space-between;
