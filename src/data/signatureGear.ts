@@ -35,11 +35,11 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
   // FEATURED LIMITED EVENT SIGNATURE WEAPON (SIX PATHS MADARA!)
   // =========================================================
   mkSigWeapon(
-    'w_eclipse_solblade',
+    'w_madara_sixpaths_staff',
     'คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ',
     'mythic',
     'limited',
-    'h_selena_eclipse',
+    'h_madara_sixpaths',
     'staff',
     50,
     22,
@@ -52,6 +52,31 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
       bonusCrit: 16,
       bonusSpd: 8,
       vfxColor: '#c084fc',
+      extraEffect: 'burn_burst',
+    }
+  ),
+
+  // =========================================================
+  // RETIRED LEGACY LIMITED SIGNATURE WEAPON (SELENA — OFF-BANNER)
+  // =========================================================
+  mkSigWeapon(
+    'w_eclipse_solblade',
+    'ดาบจันทราสุริยคราส',
+    'mythic',
+    'retired',
+    'h_selena_eclipse',
+    'dragonblade',
+    48,
+    20,
+    18,
+    { primary: '#fff5b8', secondary: '#581c87', accent: '#ff4d8d', glow: '#ffd166' },
+    {
+      title: 'สุริยคราสซ้อนทับ',
+      desc: 'สกิลแรงขึ้น +35%, SPD +8, CRIT +15% และระเบิดคลื่นสุริยคราสเสริมทุกสกิล!',
+      skillDmgPct: 35,
+      bonusCrit: 15,
+      bonusSpd: 8,
+      vfxColor: '#ffd166',
       extraEffect: 'burn_burst',
     }
   ),

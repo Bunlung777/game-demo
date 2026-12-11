@@ -166,6 +166,11 @@ function buildAllyParty(state: SaveState): BattleUnit[] {
         ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + sh);
         ally.defBuffTurns = Math.max(ally.defBuffTurns ?? 0, defT);
       }
+    } else if (passive.kind === 'madara_sixpaths') {
+      for (const ally of units) {
+        ally.atkBuffTurns = Math.max(ally.atkBuffTurns, 2);
+        ally.defBuffTurns = Math.max(ally.defBuffTurns ?? 0, 2);
+      }
     } else if (
       passive.kind === 'aqua_war_aura' ||
       passive.kind === 'selena_eclipse_twin' ||
@@ -1128,6 +1133,15 @@ export function executeAllySkill(
         totalDmg += antiDmg;
         updatedActor.defBuffTurns = Math.max(updatedActor.defBuffTurns ?? 0, 2);
         popups.push({ unitId: target.id, text: `แอนตี้เมจิก -${antiDmg}`, color: '#ef4444' });
+      } else if (actorPassive.kind === 'madara_sixpaths' && nextEnemies[idx].hp > 0) {
+        if (nextEnemies[idx].shield > 0) {
+          nextEnemies[idx].shield = 0;
+          popups.push({ unitId: target.id, text: 'สัจจะลบล้างโล่!', color: '#c084fc' });
+        }
+        const sixDmg = Math.max(10, Math.round(targetSumDmg * 0.2));
+        nextEnemies[idx] = applyDamageToUnit(nextEnemies[idx], sixDmg).next;
+        totalDmg += sixDmg;
+        popups.push({ unitId: target.id, text: `หกวิถี -${sixDmg}`, color: '#c084fc' });
       } else if (actorPassive.kind === 'baryon_drain' && nextEnemies[idx].hp > 0) {
         nextEnemies[idx].actionGauge = Math.max(0, nextEnemies[idx].actionGauge - 150);
         updatedActor.heroStacks = Math.min(5, (updatedActor.heroStacks ?? 0) + 1);

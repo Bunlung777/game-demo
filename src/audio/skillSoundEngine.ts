@@ -57,6 +57,31 @@ function playBespokeHeroAudio(
   const isUlt = tier === 'ult';
 
   switch (heroId) {
+    // ---- SIX PATHS MADARA: Rinnegan Resonance + Storm Fang + Double Meteor Crash ----
+    case 'h_madara_sixpaths': {
+      if (tier === 's1') {
+        s.tone(520, 0.14, 'sine', 0.085, 0, 180);
+        s.noise(0.14, 0.1, 0.03, 'bandpass', 1400, 380, 3);
+        return true;
+      }
+      if (tier === 's2') {
+        s.noise(0.24, 0.12, 0, 'highpass', 2400, 520);
+        s.tone(1180, 0.18, 'sawtooth', 0.09, 0.02, 260);
+        s.subDrop(170, 42, 0.28, 0.17, 0.06);
+        return true;
+      }
+      if (tier === 's3') {
+        [523, 622, 784, 1046].forEach((f, i) => s.tone(f, 0.18, 'triangle', 0.075, i * 0.045));
+        return true;
+      }
+      // ULT: Tengai Shinsei Double Meteor!
+      s.tone(160, 0.26, 'sawtooth', 0.09, 0, 72);
+      s.subDrop(210, 26, 0.45, 0.23, 0.12);
+      s.subDrop(230, 22, 0.65, 0.26, 0.36);
+      s.noise(0.62, 0.16, 0.14, 'lowpass', 1800, 140);
+      return true;
+    }
+
     // ---- BEERUS: Finger-snap erase (S1), Hakai orb hum (S2), Cosmic storm (S3), Universe Erasure (ULT) ----
     case 'h_sec_beerus': {
       if (tier === 's1') {

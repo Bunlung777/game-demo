@@ -237,6 +237,11 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     {heroDef.pool === 'limited' && (
                       <span className="mini-pool-tag pool-lim">LIMITED</span>
                     )}
+                    {heroDef.pool === 'retired' && (
+                      <span className="mini-pool-tag pool-lim" style={{ opacity: 0.78 }}>
+                        หมดตู้ (LEGACY)
+                      </span>
+                    )}
                     {heroDef.pool === 'secret' && (
                       <span className="mini-pool-tag pool-sec">ลับ 0.05%</span>
                     )}
@@ -1158,9 +1163,11 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                         <span>
                           {h.pool === 'limited'
                             ? 'LIMITED'
-                            : h.pool === 'secret'
-                              ? '0.05%'
-                              : ELEMENT_META[h.element].label}
+                            : h.pool === 'retired'
+                              ? 'หมดตู้'
+                              : h.pool === 'secret'
+                                ? '0.05%'
+                                : ELEMENT_META[h.element].label}
                         </span>
                       </div>
                       <div className="gear-card-mid">
@@ -1191,9 +1198,11 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                             ? 'รับรางวัลแล้ว'
                             : h.pool === 'secret'
                               ? 'ตัวลับ 0.05%'
-                              : h.pool === 'limited'
-                                ? 'ตู้ฮีโร่ Limited'
-                                : 'ตู้ฮีโร่ถาวร'}
+                              : h.pool === 'retired'
+                                ? 'หมดเวลาตู้แล้ว (ไม่สุ่มออก)'
+                                : h.pool === 'limited'
+                                  ? 'ตู้ฮีโร่ Limited'
+                                  : 'ตู้ฮีโร่ถาวร'}
                         </div>
                       )}
                     </div>

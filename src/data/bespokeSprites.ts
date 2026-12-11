@@ -31,7 +31,8 @@ export const BESPOKE_SPRITE_HERO_IDS = new Set<string>([
   'h_phoenixia', // คามาโดะ ทันจิโร่
   'h_obsidian', // อุจิวะ ซาสึเกะ
   'h_myth_crimson', // เรียวเมน สุคุนะ
-  'h_selena_eclipse', // อุจิวะ มาดาระ (เซียนหกวิถี Limited)
+  'h_madara_sixpaths', // อุจิวะ มาดาระ (เซียนหกวิถี Limited)
+  'h_selena_eclipse', // เซเลน่า (Legacy Limited หมดตู้)
   // 5 Remaining Mythic Heroes (100% of ALL 8 Secret + 17 Mythic covered!) + 3 Iconic Legendaries
   'h_myth_solarius', // เอสคานอร์ (The One)
   'h_myth_morpheus', // กัตส์ (Berserker Black Swordsman)

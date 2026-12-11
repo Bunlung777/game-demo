@@ -29,8 +29,8 @@ export interface FeaturedEventMissionDef {
 
 export const FEATURED_EVENT_ID = 'event_madara_sixpaths_v2';
 export const FEATURED_EVENT_TITLE = 'อีเวนต์หน้าตู้: เซียนหกวิถี อุจิวะ มาดาระ';
-export const FEATURED_EVENT_HERO_ID = 'h_selena_eclipse';
-export const FEATURED_EVENT_WEAPON_ID = 'w_eclipse_solblade';
+export const FEATURED_EVENT_HERO_ID = 'h_madara_sixpaths';
+export const FEATURED_EVENT_WEAPON_ID = 'w_madara_sixpaths_staff';
 export const FEATURED_EVENT_SUBTITLE =
   'ทดลองทีมรวมดาราอนิเมะ! "อุจิวะ มาดาระ เซียนหกวิถี (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "อุจิวะ อิทาจิ (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
 

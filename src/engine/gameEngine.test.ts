@@ -287,10 +287,10 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(enhanced.ownedRunes[r1.id].enhanceLevel).toBe(1);
   });
 
-  it('has 110 heroes (including 10 God heroes), zero pets, exact 0.05% secret rate, Limited vs Standard pools, Signature Weapon effects, and Featured Event', () => {
-    // 1. Exactly 110 unique heroes & zero pets!
-    expect(HERO_ROSTER).toHaveLength(110);
-    expect(new Set(HERO_ROSTER.map((h) => h.id)).size).toBe(110);
+  it('has 111 heroes (including Madara Limited + Retired Selena + 10 God heroes), zero pets, exact 0.05% secret rate, Limited vs Standard vs Retired pools, Signature Weapon effects, and Featured Event', () => {
+    // 1. Exactly 111 unique heroes & zero pets!
+    expect(HERO_ROSTER).toHaveLength(111);
+    expect(new Set(HERO_ROSTER.map((h) => h.id)).size).toBe(111);
     expect(ALL_SLOTS).toEqual(['weapon', 'offhand', 'hat', 'armor', 'wings']);
     expect(GEAR_ITEMS.every((g) => (g.slot as string) !== 'pet')).toBe(true);
 
@@ -302,34 +302,43 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
 
     const nonSecPull = pullGacha(state, 'hero_standard', 1, () => 0.0006)!;
     expect(nonSecPull.result.entries[0].rarity).toBe('mythic');
-    expect(nonSecPull.result.entries[0].hero?.pool).toBe('standard'); // Standard NEVER drops Limited!
+    expect(nonSecPull.result.entries[0].hero?.pool).toBe('standard'); // Standard NEVER drops Limited or Retired!
 
-    // 3. Limited Banner hits Featured Selena + Limited Signature Weapon & increments limitedPullsDone
+    // 3. Limited Banner hits Featured Six Paths Madara + Limited Signature Weapon & increments limitedPullsDone
     const limHeroPull = pullGacha(state, 'hero_limited', 1, () => 0.005)!;
-    expect(limHeroPull.result.entries[0].hero?.id).toBe('h_selena_eclipse');
+    expect(limHeroPull.result.entries[0].hero?.id).toBe('h_madara_sixpaths');
     expect(limHeroPull.nextState.featuredEvent.limitedPullsDone).toBe(1);
 
     const limGearPull = pullGacha(limHeroPull.nextState, 'gear_limited', 1, () => 0.005)!;
-    expect(limGearPull.result.entries[0].item?.id).toBe('w_eclipse_solblade');
+    expect(limGearPull.result.entries[0].item?.id).toBe('w_madara_sixpaths_staff');
 
-    // 4. Signature Weapon activates resonance stats & special battle VFX/extra damage!
-    state = grantHeroToRoster(state, HERO_MAP.h_selena_eclipse).nextState;
-    state = grantItemToInventory(state, GEAR_MAP.w_eclipse_solblade).nextState;
-    const beforeSig = computeHeroStats(state, 'h_selena_eclipse')!;
+    // Retired Legacy Selena & her sword stay playable for owners, but NEVER drop from ANY Gacha banner!
+    expect(HERO_MAP.h_selena_eclipse.pool).toBe('retired');
+    expect(GEAR_MAP.w_eclipse_solblade.pool).toBe('retired');
+    const retiredCheckState = { ...createInitialSave(), gems: 500000 };
+    const hundredLim = pullGacha(retiredCheckState, 'hero_limited', 100, () => 0.99)!;
+    const hundredStd = pullGacha(retiredCheckState, 'hero_standard', 100, () => 0.0006)!;
+    expect(hundredLim.result.entries.every((e) => e.hero?.id !== 'h_selena_eclipse')).toBe(true);
+    expect(hundredStd.result.entries.every((e) => e.hero?.id !== 'h_selena_eclipse')).toBe(true);
+
+    // 4. Signature Weapon activates resonance stats & special battle VFX/extra damage (works for BOTH Madara & legacy Selena!)
+    state = grantHeroToRoster(state, HERO_MAP.h_madara_sixpaths).nextState;
+    state = grantItemToInventory(state, GEAR_MAP.w_madara_sixpaths_staff).nextState;
+    const beforeSig = computeHeroStats(state, 'h_madara_sixpaths')!;
     expect(beforeSig.signatureActive).toBe(false);
 
-    state = equipItemForHero(state, 'h_selena_eclipse', 'w_eclipse_solblade');
-    const afterSig = computeHeroStats(state, 'h_selena_eclipse')!;
+    state = equipItemForHero(state, 'h_madara_sixpaths', 'w_madara_sixpaths_staff');
+    const afterSig = computeHeroStats(state, 'h_madara_sixpaths')!;
     expect(afterSig.signatureActive).toBe(true);
     expect(afterSig.spd).toBeGreaterThan(beforeSig.spd);
 
-    // 5. Featured Event Trial Stage injects Selena with Signature Weapon & triggers signature VFX!
+    // 5. Featured Event Trial Stage injects Six Paths Madara with Signature Weapon & triggers signature VFX!
     let evBattle = createBattle(state, { mode: 'event', eventStageIndex: 0 }, () => 0.5);
-    expect(evBattle.allies[0].heroId).toBe('h_selena_eclipse');
+    expect(evBattle.allies[0].heroId).toBe('h_madara_sixpaths');
     expect(evBattle.allies[0].signatureActive).toBe(true);
     evBattle.phase = 'player_turn';
     evBattle.activeAllyId = evBattle.allies[0].id;
-    evBattle = executeAllySkill(evBattle, HERO_MAP.h_selena_eclipse.skills[0].id, () => 0.5);
+    evBattle = executeAllySkill(evBattle, HERO_MAP.h_madara_sixpaths.skills[0].id, () => 0.5);
     expect(evBattle.lastAction?.isSignatureBurst).toBe(true);
     expect(evBattle.lastAction?.signatureWeaponName).toBe('คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ');
 
@@ -358,6 +367,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     };
     const lost5050 = pullGacha(state, 'hero_limited', 1, () => 0.8)!;
     expect(lost5050.result.entries[0].rarity).toBe('mythic');
+    expect(lost5050.result.entries[0].hero?.id).not.toBe('h_madara_sixpaths');
     expect(lost5050.result.entries[0].hero?.id).not.toBe('h_selena_eclipse');
     expect(lost5050.nextState.heroPity.mythic).toBe(0);
     expect(lost5050.nextState.heroPity.guaranteedFeatured).toBe(true);
@@ -369,7 +379,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     };
     const won100 = pullGacha(next60State, 'hero_limited', 1, () => 0.99)!;
     expect(won100.result.entries[0].rarity).toBe('mythic');
-    expect(won100.result.entries[0].hero?.id).toBe('h_selena_eclipse');
+    expect(won100.result.entries[0].hero?.id).toBe('h_madara_sixpaths');
     expect(won100.nextState.heroPity.guaranteedFeatured).toBe(false);
 
     // 4. Same 50/50 -> 100% guarantee works for Limited Signature Gear Banner!
@@ -378,6 +388,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
       gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
     };
     const gearLost = pullGacha(gearLoseState, 'gear_limited', 1, () => 0.8)!;
+    expect(gearLost.result.entries[0].item?.id).not.toBe('w_madara_sixpaths_staff');
     expect(gearLost.result.entries[0].item?.id).not.toBe('w_eclipse_solblade');
     expect(gearLost.nextState.gearPity.guaranteedFeatured).toBe(true);
 
@@ -390,7 +401,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
       1,
       () => 0.99
     )!;
-    expect(gearWon.result.entries[0].item?.id).toBe('w_eclipse_solblade');
+    expect(gearWon.result.entries[0].item?.id).toBe('w_madara_sixpaths_staff');
     expect(gearWon.nextState.gearPity.guaranteedFeatured).toBe(false);
   });
 
@@ -555,13 +566,13 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(RARITY_ORDER[hundred!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.mythic);
   });
 
-  it('gives every single one of the 110 heroes 4 completely unique skills (440 unique skill names and IDs)', () => {
+  it('gives every single one of the 111 heroes 4 completely unique skills (444 unique skill names and IDs)', () => {
     const allSkills = HERO_ROSTER.flatMap((h) =>
       h.skills.map((s) => ({ heroId: h.id, heroName: h.name, id: s.id, name: s.name }))
     );
-    expect(HERO_ROSTER).toHaveLength(110);
+    expect(HERO_ROSTER).toHaveLength(111);
     expect(HERO_ROSTER.every((h) => h.skills.length === 4)).toBe(true);
-    expect(allSkills).toHaveLength(440);
+    expect(allSkills).toHaveLength(444);
 
     // Check zero duplicate skill IDs
     const idCounts = new Map<string, string[]>();
@@ -732,11 +743,11 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
   });
 
   it('gives every hero an irreplaceable Signature Passive, supports self-buff stances, DEF+ team buffers, and live passive combat triggers', () => {
-    // 1. All 110 heroes have a valid Signature Passive; all 25 Secret/Mythic heroes have unique bespoke passives!
+    // 1. All 111 heroes have a valid Signature Passive; all 26 Secret/Mythic heroes have unique bespoke passives!
     expect(HERO_ROSTER.every((h) => Boolean(getHeroPassive(h).name && getHeroPassive(h).desc))).toBe(true);
     const highTier = HERO_ROSTER.filter((h) => h.rarity === 'secret' || h.rarity === 'mythic');
-    expect(highTier).toHaveLength(25);
-    expect(new Set(highTier.map((h) => getHeroPassive(h).kind)).size).toBe(25);
+    expect(highTier).toHaveLength(26);
+    expect(new Set(highTier.map((h) => getHeroPassive(h).kind)).size).toBe(26);
 
     // 2. Verify diverse kit mechanics exist across roster: Self-Buff stances ('self') & Team DEF+ buffers
     expect(HERO_ROSTER.some((h) => h.skills.some((s) => s.targetType === 'self'))).toBe(true);

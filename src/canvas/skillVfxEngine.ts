@@ -671,6 +671,35 @@ function renderBespokeHeroVfx(v: SkillVfxContext, vp: number): boolean {
   const isS2 = skillTier === 's2';
 
   switch (heroId) {
+    // ---- LIMITED HERO: SIX PATHS MADARA (Double Meteor & Truth-Seeking Orbs!) ----
+    case 'h_madara_sixpaths': {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (isUlt) {
+        const cx = primaryTarget.x;
+        const cy = primaryTarget.y;
+        const dropY = -40 + easeOutCubic(vp) * (cy + 36);
+        const g1 = ctx.createRadialGradient(cx - 26, dropY, 4, cx - 26, dropY, 54);
+        g1.addColorStop(0, '#ffffff');
+        g1.addColorStop(0.35, '#c084fc');
+        g1.addColorStop(0.75, '#581c87');
+        g1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g1;
+        ctx.beginPath();
+        ctx.arc(cx - 26, dropY, 54, 0, Math.PI * 2);
+        ctx.fill();
+        drawMagicCircle(ctx, cx, cy, 32 + easeOutExpo(vp) * 84, 16 + easeOutExpo(vp) * 32, vp * 6, '#c084fc', '#f8fafc', 6);
+        for (const tc of targetCenters) {
+          drawFractalLightning(ctx, cx, dropY, tc.x, tc.y, 7, 18, '#e879f9', 3.2, Math.floor(vp * 28), 3);
+        }
+      } else {
+        drawEnergyBeam(ctx, actorCenter.x + 24, actorCenter.y - 6, primaryTarget.x, primaryTarget.y, isS2 ? 26 : 16, '#581c87', '#c084fc', '#ffffff', vp, 6);
+        drawMagicCircle(ctx, primaryTarget.x, primaryTarget.y, 24 + vp * 30, 24 + vp * 30, vp * 7, '#a855f7', '#ffffff', 6);
+      }
+      ctx.restore();
+      return true;
+    }
+
     // ---- NEW GOD 1. LORD BEERUS: Hakai Violet Erasure Orb & Destruction Nova ----
     case 'h_sec_beerus': {
       ctx.save();

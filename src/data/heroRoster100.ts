@@ -100,11 +100,11 @@ function hydrateHero(bp: HeroBlueprint, idx: number): HeroDef {
 }
 
 // ============================================================================
-// FEATURED LIMITED EVENT HERO (1) + 8 SECRET (0.05%) + 89 EXPANSION HEROES = 98
-// Combined with the 12 core heroes in heroes.ts => EXACTLY 110 COLLECTIBLE HEROES!
+// FEATURED LIMITED EVENT HERO (1: Madara) + RETIRED LEGACY LIMITED (1: Selena)
+// + 8 SECRET (0.05%) + 89 EXPANSION HEROES + 12 core heroes => 111 COLLECTIBLE HEROES!
 // ============================================================================
 export const FEATURED_EVENT_HERO: HeroDef = {
-  id: 'h_selena_eclipse',
+  id: 'h_madara_sixpaths',
   name: 'อุจิวะ มาดาระ (เซียนหกวิถี)',
   title: 'ร่างสถิตสิบหาง · Naruto (LIMITED)',
   rarity: 'mythic',
@@ -112,7 +112,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
   element: 'shadow',
   role: 'striker',
   description:
-    'ตัวละคร Limited หน้าตู้อีเวนต์! ร่างสถิตสิบหางผู้ครอบครองเนตรสังสาระและลูกแก้วแสวงสัจจะ เมื่อสวม "คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ" จะปลดล็อกพลังสัจจะหกวิถีเสริมทุกสกิล!',
+    'ตัวละคร Limited หน้าตู้อีเวนต์คนใหม่! ร่างสถิตสิบหางผู้ครอบครองเนตรสังสาระและลูกแก้วแสวงสัจจะ เมื่อสวม "คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ" จะปลดล็อกพลังสัจจะหกวิถีเสริมทุกสกิล!',
   baseHp: 345,
   baseAtk: 63,
   baseDef: 25,
@@ -120,7 +120,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
   baseSpd: 29,
   hasBigUltCutIn: true,
   ultCatchphrase: 'จงประจักษ์แก่พลังแห่งพระเจ้า... เท็นไก ชินเซ อุกกาบาตคู่ถล่มฟ้า!!',
-  signatureWeaponId: 'w_eclipse_solblade',
+  signatureWeaponId: 'w_madara_sixpaths_staff',
   appearance: {
     hair: '#f8fafc',
     hairLight: '#e2e8f0',
@@ -134,7 +134,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
   },
   skills: [
     {
-      id: 'sel_s1',
+      id: 'madara_s1',
       name: 'เงาลิมโบ้: คุกต่างมิติ',
       shortDesc: 'เดี่ยว 150% · +1 หกวิถี · ประทับตรา +30% (2T) · คริ+20% · +30 MP',
       mpCost: 0,
@@ -152,7 +152,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
       accentColor: '#c084fc',
     },
     {
-      id: 'sel_s2',
+      id: 'madara_s2',
       name: 'คาถาพายุ: เขี้ยวแสงเซียน',
       shortDesc: 'หมู่ 225% · เกราะแตก 2T · +1 หกวิถี · เจาะเกราะ 55% (32 MP)',
       mpCost: 32,
@@ -169,7 +169,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
       accentColor: '#e879f9',
     },
     {
-      id: 'sel_s3',
+      id: 'madara_s3',
       name: 'เนตรสังสาระหกวิถี: ลูกแก้วแสวงสัจจะ',
       shortDesc: 'บัฟตัวเอง: โล่ 130% · ATK+30% · CRIT+20% · +2 หกวิถี · ได้เทิร์นเสริมทันที! (30 MP)',
       mpCost: 30,
@@ -187,7 +187,7 @@ export const FEATURED_EVENT_HERO: HeroDef = {
       accentColor: '#a855f7',
     },
     {
-      id: 'sel_ult',
+      id: 'madara_ult',
       name: 'ไม้ตายเทพ: เท็นไก ชินเซ อุกกาบาตคู่',
       shortDesc: 'หมู่ 4ฮิต 530% · ผลาญสแต็ก (+28%/ชั้น) · +25%/ดีบัฟ · เจาะเกราะ 72% · ดูดเลือด 30%',
       mpCost: 0,
@@ -204,6 +204,111 @@ export const FEATURED_EVENT_HERO: HeroDef = {
       lifestealRatio: 0.3,
       vfxType: 'supernova',
       accentColor: '#c084fc',
+    },
+  ],
+};
+
+// Retired Legacy Limited Hero: Selena stays 100% playable for owners, but is no longer in Gacha pools!
+export const RETIRED_SELENA_HERO: HeroDef = {
+  id: 'h_selena_eclipse',
+  name: 'เซเลน่า',
+  title: 'จักรพรรดินีสุริยคราส (LIMITED หมดตู้)',
+  rarity: 'mythic',
+  pool: 'retired',
+  element: 'light',
+  role: 'striker',
+  description:
+    'ตัวละคร Limited อีเวนต์รุ่นแรก (หมดเวลาสุ่มแล้ว) ยังคงเก็บไว้ใช้งานและอัปเกรดได้ตามปกติสำหรับผู้เล่นที่ครอบครอง!',
+  baseHp: 335,
+  baseAtk: 60,
+  baseDef: 24,
+  baseCrit: 30,
+  baseSpd: 28,
+  hasBigUltCutIn: true,
+  ultCatchphrase: 'เมื่อสุริยันและจันทราซ้อนทับ... ทุกสิ่งจักสยบต่อสุริยคราส!',
+  signatureWeaponId: 'w_eclipse_solblade',
+  appearance: {
+    hair: '#f8fafc',
+    hairLight: '#fde68a',
+    eye: '#ff4d8d',
+    trim: '#ffd166',
+    armorPrimary: '#311b52',
+    armorSecondary: '#170c2e',
+    weaponShape: 'dragonblade',
+    auraColor: '#ffd166',
+    portraitAsset: '',
+  },
+  skills: [
+    {
+      id: 'sel_s1',
+      name: 'ดาบแสงเสี้ยวจันทร์',
+      shortDesc: 'เดี่ยว 145% · +1 สุริยคราส · ประทับตรา +30% (2T) · คริ+20% · +30 MP',
+      mpCost: 0,
+      ultCost: 0,
+      mpGain: 30,
+      ultGain: 28,
+      targetType: 'single_enemy',
+      dmgMultiplier: 1.45,
+      bonusCrit: 20,
+      applyMarkTurns: 2,
+      gainStack: 1,
+      stackLabel: 'สุริยคราส',
+      playstyleTag: 'นักรบประทับตรา + เทิร์นเสริม + กวาด ULT',
+      vfxType: 'slash',
+      accentColor: '#ffd166',
+    },
+    {
+      id: 'sel_s2',
+      name: 'ม่านแสงสุริยคราส',
+      shortDesc: 'เดี่ยว 265% · เกราะแตก 2T · +1 สุริยคราส · เจาะเกราะ 50% (32 MP)',
+      mpCost: 32,
+      ultCost: 0,
+      mpGain: 0,
+      ultGain: 35,
+      targetType: 'single_enemy',
+      dmgMultiplier: 2.65,
+      armorPierce: 0.5,
+      applyDefBreakTurns: 2,
+      gainStack: 1,
+      stackLabel: 'สุริยคราส',
+      vfxType: 'judgment',
+      accentColor: '#ff70a6',
+    },
+    {
+      id: 'sel_s3',
+      name: 'จันทราจรัสฟ้า',
+      shortDesc: 'เดี่ยว 225% · ประทับตรา +30% · +2 สุริยคราส · ได้เทิร์นเสริมทันที! (32 MP)',
+      mpCost: 32,
+      ultCost: 0,
+      mpGain: 0,
+      ultGain: 32,
+      targetType: 'single_enemy',
+      dmgMultiplier: 2.25,
+      applyMarkTurns: 2,
+      gainStack: 2,
+      stackLabel: 'สุริยคราส',
+      extraTurn: true,
+      vfxType: 'pierce',
+      accentColor: '#ffd166',
+    },
+    {
+      id: 'sel_ult',
+      name: 'ไม้ตายเทพ: สุริยคราสนิรันดร์',
+      shortDesc: 'หมู่ 4ฮิต 520% · ผลาญสแต็ก (+28%/ชั้น) · +25%/ดีบัฟ · เจาะเกราะ 70% · ดูดเลือด 30%',
+      mpCost: 0,
+      ultCost: 100,
+      mpGain: 25,
+      ultGain: 0,
+      targetType: 'all_enemies',
+      dmgMultiplier: 5.2,
+      hitCount: 4,
+      consumeStacks: true,
+      bonusPerDebuff: 0.25,
+      bonusCrit: 45,
+      armorPierce: 0.7,
+      lifestealRatio: 0.3,
+      vfxType: 'divine_beam',
+      accentColor: '#ffd166',
     },
   ],
 };
@@ -590,5 +695,6 @@ const EXPANSION_BLUEPRINTS: HeroBlueprint[] = [
 
 export const EXPANSION_HEROES: HeroDef[] = [
   FEATURED_EVENT_HERO,
+  RETIRED_SELENA_HERO,
   ...EXPANSION_BLUEPRINTS.map((bp, idx) => hydrateHero(bp, idx)),
 ];

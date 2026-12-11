@@ -1,6 +1,6 @@
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'secret';
 
-export type PoolType = 'standard' | 'limited' | 'secret';
+export type PoolType = 'standard' | 'limited' | 'secret' | 'retired';
 
 export type GearSlot = 'weapon' | 'offhand' | 'hat' | 'armor' | 'wings';
 

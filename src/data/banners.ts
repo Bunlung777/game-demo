@@ -21,8 +21,8 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     accentColor: '#ffd166',
     bgGradient: 'linear-gradient(135deg, #4a154b 0%, #1c103b 100%)',
     rateUpSlots: [],
-    featuredIds: ['h_selena_eclipse', 'h_myth_valkyria', 'h_sec_aether'],
-    rateUpHeroOrGearId: 'h_selena_eclipse',
+    featuredIds: ['h_madara_sixpaths', 'h_myth_valkyria', 'h_sec_aether'],
+    rateUpHeroOrGearId: 'h_madara_sixpaths',
   },
   {
     id: 'hero_standard',
@@ -48,8 +48,8 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     accentColor: '#00f5d4',
     bgGradient: 'linear-gradient(135deg, #0c3547 0%, #2b1445 100%)',
     rateUpSlots: ['weapon'],
-    featuredIds: ['w_eclipse_solblade', 'c_lim_eclipse_wings', 'w_sig_sec_aether'],
-    rateUpHeroOrGearId: 'w_eclipse_solblade',
+    featuredIds: ['w_madara_sixpaths_staff', 'c_lim_eclipse_wings', 'w_sig_sec_aether'],
+    rateUpHeroOrGearId: 'w_madara_sixpaths_staff',
   },
   {
     id: 'gear_standard',

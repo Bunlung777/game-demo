@@ -38,6 +38,7 @@ export type HeroPassiveKind =
   | 'kirito_dual_followup'
   | 'rimuru_raphael'
   | 'saber_avalon'
+  | 'madara_sixpaths'
   | 'selena_eclipse_twin'
   | 'team_atk_banner'
   | 'team_def_fortress'
@@ -228,12 +229,19 @@ const BESPOKE_PASSIVES: Record<string, HeroPassiveDef> = {
     tag: 'เร่งเกจ +20%',
     accent: '#a855f7',
   },
+  h_madara_sixpaths: {
+    kind: 'madara_sixpaths',
+    name: 'ร่างสถิตสิบหาง (Ten-Tails)',
+    desc: 'เปิดศึกบัฟ ATK+30% และ DEF+45% ให้ทั้งทีม 2 เทิร์น พร้อมทำลายโล่ศัตรูและสร้างดาเมจหกวิถีเสริม +20%!',
+    tag: 'บัฟ ATK+DEF ทีม',
+    accent: '#c084fc',
+  },
   h_selena_eclipse: {
     kind: 'selena_eclipse_twin',
-    name: 'ร่างสถิตสิบหาง (Ten-Tails)',
-    desc: 'เปิดศึกบัฟ ATK+30% และ CRIT+20% ให้ทั้งทีม 2 เทิร์น และโจมตีเป้าหมายที่ติดประทับตราแรงขึ้น +30%!',
+    name: 'จันทราสุริยคราสคู่ขนาน',
+    desc: 'เปิดศึกบัฟ ATK+30% และ CRIT+20% ให้ทั้งทีม 2 เทิร์น และตีเป้าหมายที่ติดประทับตราแรงขึ้น +30%!',
     tag: 'บัฟ ATK+CRIT ทีม',
-    accent: '#c084fc',
+    accent: '#ffd166',
   },
 };
 
