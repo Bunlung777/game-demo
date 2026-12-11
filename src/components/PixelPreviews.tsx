@@ -46,15 +46,17 @@ export const HeroPreviewCanvas: React.FC<{
       ctx.clearRect(0, 0, size, size);
       ctx.imageSmoothingEnabled = false;
 
-      // Pedestal shadow
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(22, size - 20, size - 44, 8);
+      // Terraria grass/stone pedestal inside preview
+      ctx.fillStyle = '#294d42';
+      ctx.fillRect(14, size - 18, size - 28, 5);
+      ctx.fillStyle = '#1b2b33';
+      ctx.fillRect(14, size - 13, size - 28, 7);
 
-      const scale = 3.5;
-      const heroX = Math.floor((size - 24 * scale) / 2) + 4;
-      const heroY = Math.floor((size - 24 * scale) / 2) - 2;
+      const scale = 2.4;
+      const heroX = Math.floor((size - 32 * scale) / 2) - 2;
+      const heroY = size - 16 - Math.round(32 * scale);
       const pose = Math.floor(timeSec * 2.4) % 2 === 0 ? 'idle0' : 'idle1';
-      drawHeroPaperDoll(ctx, heroClass, equipped, heroX, heroY, scale, pose, timeSec);
+      drawHeroPaperDoll(ctx, heroClass, equipped, heroX, heroY, scale, pose, timeSec, 0);
       rafId = requestAnimationFrame(render);
     };
 
@@ -68,7 +70,7 @@ export const HeroPreviewCanvas: React.FC<{
       width={size}
       height={size}
       className="hero-preview-canvas"
-      aria-label="ภาพตัวอย่างตัวละครและอุปกรณ์ 6 ช่องที่สวมใส่"
+      aria-label="ภาพตัวอย่างตัวละครสไตล์ Terraria และอุปกรณ์ 6 ช่องที่สวมใส่"
     />
   );
 };

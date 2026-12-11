@@ -296,7 +296,7 @@ body {
 .arena-canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 360 / 192;
+  aspect-ratio: 420 / 224;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: pointer;
