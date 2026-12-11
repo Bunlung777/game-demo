@@ -28,9 +28,9 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     id: 'hero_standard',
     kind: 'hero',
     isLimited: false,
-    name: 'ตู้ฮีโร่ถาวร (อนิเมะ Pixel Art 100 ตัว)',
+    name: 'ตู้ฮีโร่ถาวร (อนิเมะ Pixel RPG 100 ตัว)',
     subtitle:
-      'รวมฮีโร่อนิเมะ Pixel Art 64x64 ชื่อดัง โซโล ซาสึเกะ ทันจิโร่ เอสคานอร์ + ตัวลับ 0.05% โกโจ/อิทาจิ/ลูฟี่/นารูโตะ/อิจิโกะ!',
+      'รวมฮีโร่อนิเมะเต็มตัว Pixel Art 96x96 ชื่อดัง โซโล ซาสึเกะ ทันจิโร่ เอสคานอร์ + ตัวลับ 0.05% โกโจ/อิทาจิ/ลูฟี่/นารูโตะ/อิจิโกะ!',
     tag: 'ฮีโร่ถาวร',
     accentColor: '#ff4d8d',
     bgGradient: 'linear-gradient(135deg, #3e113d 0%, #1d143d 100%)',

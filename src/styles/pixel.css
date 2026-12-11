@@ -3951,6 +3951,7 @@ body {
   flex-shrink: 0;
 }
 
+.pixel-fullbody-96,
 .pixel-fullbody-96x128,
 .hero-preview-canvas,
 .hero-preview-canvas-transparent {
@@ -3959,7 +3960,7 @@ body {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
   object-fit: contain;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   flex-shrink: 0;
 }
 

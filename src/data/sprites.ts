@@ -279,8 +279,8 @@ function paintHeroOffhand(b: PixelBuffer, shape: string, pal: GearItem['palette'
 
 
 /**
- * Premium 96x128 Full-Body Anime Pixel Art Renderer for Battle Arena.
- * - Strict integer 3:4 aspect ratio, Nearest-Neighbor scaling (imageSmoothingEnabled = false)
+ * 96x96 Compact Full-Body Anime Pixel RPG Renderer for Battle Arena.
+ * - Strict 1:1 aspect ratio, Nearest-Neighbor scaling (imageSmoothingEnabled = false)
  */
 export function drawHeroPaperDoll(
   ctx: CanvasRenderingContext2D,
@@ -299,11 +299,10 @@ export function drawHeroPaperDoll(
   if (!heroDef) return;
 
   const sprite = getAnimeFullBodyCanvas(heroId, visualTier, equipped, pose);
-  const drawH = Math.round(38 * scale);
-  const drawW = Math.round((drawH * FULLBODY_W) / FULLBODY_H);
+  const drawSize = Math.round(44 * scale);
   const lungeOffset = swingProgress > 0 ? Math.round(Math.sin(swingProgress * Math.PI) * 5 * scale) : 0;
-  const drawX = Math.round(x + lungeOffset + (32 * scale - drawW) / 2);
-  const drawY = Math.round(y - (drawH - 32 * scale) + 2);
+  const drawX = Math.round(x + lungeOffset + (32 * scale - drawSize) / 2);
+  const drawY = Math.round(y - (drawSize - 32 * scale) + 4);
 
   // Subtle pixelated ground resonance bar beneath boots
   const wpnItemPre = equipped.weapon ? GEAR_MAP[equipped.weapon] : null;
@@ -320,41 +319,36 @@ export function drawHeroPaperDoll(
     const pulse = Math.floor(timeSec * 4) % 2 === 0 ? 1 : 0;
     ctx.save();
     ctx.fillStyle = ringCol;
-    ctx.globalAlpha = 0.5;
-    ctx.fillRect(drawX + Math.round(drawW * 0.2), drawY + drawH - 4, Math.round(drawW * 0.6), 2);
-    ctx.fillRect(drawX + Math.round(drawW * 0.28) - pulse, drawY + drawH - 2, Math.round(drawW * 0.44) + pulse * 2, 2);
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(drawX + Math.round(drawSize * 0.2), drawY + drawSize - 7, Math.round(drawSize * 0.6), 2);
+    ctx.fillRect(
+      drawX + Math.round(drawSize * 0.28) - pulse,
+      drawY + drawSize - 5,
+      Math.round(drawSize * 0.44) + pulse * 2,
+      2
+    );
     ctx.restore();
   }
 
-  // Strict Nearest-Neighbor 96x128 Full-Body Pixel Art Draw!
+  // Strict Nearest-Neighbor 96x96 Full-Body Pixel Art Draw!
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sprite,
-    0,
-    0,
-    FULLBODY_W,
-    FULLBODY_H,
-    drawX,
-    drawY,
-    drawW,
-    drawH
-  );
+  ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H, drawX, drawY, drawSize, drawSize);
   ctx.restore();
 }
 
-/** Strict 96x96 Nearest-Neighbor Anime Pixel Portrait Draw Helper */
+/** Strict 96x96 Nearest-Neighbor Full-Body Anime Pixel RPG Sprite Draw Helper */
 export function drawHeroPortrait(
   ctx: CanvasRenderingContext2D,
   heroId: string,
   visualTier: number,
-  _equipped: Record<GearSlot, string | null>,
+  equipped: Record<GearSlot, string | null>,
   size: number
 ): void {
-  const portrait = getAnimePortraitCanvas(heroId, visualTier);
+  const sprite = getAnimePortraitCanvas(heroId, visualTier, equipped);
   ctx.clearRect(0, 0, size, size);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(portrait, 0, 0, PORTRAIT_W, PORTRAIT_H, 0, 0, size, size);
+  ctx.drawImage(sprite, 0, 0, PORTRAIT_W, PORTRAIT_H, 0, 0, size, size);
 }
 
 // ============================================================================

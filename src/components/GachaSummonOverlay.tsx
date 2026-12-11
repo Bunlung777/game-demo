@@ -457,12 +457,6 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
             </span>
           </div>
           <div className="gacha-hero-duo">
-            <HeroPortraitCanvas
-              heroId={h.id}
-              visualTier={h.rarity === 'secret' ? 3 : 2}
-              size={84}
-              borderColor={rMeta.border}
-            />
             <HeroPreviewCanvas
               heroId={h.id}
               visualTier={h.rarity === 'secret' ? 3 : h.rarity === 'mythic' ? 2 : 0}
@@ -471,7 +465,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
                   ? { ...emptySlotRecord(), weapon: h.signatureWeaponId }
                   : emptySlotRecord()
               }
-              size={144}
+              size={156}
             />
           </div>
           <h3 className="reveal-item-name">

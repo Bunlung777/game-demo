@@ -4,7 +4,7 @@ import { ELEMENT_META, HERO_MAP } from '../data/heroes';
 import { RARITY_META } from '../data/items';
 import { emptySlotRecord } from '../engine/gameEngine';
 import type { BattleActionVisual, OwnedHero, OwnedItem } from '../types/game';
-import { HeroPortraitCanvas, HeroPreviewCanvas } from './PixelPreviews';
+import { HeroPortraitCanvas } from './PixelPreviews';
 
 interface UltimateCutInOverlayProps {
   action: BattleActionVisual;
@@ -16,7 +16,6 @@ interface UltimateCutInOverlayProps {
 export const UltimateCutInOverlay: React.FC<UltimateCutInOverlayProps> = ({
   action,
   ownedHero,
-  ownedItems,
   onFinish,
 }) => {
   useEffect(() => {
@@ -58,20 +57,20 @@ export const UltimateCutInOverlay: React.FC<UltimateCutInOverlayProps> = ({
         <div className="e7-speedlines-layer" />
 
         <div className="e7-cutin-inner">
-          {/* Huge Zoomed-In Face Portrait with Anime Eye Glint Flare! */}
+          {/* Action Full-Body Anime Pixel RPG Sprite Burst! */}
           <div className="e7-face-closeup" style={{ borderColor: accent }}>
             <HeroPortraitCanvas
               heroId={heroDef.id}
               visualTier={action.actorVisualTier ?? 0}
               equipped={equippedForCutIn}
               size={128}
-              mode="bust"
+              pose="attack"
               className="e7-face-canvas"
             />
             <div className="e7-eye-glint" style={{ backgroundColor: accent }} />
           </div>
 
-          {/* Right Info + Full-Body Hero Action Silhouette */}
+          {/* Right Info */}
           <div className="e7-cutin-copy">
             <div className="ult-cutin-top-badges" style={{ justifyContent: 'flex-start' }}>
               <span
@@ -100,17 +99,6 @@ export const UltimateCutInOverlay: React.FC<UltimateCutInOverlayProps> = ({
             {action.ultCatchphrase && (
               <p className="ult-catchphrase">"{action.ultCatchphrase}"</p>
             )}
-          </div>
-
-          <div className="e7-body-accent">
-            <HeroPreviewCanvas
-              heroId={heroDef.id}
-              visualTier={action.actorVisualTier ?? 0}
-              equipped={equippedForCutIn}
-              ownedItems={ownedItems}
-              size={128}
-              transparentBg
-            />
           </div>
         </div>
       </div>

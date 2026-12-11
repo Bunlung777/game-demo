@@ -400,6 +400,208 @@ export class PixelBuffer {
     }
   }
 
+  /**
+   * Classic 32-bit Anime Pixel RPG Pass:
+   * Adds crisp solid black/deep-ink 1px outline around all non-empty pixels.
+   */
+  public applyBlackOutline(outlineColor = '#0c0814', includeCorners = false): void {
+    const copy = this.grid.slice();
+    const dirs = includeCorners
+      ? [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ]
+      : [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+        ];
+    for (let y = 0; y < this.h; y += 1) {
+      for (let x = 0; x < this.w; x += 1) {
+        if (copy[y * this.w + x] !== null) continue;
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= this.w || ny >= this.h) continue;
+          if (copy[ny * this.w + nx] !== null) {
+            this.grid[y * this.w + x] = outlineColor;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /** Composites another PixelBuffer onto this buffer at (ox, oy) */
+  public stamp(src: PixelBuffer, ox = 0, oy = 0): void {
+    const dx0 = Math.round(ox);
+    const dy0 = Math.round(oy);
+    for (let y = 0; y < src.h; y += 1) {
+      const ty = y + dy0;
+      if (ty < 0 || ty >= this.h) continue;
+      for (let x = 0; x < src.w; x += 1) {
+        const c = src.grid[y * src.w + x];
+        if (c === null) continue;
+        const tx = x + dx0;
+        if (tx < 0 || tx >= this.w) continue;
+        this.grid[ty * this.w + tx] = c;
+      }
+    }
+  }
+
+  /** Outlines a sub-layer in crisp black ink and composites it cleanly on top */
+  public stampOutlined(
+    src: PixelBuffer,
+    outlineColor = '#0c0814',
+    ox = 0,
+    oy = 0,
+    includeCorners = false
+  ): void {
+    src.applyBlackOutline(outlineColor, includeCorners);
+    this.stamp(src, ox, oy);
+  }
+
+  /** Crisp 4-point pixel RPG sparkle star (+ or diamond) */
+  public drawSparkle(
+    cx: number,
+    cy: number,
+    radius: number,
+    coreColor = '#ffffff',
+    glowColor = '#ffd166',
+    outlineColor?: string
+  ): void {
+    const ix = Math.round(cx);
+    const iy = Math.round(cy);
+    const r = Math.max(1, Math.round(radius));
+    if (outlineColor) {
+      for (let d = -r - 1; d <= r + 1; d += 1) {
+        this.set(ix + d, iy - 1, outlineColor);
+        this.set(ix + d, iy + 1, outlineColor);
+        this.set(ix - 1, iy + d, outlineColor);
+        this.set(ix + 1, iy + d, outlineColor);
+      }
+      this.set(ix - r - 1, iy, outlineColor);
+      this.set(ix + r + 1, iy, outlineColor);
+      this.set(ix, iy - r - 1, outlineColor);
+      this.set(ix, iy + r + 1, outlineColor);
+    }
+    for (let d = -r; d <= r; d += 1) {
+      const col = Math.abs(d) <= 1 ? coreColor : glowColor;
+      this.set(ix + d, iy, col);
+      this.set(ix, iy + d, col);
+    }
+    if (r >= 3) {
+      this.set(ix - 1, iy - 1, glowColor);
+      this.set(ix + 1, iy - 1, glowColor);
+      this.set(ix - 1, iy + 1, glowColor);
+      this.set(ix + 1, iy + 1, glowColor);
+    }
+    this.set(ix, iy, coreColor);
+  }
+
+  /** Crisp clustered pixel flame tongue (zero anti-aliasing) */
+  public drawPixelFlame(
+    cx: number,
+    baseY: number,
+    w: number,
+    h: number,
+    outerHex: string,
+    midHex: string,
+    coreHex = '#fff7c2',
+    lean = 0
+  ): void {
+    const hw = w / 2;
+    this.fillPolygon(
+      [
+        [cx - hw, baseY],
+        [cx - hw * 1.05 + lean * 0.3, baseY - h * 0.42],
+        [cx + lean, baseY - h],
+        [cx + hw * 0.95 + lean * 0.35, baseY - h * 0.48],
+        [cx + hw, baseY],
+        [cx, baseY + Math.max(1, Math.round(hw * 0.5))],
+      ],
+      outerHex
+    );
+    this.fillPolygon(
+      [
+        [cx - hw * 0.65, baseY - 1],
+        [cx - hw * 0.55 + lean * 0.25, baseY - h * 0.38],
+        [cx + lean * 0.72, baseY - h * 0.74],
+        [cx + hw * 0.55 + lean * 0.25, baseY - h * 0.38],
+        [cx + hw * 0.65, baseY - 1],
+      ],
+      midHex
+    );
+    this.fillPolygon(
+      [
+        [cx - hw * 0.32, baseY - 1],
+        [cx + lean * 0.4, baseY - h * 0.45],
+        [cx + hw * 0.32, baseY - 1],
+      ],
+      coreHex
+    );
+  }
+
+  /** Stepped pixel energy swirl arc (like wind/aura rings in 32-bit Anime Pixel RPGs) */
+  public drawSwirlArc(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    startRad: number,
+    endRad: number,
+    thickness: number,
+    mainHex: string,
+    hiHex: string,
+    outlineHex?: string
+  ): void {
+    const steps = Math.max(18, Math.ceil(Math.abs(endRad - startRad) * Math.max(rx, ry) * 1.4));
+    const pts: Array<[number, number, number]> = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const a = startRad + (endRad - startRad) * t;
+      const taper = Math.sin(t * Math.PI);
+      const th = Math.max(1, Math.round(thickness * (0.35 + 0.65 * taper)));
+      pts.push([Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), th]);
+    }
+    if (outlineHex) {
+      for (const [px, py, th] of pts) {
+        const r = Math.floor((th + 2) / 2);
+        this.rect(px - r, py - r, th + 2, th + 2, outlineHex);
+      }
+    }
+    for (const [px, py, th] of pts) {
+      const r = Math.floor(th / 2);
+      this.rect(px - r, py - r, th, th, mainHex);
+    }
+    for (let i = 2; i < pts.length - 2; i += 1) {
+      const [px, py] = pts[i];
+      this.set(px, py, hiHex);
+    }
+  }
+
+  /** Jagged pixel lightning bolt */
+  public drawLightning(
+    pts: Array<[number, number]>,
+    outerHex: string,
+    coreHex = '#ffffff',
+    thickness = 2
+  ): void {
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      this.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], outerHex, thickness);
+    }
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      this.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], coreHex, 1);
+    }
+  }
+
   /** Optional silhouette wash for undiscovered Codex entries */
   public applySilhouette(color: string): void {
     for (let i = 0; i < this.grid.length; i += 1) {
