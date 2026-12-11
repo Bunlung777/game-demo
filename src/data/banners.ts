@@ -28,14 +28,14 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     id: 'hero_standard',
     kind: 'hero',
     isLimited: false,
-    name: 'ตู้ฮีโร่ถาวร (100 ฮีโร่)',
+    name: 'ตู้ฮีโร่ถาวร (อนิเมะ & มันฮวา 100 ตัว)',
     subtitle:
-      'รวมฮีโร่ถาวรทุกสาย (ธรรมดา–เทพเจ้า) พร้อมโอกาสลับสุดยอด 0.05% ตัวลับ! ได้ซ้ำรับเศษปลุกพลังเปลี่ยนหน้าตา',
+      'รวมฮีโร่สายอนิเมะ/มันฮวาชื่อดัง โซโล ซาสึเกะ ทันจิโร่ เอสคานอร์ + ตัวลับ 0.05% โกโจ/จินอู/ลูฟี่/นารูโตะ/อิจิโกะ!',
     tag: 'ฮีโร่ถาวร',
     accentColor: '#ff4d8d',
     bgGradient: 'linear-gradient(135deg, #3e113d 0%, #1d143d 100%)',
     rateUpSlots: [],
-    featuredIds: ['h_obsidian', 'h_chronos', 'h_sec_nyx'],
+    featuredIds: ['h_sec_nyx', 'h_phoenixia', 'h_chronos'],
   },
   {
     id: 'gear_limited',

@@ -164,13 +164,23 @@ export const PartyTab: React.FC<PartyTabProps> = ({
         {heroDef && ownedHero && heroStats && (
           <section className="pixel-panel hero-showcase hero-showcase-compact">
             <div className="hero-showcase-top">
-              <HeroPreviewCanvas
-                heroId={heroDef.id}
-                visualTier={heroStats.visualTier}
-                equipped={ownedHero.equipped}
-                ownedItems={state.ownedItems}
-                size={88}
-              />
+              <div className="hero-visual-pair">
+                <HeroPortraitCanvas
+                  heroId={heroDef.id}
+                  visualTier={heroStats.visualTier}
+                  equipped={ownedHero.equipped}
+                  size={74}
+                  className="codex-portrait-canvas"
+                  borderColor={RARITY_META[heroDef.rarity].border}
+                />
+                <HeroPreviewCanvas
+                  heroId={heroDef.id}
+                  visualTier={heroStats.visualTier}
+                  equipped={ownedHero.equipped}
+                  ownedItems={state.ownedItems}
+                  size={74}
+                />
+              </div>
               <div className="hero-showcase-info">
                 <div className="hero-showcase-title">
                   <h2>

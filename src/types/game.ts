@@ -241,6 +241,7 @@ export interface SkillDef {
   teamMpRestore?: number;
   buffAtkTurns?: number;
   buffCritTurns?: number;
+  cooldown?: number; // Optional explicit cooldown override in turns (otherwise computed by skill power!)
   vfxType: SkillVfxType;
   accentColor: string;
 }
@@ -277,6 +278,7 @@ export interface BattleUnit {
   isTrialGuest?: boolean;
   atkBuffTurns: number;
   critBuffTurns: number;
+  skillCooldowns?: Record<string, number>; // Remaining turn cooldowns per skillId
   intent?: EnemyIntent;
 }
 

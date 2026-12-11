@@ -7,7 +7,11 @@ import {
   RUNE_SETS,
   SUBSTAT_LABELS,
 } from '../data/runes';
-import { canUseSkill } from '../engine/battleEngine';
+import {
+  canUseSkill,
+  getRemainingSkillCooldown,
+  getSkillCooldown,
+} from '../engine/battleEngine';
 import { emptySlotRecord } from '../engine/gameEngine';
 import type { BattleState, OwnedHero, RuneMainStatType } from '../types/game';
 import { GearIconCanvas, HeroPortraitCanvas } from './PixelPreviews';
@@ -325,19 +329,30 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
             {activeSkills.map((skill) => {
               const usable = activeAlly ? canUseSkill(activeAlly, skill) : false;
               const isUlt = skill.ultCost > 0;
+              const maxCd = getSkillCooldown(skill);
+              const remainingCd = activeAlly
+                ? getRemainingSkillCooldown(activeAlly, skill.id)
+                : 0;
               return (
                 <button
                   key={skill.id}
                   type="button"
                   disabled={!usable || autoBattle}
-                  className={`skill-btn ${isUlt ? 'skill-btn-ult' : ''} ${usable && isUlt ? 'skill-ult-ready' : ''}`}
+                  className={`skill-btn ${isUlt ? 'skill-btn-ult' : ''} ${usable && isUlt ? 'skill-ult-ready' : ''} ${remainingCd > 0 ? 'skill-btn-cooldown' : ''}`}
                   style={usable ? { borderColor: skill.accentColor } : undefined}
                   onClick={() => onUseSkill(skill.id)}
                 >
                   <div className="skill-btn-top">
                     <span className="skill-name">{skill.name}</span>
-                    <span className="skill-cost-badge">
-                      {isUlt ? 'ULT 100%' : skill.mpCost > 0 ? `${skill.mpCost} MP` : 'ฟรี'}
+                    <span className="skill-badges-right">
+                      {remainingCd > 0 ? (
+                        <span className="skill-cd-active">รอ {remainingCd} เทิร์น</span>
+                      ) : (
+                        maxCd > 0 && <span className="skill-cd-meta">CD {maxCd}</span>
+                      )}
+                      <span className="skill-cost-badge">
+                        {isUlt ? 'ULT 100%' : skill.mpCost > 0 ? `${skill.mpCost} MP` : 'ฟรี'}
+                      </span>
                     </span>
                   </div>
                   <small className="skill-desc">{skill.shortDesc}</small>

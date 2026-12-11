@@ -78,6 +78,7 @@ function buildEnemyUnit(
     actionGauge: 0,
     atkBuffTurns: 0,
     critBuffTurns: 0,
+    skillCooldowns: {},
   };
   unit.intent = pickEnemyIntent(unit, 1, rng);
   return unit;
@@ -111,6 +112,7 @@ function buildAllyParty(state: SaveState): BattleUnit[] {
       signatureBonus: stats.signatureWeapon?.signatureBonus,
       atkBuffTurns: 0,
       critBuffTurns: 0,
+      skillCooldowns: {},
     };
   });
 }
@@ -142,6 +144,7 @@ function buildTrialFeaturedHeroUnit(): BattleUnit {
     isTrialGuest: true,
     atkBuffTurns: 0,
     critBuffTurns: 0,
+    skillCooldowns: {},
   };
 }
 
@@ -345,14 +348,45 @@ export function createBattle(
     subtitle = eStage.subtitle;
     const spdBonus = eIdx * 4 + 2;
 
-    // Trial stage: Selena (Mythic Limited) with Signature Weapon joins Slot 0 so anyone can test her!
+    // Trial stage: Dream All-Star Squad (Selena + Gojo Satoru + Sung Jin-Woo) with Signature Weapons!
     if (eStage.isTrialStage) {
       const trialSelena = buildTrialFeaturedHeroUnit();
-      const rest = allies
-        .filter((a) => a.heroId !== FEATURED_EVENT_HERO_ID)
-        .slice(0, 2)
-        .map((a, i) => ({ ...a, slotIndex: i + 1 }));
-      allies = [trialSelena, ...rest];
+      const gojo = HERO_MAP.h_sec_aether;
+      const jinwoo = HERO_MAP.h_sec_nyx;
+      const mkGuest = (hero: typeof gojo, sigId: string, slotIdx: number): BattleUnit => {
+        const sig = GEAR_MAP[sigId];
+        return {
+          id: `ally_${hero.id}`,
+          side: 'ally',
+          slotIndex: slotIdx,
+          name: `${hero.name} (ทดลอง)`,
+          heroId: hero.id,
+          visualTier: 3,
+          maxHp: 1200,
+          hp: 1200,
+          shield: 0,
+          maxMp: 100,
+          mp: 80,
+          ult: 100,
+          atk: 210,
+          def: 70,
+          crit: 58,
+          spd: 46 - slotIdx,
+          actionGauge: 0,
+          signatureActive: true,
+          signatureWeaponName: sig?.name,
+          signatureBonus: sig?.signatureBonus,
+          isTrialGuest: true,
+          atkBuffTurns: 0,
+          critBuffTurns: 0,
+          skillCooldowns: {},
+        };
+      };
+      allies = [
+        trialSelena,
+        mkGuest(gojo, 'w_sig_sec_aether', 1),
+        mkGuest(jinwoo, 'w_sig_sec_nyx', 2),
+      ];
     }
 
     const zMonsters = ZONES[eStage.zoneVisualIndex % ZONES.length].monsters;
@@ -505,8 +539,50 @@ function applyDamageToUnit(unit: BattleUnit, dmg: number): { next: BattleUnit; a
   };
 }
 
+/** Computes balanced turn cooldown based on a skill's strength & combat effects! */
+export function getSkillCooldown(skill: SkillDef): number {
+  if (typeof skill.cooldown === 'number') {
+    return Math.max(0, Math.round(skill.cooldown));
+  }
+  // Basic S1 skills (no MP / no ULT cost) always stay ready (0 CD) so heroes can always charge resources.
+  if (skill.mpCost <= 0 && skill.ultCost <= 0) {
+    return 0;
+  }
+
+  const dmgScore =
+    (skill.dmgMultiplier ?? 0) * (skill.targetType === 'all_enemies' ? 1.35 : 1.0);
+  const supportScore =
+    (skill.healMultiplier ?? 0) * 1.15 +
+    (skill.shieldMultiplier ?? 0) * 1.0 +
+    (skill.reviveAllies ? 2.2 : 0) +
+    (skill.teamMpRestore ?? 0) / 25 +
+    (skill.buffAtkTurns ?? 0) * 0.45 +
+    (skill.buffCritTurns ?? 0) * 0.35;
+  const bonusScore =
+    (skill.armorPierce ?? 0) * 1.2 +
+    (skill.executeBonus ?? 0) * 1.0 +
+    (skill.bonusCrit ?? 0) / 50 +
+    (skill.lifestealRatio ?? 0) * 0.8;
+  const powerScore = dmgScore + supportScore + bonusScore;
+
+  if (skill.ultCost > 0) {
+    if (powerScore >= 6.0) return 5;
+    if (powerScore >= 4.2) return 4;
+    return 3;
+  }
+
+  if (powerScore >= 3.45) return 3;
+  if (powerScore >= 2.35) return 2;
+  return 1;
+}
+
+export function getRemainingSkillCooldown(unit: BattleUnit, skillId: string): number {
+  return Math.max(0, unit.skillCooldowns?.[skillId] ?? 0);
+}
+
 export function canUseSkill(unit: BattleUnit, skill: SkillDef): boolean {
   if (unit.hp <= 0) return false;
+  if (getRemainingSkillCooldown(unit, skill.id) > 0) return false;
   if (skill.ultCost > 0 && unit.ult < skill.ultCost) return false;
   if (skill.mpCost > 0 && unit.mp < skill.mpCost) return false;
   return true;
@@ -682,6 +758,17 @@ export function executeAllySkill(
 
   if (updatedActor.atkBuffTurns > 0) updatedActor.atkBuffTurns -= 1;
   if (updatedActor.critBuffTurns > 0) updatedActor.critBuffTurns -= 1;
+
+  // Tick existing skill cooldowns down by 1 turn for this hero, then apply the used skill's cooldown!
+  const nextCooldowns: Record<string, number> = {};
+  for (const [k, v] of Object.entries(updatedActor.skillCooldowns ?? {})) {
+    if (v > 1) nextCooldowns[k] = v - 1;
+  }
+  const usedCooldown = getSkillCooldown(skill);
+  if (usedCooldown > 0) {
+    nextCooldowns[skill.id] = usedCooldown;
+  }
+  updatedActor.skillCooldowns = nextCooldowns;
 
   actionSeqCounter += 1;
   const skillIdx = heroDef.skills.findIndex((s) => s.id === skill.id);

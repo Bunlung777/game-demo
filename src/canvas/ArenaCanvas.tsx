@@ -559,7 +559,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       }
 
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.imageSmoothingEnabled = true;
 
       // Apply Dynamic E7 Camera Transform + Screen Shake!
       const shakeActive = isActionActive && t >= 0.28 && t <= 0.72;
@@ -1004,8 +1005,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       <div className="arena-canvas-wrap">
         <canvas
           ref={canvasRef}
-          width={LOGICAL_W}
-          height={LOGICAL_H}
+          width={LOGICAL_W * 2}
+          height={LOGICAL_H * 2}
           className="arena-canvas"
           onClick={handleCanvasClick}
           aria-label="สนามต่อสู้ Turn-Based 3v3 แตะศัตรูเพื่อเลือกเป้าหมาย"

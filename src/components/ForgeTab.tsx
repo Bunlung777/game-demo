@@ -119,7 +119,7 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
       </section>
 
       {/* Mode Switch: Gear Forge vs Rune Forge */}
-      <div className="banner-tabs-row">
+      <div className="banner-tabs-grid-2">
         <button
           type="button"
           className={`banner-tab-btn ${forgeMode === 'gear' ? 'banner-tab-active' : ''}`}

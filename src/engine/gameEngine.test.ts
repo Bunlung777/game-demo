@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyBattleVictoryRewards,
+  canUseSkill,
   createBattle,
   executeAllySkill,
   executeNextEnemyTurn,
+  getRemainingSkillCooldown,
+  getSkillCooldown,
 } from './battleEngine';
 import {
   ALL_SLOTS,
@@ -361,5 +364,63 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     )!;
     expect(gearWon.result.entries[0].item?.id).toBe('w_eclipse_solblade');
     expect(gearWon.nextState.gearPity.guaranteedFeatured).toBe(false);
+  });
+
+  it('scales skill cooldowns by skill strength and ticks down per hero action', () => {
+    const gojo = HERO_MAP.h_sec_aether;
+    const starter = HERO_MAP.h_kaelos;
+    expect(getSkillCooldown(starter.skills[0])).toBe(0);
+    expect(getSkillCooldown(gojo.skills[0])).toBe(0);
+    expect(getSkillCooldown(gojo.skills[2])).toBeGreaterThanOrEqual(2);
+    expect(getSkillCooldown(gojo.skills[3])).toBeGreaterThan(getSkillCooldown(gojo.skills[2]));
+
+    let state = createInitialSave();
+    state = grantHeroToRoster(state, gojo).nextState;
+    state = { ...state, activeTeamIds: [gojo.id, 'h_kaelos', 'h_seraphina'] };
+
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    // Keep enemy alive across multiple turns & force Gojo to act cleanly
+    battle.enemies[0] = { ...battle.enemies[0], maxHp: 50000, hp: 50000 };
+    const s1 = gojo.skills[0];
+    const s3 = gojo.skills[2];
+    const s3Cd = getSkillCooldown(s3);
+    expect(s3Cd).toBeGreaterThanOrEqual(2);
+
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: `ally_${gojo.id}`,
+      allies: battle.allies.map((a) => (a.heroId === gojo.id ? { ...a, mp: 100 } : a)),
+    };
+
+    battle = executeAllySkill(battle, s3.id, () => 0.5);
+    let gojoUnit = battle.allies.find((a) => a.heroId === gojo.id)!;
+    expect(getRemainingSkillCooldown(gojoUnit, s3.id)).toBe(s3Cd);
+    expect(canUseSkill({ ...gojoUnit, mp: 100 }, s3)).toBe(false);
+    expect(canUseSkill(gojoUnit, s1)).toBe(true);
+
+    // Each turn Gojo uses S1, existing S3 cooldown ticks down by 1 until ready again
+    for (let turn = s3Cd; turn > 1; turn -= 1) {
+      battle = {
+        ...battle,
+        phase: 'player_turn',
+        activeAllyId: `ally_${gojo.id}`,
+      };
+      battle = executeAllySkill(battle, s1.id, () => 0.5);
+      gojoUnit = battle.allies.find((a) => a.heroId === gojo.id)!;
+      expect(getRemainingSkillCooldown(gojoUnit, s3.id)).toBe(turn - 1);
+      expect(canUseSkill({ ...gojoUnit, mp: 100 }, s3)).toBe(false);
+    }
+
+    // Final basic action clears remaining 1-turn cooldown
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: `ally_${gojo.id}`,
+    };
+    battle = executeAllySkill(battle, s1.id, () => 0.5);
+    gojoUnit = battle.allies.find((a) => a.heroId === gojo.id)!;
+    expect(getRemainingSkillCooldown(gojoUnit, s3.id)).toBe(0);
+    expect(canUseSkill({ ...gojoUnit, mp: 100 }, s3)).toBe(true);
   });
 });

@@ -57,6 +57,10 @@ function buildEscalationSequence(target: Rarity): StageStep[] {
   ];
 }
 
+function isHighRarity(rarity: Rarity): boolean {
+  return rarity === 'legendary' || rarity === 'mythic' || rarity === 'secret';
+}
+
 export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
   result,
   onGoToPartyOrForge,
@@ -67,29 +71,36 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
     [result.highestRarity]
   );
 
-  // High-rarity Cutscene entries (Legendary / Mythic / Secret 0.05% on BOTH 1x and 10x pulls!)
-  const cutsceneEntries = useMemo(() => {
-    return result.entries.filter(
-      (e) => e.rarity === 'secret' || e.rarity === 'mythic' || e.rarity === 'legendary'
-    );
-  }, [result.entries]);
-
   const [phase, setPhase] = useState<'portal' | 'flash' | 'cutscene' | 'revealed'>('portal');
   const [stepIdx, setStepIdx] = useState(0);
-  const [cutsceneIdx, setCutsceneIdx] = useState(0);
+  const [cutsceneQueue, setCutsceneQueue] = useState<number[]>([]);
+  const [cutsceneCursor, setCutsceneCursor] = useState(0);
+  const [playedCutsceneIndices, setPlayedCutsceneIndices] = useState<number[]>([]);
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
+  const [isOpeningAll, setIsOpeningAll] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cascadeTimersRef = useRef<number[]>([]);
+
+  const clearCascadeTimers = () => {
+    cascadeTimersRef.current.forEach((id) => window.clearTimeout(id));
+    cascadeTimersRef.current = [];
+  };
 
   const currentStep = sequence[Math.min(stepIdx, sequence.length - 1)];
   const currentMeta = RARITY_META[currentStep.rarity];
 
-  // Reset when a new pull arrives
+  // Reset when a new pull arrives (cards always start unflipped so player opens them first!)
   useEffect(() => {
+    clearCascadeTimers();
     setPhase('portal');
     setStepIdx(0);
-    setCutsceneIdx(0);
-    setFlippedIndices(result.entries.length === 1 ? [0] : []);
+    setCutsceneQueue([]);
+    setCutsceneCursor(0);
+    setPlayedCutsceneIndices([]);
+    setFlippedIndices([]);
+    setIsOpeningAll(false);
     sound8bit.playSummonCharge();
+    return () => clearCascadeTimers();
   }, [result]);
 
   // Advance multi-stage Fake-Out escalation timeline automatically!
@@ -115,19 +126,14 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
     return () => window.clearTimeout(timer);
   }, [phase, stepIdx, sequence, result.highestRarity]);
 
-  // Brief blinding shatter flash -> Dramatic Full-Screen Cutscene (if Legendary/Mythic/Secret!) or Revealed!
+  // Brief radial shatter flash -> Always go to Card Stage first; Rare Cutscene plays AFTER opening the card!
   useEffect(() => {
     if (phase !== 'flash') return;
     const t = window.setTimeout(() => {
-      if (cutsceneEntries.length > 0) {
-        setCutsceneIdx(0);
-        setPhase('cutscene');
-      } else {
-        setPhase('revealed');
-      }
+      setPhase('revealed');
     }, 340);
     return () => window.clearTimeout(t);
-  }, [phase, cutsceneEntries.length]);
+  }, [phase]);
 
   // Live HTML5 Canvas Summoning Comet, Rotating Magic Circles & Cracking Crystal!
   useEffect(() => {
@@ -146,14 +152,14 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
       x: ((i * 73) % W),
       y: ((i * 137) % H),
       speed: 25 + (i % 5) * 18,
-      size: i % 4 === 0 ? 3 : 2,
+      size: i % 4 === 0 ? 2.6 : 1.6,
     }));
 
     const sparks = Array.from({ length: 28 }, (_, i) => ({
       angle: (Math.PI * 2 * i) / 28,
       dist: 24 + (i % 6) * 18,
       speed: 1.4 + (i % 4) * 0.65,
-      size: i % 3 === 0 ? 4 : 2.5,
+      size: i % 3 === 0 ? 3.2 : 2,
     }));
 
     let rafId = 0;
@@ -165,23 +171,38 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
       const color = currentMeta.border;
       const hiColor = currentMeta.color;
 
+      ctx.save();
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = true;
 
-      // Deep space background with radial glow
-      const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 170);
+      // Deep space background with radial glow fading cleanly to transparent at edges
+      const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 168);
       bgGrad.addColorStop(0, `${color}55`);
       bgGrad.addColorStop(0.55, `${color}18`);
       bgGrad.addColorStop(1, 'rgba(6, 4, 16, 0)');
       ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 168, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Rushing starfield streaks
+      // Rushing starfield streaks clipped softly inside portal circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 164, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.lineCap = 'round';
       stars.forEach((st) => {
         const sy = (st.y + elapsed * st.speed * (1 + tierPower * 0.4)) % H;
-        ctx.fillStyle = tierPower >= 6 ? '#67fff0' : tierPower >= 5 ? '#ffd166' : '#cbd5e1';
-        ctx.globalAlpha = 0.45 + 0.35 * Math.sin(elapsed * 6 + st.x);
-        ctx.fillRect(st.x, sy, st.size, st.size + tierPower * 2);
+        ctx.strokeStyle = tierPower >= 6 ? '#67fff0' : tierPower >= 5 ? '#ffd166' : '#cbd5e1';
+        ctx.lineWidth = st.size * 0.7;
+        ctx.globalAlpha = 0.42 + 0.32 * Math.sin(elapsed * 6 + st.x);
+        ctx.beginPath();
+        ctx.moveTo(st.x, sy);
+        ctx.lineTo(st.x, sy + st.size + tierPower * 2.2);
+        ctx.stroke();
       });
+      ctx.restore();
       ctx.globalAlpha = 1;
 
       // Rotating God-Rays behind crystal
@@ -194,7 +215,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         ctx.fillStyle = i % 2 === 0 ? `${color}38` : `${hiColor}26`;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 165, a, a + 0.15);
+        ctx.arc(0, 0, 162, a, a + 0.15);
         ctx.closePath();
         ctx.fill();
       }
@@ -216,17 +237,19 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
       ctx.stroke();
       ctx.restore();
 
-      // Converging Energy Orbs / Sparks
+      // Converging Glowing Energy Orbs (smooth circles)
       sparks.forEach((sp, i) => {
         const a = sp.angle + elapsed * sp.speed;
         const r =
           phase === 'flash'
-            ? sp.dist + elapsed * 260
+            ? sp.dist + elapsed * 240
             : Math.max(14, 128 - ((elapsed * 95 + i * 19) % 115));
         const sx = cx + Math.cos(a) * r;
         const sy = cy + Math.sin(a) * r;
         ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? hiColor : color;
-        ctx.fillRect(Math.round(sx), Math.round(sy), sp.size, sp.size);
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.size * 0.58, 0, Math.PI * 2);
+        ctx.fill();
       });
 
       // Shaking / Cracking Central Summoning Crystal!
@@ -274,6 +297,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         if (stepIdx >= 1 || tierPower >= 3) {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(-22, -10);
           ctx.lineTo(-4, -2);
@@ -288,6 +312,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         if (currentStep.rarity === 'secret') {
           ctx.strokeStyle = '#00f5d4';
           ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
           for (let b = 0; b < 4; b += 1) {
             const ba = elapsed * 5 + (Math.PI / 2) * b;
             ctx.beginPath();
@@ -299,11 +324,25 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         }
         ctx.restore();
       } else {
-        // Blinding Shatter Starburst Flash!
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.fillRect(0, 0, W, H);
+        // Blinding Radial Starburst Flash (fades softly to transparent — no rectangular box!)
+        const burstGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 166);
+        burstGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+        burstGrad.addColorStop(0.35, `${hiColor}cc`);
+        burstGrad.addColorStop(0.7, `${color}66`);
+        burstGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = burstGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 166, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(158, 38 + elapsed * 380), 0, Math.PI * 2);
+        ctx.stroke();
       }
 
+      ctx.restore();
       rafId = requestAnimationFrame(render);
     };
 
@@ -313,8 +352,13 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
 
   const handleSkipAll = (e: React.MouseEvent) => {
     e.stopPropagation();
+    clearCascadeTimers();
+    const allIndices = result.entries.map((_, i) => i);
     sound8bit.playGachaReveal(result.highestRarity);
-    setFlippedIndices(result.entries.map((_, i) => i));
+    setFlippedIndices(allIndices);
+    setPlayedCutsceneIndices(allIndices);
+    setCutsceneQueue([]);
+    setIsOpeningAll(false);
     setPhase('revealed');
   };
 
@@ -329,23 +373,55 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
   };
 
   const handleFlipCard = (idx: number, rarity: Rarity) => {
-    if (flippedIndices.includes(idx)) return;
+    if (flippedIndices.includes(idx) || isOpeningAll) return;
     sound8bit.playCardFlip(rarity);
-    setFlippedIndices((prev) => [...prev, idx]);
+    setFlippedIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+
+    if (isHighRarity(rarity) && !playedCutsceneIndices.includes(idx)) {
+      setPlayedCutsceneIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+      setCutsceneQueue([idx]);
+      setCutsceneCursor(0);
+      setPhase('cutscene');
+    }
   };
 
   const handleRevealAllTen = () => {
+    if (isOpeningAll) return;
+    const unflipped = result.entries
+      .map((_, i) => i)
+      .filter((i) => !flippedIndices.includes(i));
+    if (unflipped.length === 0) return;
+
+    setIsOpeningAll(true);
+    clearCascadeTimers();
     sound8bit.playGachaReveal(result.highestRarity);
-    result.entries.forEach((entry, idx) => {
-      if (!flippedIndices.includes(idx)) {
-        window.setTimeout(() => {
-          setFlippedIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
-          if (idx === result.entries.length - 1 || RARITY_ORDER[entry.rarity] >= 4) {
-            sound8bit.playCardFlip(entry.rarity);
-          }
-        }, idx * 55);
-      }
+
+    const highToPlay = unflipped.filter(
+      (i) => isHighRarity(result.entries[i].rarity) && !playedCutsceneIndices.includes(i)
+    );
+
+    unflipped.forEach((entryIdx, stepOffset) => {
+      const entry = result.entries[entryIdx];
+      const timerId = window.setTimeout(() => {
+        setFlippedIndices((prev) => (prev.includes(entryIdx) ? prev : [...prev, entryIdx]));
+        if (stepOffset === unflipped.length - 1 || RARITY_ORDER[entry.rarity] >= 4) {
+          sound8bit.playCardFlip(entry.rarity);
+        }
+      }, stepOffset * 48);
+      cascadeTimersRef.current.push(timerId);
     });
+
+    const finishDelay = unflipped.length * 48 + (highToPlay.length > 0 ? 340 : 60);
+    const doneTimerId = window.setTimeout(() => {
+      setIsOpeningAll(false);
+      if (highToPlay.length > 0) {
+        setPlayedCutsceneIndices((prev) => [...new Set([...prev, ...highToPlay])]);
+        setCutsceneQueue(highToPlay);
+        setCutsceneCursor(0);
+        setPhase('cutscene');
+      }
+    }, finishDelay);
+    cascadeTimersRef.current.push(doneTimerId);
   };
 
   const topRarityMeta = RARITY_META[result.highestRarity];
@@ -460,6 +536,8 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         </button>
       )}
 
+      {phase === 'flash' && <div className="gacha-screen-flash" aria-hidden="true" />}
+
       {/* STAGE 1 & 2: INTERACTIVE CANVAS PORTAL + FAKE-OUT CRYSTAL ESCALATION */}
       {(phase === 'portal' || phase === 'flash') && (
         <div
@@ -469,8 +547,8 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         >
           <canvas
             ref={canvasRef}
-            width={340}
-            height={340}
+            width={680}
+            height={680}
             className="gacha-portal-canvas"
             aria-hidden="true"
           />
@@ -493,27 +571,30 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
         </div>
       )}
 
-      {/* STAGE 2.5: FULL-SCREEN ANIME CUTSCENE FOR LEGENDARY / MYTHIC / SECRET (0.05%)! */}
-      {phase === 'cutscene' && cutsceneEntries[cutsceneIdx] && (
-        <GachaRareCutscene
-          entry={cutsceneEntries[cutsceneIdx]}
-          index={cutsceneIdx}
-          total={cutsceneEntries.length}
-          onNext={() => {
-            if (cutsceneIdx < cutsceneEntries.length - 1) {
-              setCutsceneIdx((i) => i + 1);
-            } else {
+      {/* FULL-SCREEN ANIME CUTSCENE FOR LEGENDARY / MYTHIC / SECRET — TRIGGERS AFTER OPENING THE CARD! */}
+      {phase === 'cutscene' &&
+        cutsceneQueue[cutsceneCursor] !== undefined &&
+        result.entries[cutsceneQueue[cutsceneCursor]] && (
+          <GachaRareCutscene
+            entry={result.entries[cutsceneQueue[cutsceneCursor]]}
+            index={cutsceneCursor}
+            total={cutsceneQueue.length}
+            onNext={() => {
+              if (cutsceneCursor < cutsceneQueue.length - 1) {
+                setCutsceneCursor((i) => i + 1);
+              } else {
+                setCutsceneQueue([]);
+                setPhase('revealed');
+              }
+            }}
+            onSkipAll={() => {
+              setCutsceneQueue([]);
               setPhase('revealed');
-            }
-          }}
-          onSkipAll={() => {
-            setFlippedIndices(result.entries.map((_, i) => i));
-            setPhase('revealed');
-          }}
-        />
-      )}
+            }}
+          />
+        )}
 
-      {/* STAGE 3: FINAL REVEAL (1x SPOTLIGHT OR 10x INTERACTIVE CARD FLIP GRID!) */}
+      {/* STAGE 3: INTERACTIVE CARD OPENING & RESULT GRID! */}
       {phase === 'revealed' && (
         <div
           className={`pixel-panel summon-result-modal ${isSingle ? 'summon-single-modal' : 'summon-ten-modal'}`}
@@ -531,7 +612,11 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
               {result.kind === 'hero' ? 'อัญเชิญฮีโร่' : 'อัญเชิญอุปกรณ์'}{' '}
               {isSingle ? '1x' : '10x'} · สูงสุด: {topRarityMeta.label}
             </span>
-            {!isSingle && (
+            {isSingle ? (
+              !flippedIndices.includes(0) && (
+                <p className="summon-summary-sub">แตะการ์ดด้านล่างเพื่อเปิดดูผลลัพธ์!</p>
+              )
+            ) : (
               <p className="summon-summary-sub">
                 {allFlipped
                   ? `ได้ใหม่ ${newCount} · ได้ซ้ำไว้ปลุกพลัง/อัปขั้น ${dupCount}`
@@ -541,16 +626,76 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
           </div>
 
           {isSingle && singleEntry ? (
-            renderSpotlightCard(singleEntry)
+            flippedIndices.includes(0) ? (
+              renderSpotlightCard(singleEntry)
+            ) : (
+              <button
+                type="button"
+                className={`ten-card ten-card-back single-mystery-card ${
+                  singleEntry.rarity === 'secret'
+                    ? 'secret-glow-card card-pulse-high'
+                    : RARITY_ORDER[singleEntry.rarity] >= 4
+                      ? 'card-pulse-high'
+                      : ''
+                }`}
+                style={{
+                  borderColor:
+                    RARITY_ORDER[singleEntry.rarity] >= 4
+                      ? RARITY_META[singleEntry.rarity].border
+                      : '#6c5ce7',
+                  background:
+                    RARITY_ORDER[singleEntry.rarity] >= 4
+                      ? `radial-gradient(circle, ${RARITY_META[singleEntry.rarity].border}44 0%, #161029 75%)`
+                      : 'linear-gradient(135deg, #21193b 0%, #130e24 100%)',
+                }}
+                onClick={() => handleFlipCard(0, singleEntry.rarity)}
+              >
+                <span
+                  className="card-back-gem"
+                  style={{
+                    borderColor:
+                      RARITY_ORDER[singleEntry.rarity] >= 4
+                        ? RARITY_META[singleEntry.rarity].border
+                        : '#7b6cb8',
+                    color:
+                      RARITY_ORDER[singleEntry.rarity] >= 4
+                        ? RARITY_META[singleEntry.rarity].color
+                        : '#c4b5fd',
+                  }}
+                >
+                  {singleEntry.rarity === 'secret'
+                    ? '✦'
+                    : singleEntry.rarity === 'mythic'
+                      ? '★'
+                      : '?'}
+                </span>
+                <strong
+                  style={{
+                    color:
+                      RARITY_ORDER[singleEntry.rarity] >= 4
+                        ? RARITY_META[singleEntry.rarity].color
+                        : '#e9d5ff',
+                    fontSize: 15,
+                  }}
+                >
+                  {RARITY_ORDER[singleEntry.rarity] >= 4
+                    ? 'เกิดประกายแสงหายาก! แตะเพื่อเปิดการ์ด!'
+                    : 'แตะเพื่อเปิดการ์ดอัญเชิญ!'}
+                </strong>
+              </button>
+            )
           ) : (
             <>
               {!allFlipped && (
                 <button
                   type="button"
                   className="pixel-btn pixel-btn-primary full-width-btn"
+                  disabled={isOpeningAll}
                   onClick={handleRevealAllTen}
                 >
-                  เปิดการ์ดทั้งหมดพร้อมกัน ({flippedIndices.length}/10)
+                  {isOpeningAll
+                    ? 'กำลังเปิดการ์ด...'
+                    : `เปิดการ์ดทั้งหมดพร้อมกัน (${flippedIndices.length}/10)`}
                 </button>
               )}
 
@@ -666,20 +811,22 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
             </>
           )}
 
-          <div className="gacha-reveal-actions">
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-success"
-              onClick={() => onGoToPartyOrForge(result.kind === 'hero' ? 'party' : 'forge')}
-            >
-              {result.kind === 'hero'
-                ? 'ไปจัดทีม / ปลุกพลังฮีโร่ทันที'
-                : 'ไปโรงตีเหล็กตีบวก / หลอมอัปขั้น'}
-            </button>
-            <button type="button" className="pixel-btn pixel-btn-primary" onClick={onClose}>
-              ตกลง
-            </button>
-          </div>
+          {(!isSingle || allFlipped) && (
+            <div className="gacha-reveal-actions">
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-success"
+                onClick={() => onGoToPartyOrForge(result.kind === 'hero' ? 'party' : 'forge')}
+              >
+                {result.kind === 'hero'
+                  ? 'ไปจัดทีม / ปลุกพลังฮีโร่ทันที'
+                  : 'ไปโรงตีเหล็กตีบวก / หลอมอัปขั้น'}
+              </button>
+              <button type="button" className="pixel-btn pixel-btn-primary" onClick={onClose}>
+                ตกลง
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { drawGearPreview, drawHeroPaperDoll, drawHeroPortrait } from '../data/sprites';
+import { drawGearPreview, drawHeroPaperDoll } from '../data/sprites';
 import type { GearItem, GearSlot, OwnedItem } from '../types/game';
+import { AnimePortraitSvg } from './AnimePortraitSvg';
 
 export const HeroPortraitCanvas: React.FC<{
   heroId: string;
@@ -11,29 +12,16 @@ export const HeroPortraitCanvas: React.FC<{
   borderColor?: string;
 }> = ({
   heroId,
-  visualTier = 0,
-  equipped = { weapon: null, offhand: null, hat: null, armor: null, wings: null },
   size = 34,
   className = 'hero-portrait-thumb',
   borderColor,
 }) => {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    drawHeroPortrait(ctx, heroId, visualTier, equipped, size);
-  }, [heroId, visualTier, equipped, size]);
-
   return (
-    <canvas
-      ref={ref}
-      width={size}
-      height={size}
+    <AnimePortraitSvg
+      heroId={heroId}
+      size={size}
       className={className}
-      style={borderColor ? { borderColor } : undefined}
-      aria-hidden="true"
+      borderColor={borderColor}
     />
   );
 };
@@ -70,7 +58,8 @@ export const HeroPreviewCanvas: React.FC<{
   equipped: Record<GearSlot, string | null>;
   ownedItems?: Record<string, OwnedItem>;
   size?: number;
-}> = ({ heroId, visualTier, equipped, ownedItems, size = 128 }) => {
+  transparentBg?: boolean;
+}> = ({ heroId, visualTier, equipped, ownedItems, size = 128, transparentBg = false }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -82,13 +71,18 @@ export const HeroPreviewCanvas: React.FC<{
     let rafId = 0;
     const render = (now: number) => {
       const timeSec = now / 1000;
+      ctx.save();
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.clearRect(0, 0, size, size);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
 
-      ctx.fillStyle = '#294d42';
-      ctx.fillRect(14, size - 18, size - 28, 5);
-      ctx.fillStyle = '#1b2b33';
-      ctx.fillRect(14, size - 13, size - 28, 7);
+      if (!transparentBg) {
+        // Ground pedestal glow
+        ctx.fillStyle = 'rgba(20, 16, 40, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(size / 2, size - 13, size * 0.34, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       const scale = (size / 128) * 2.45;
       const heroX = Math.floor((size - 32 * scale) / 2) - 2;
@@ -107,19 +101,21 @@ export const HeroPreviewCanvas: React.FC<{
         timeSec,
         0
       );
+      ctx.restore();
       rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [equipped, heroId, ownedItems, size, visualTier]);
+  }, [equipped, heroId, ownedItems, size, transparentBg, visualTier]);
 
   return (
     <canvas
       ref={ref}
-      width={size}
-      height={size}
-      className="hero-preview-canvas"
+      width={size * 2}
+      height={size * 2}
+      className={transparentBg ? 'hero-preview-canvas-transparent' : 'hero-preview-canvas'}
+      style={{ width: size, height: size, imageRendering: 'auto' }}
       aria-label="ภาพตัวอย่างฮีโร่และรูปลักษณ์ขั้นวิวัฒนาการ"
     />
   );

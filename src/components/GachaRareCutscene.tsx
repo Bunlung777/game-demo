@@ -85,7 +85,10 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
 
     const render = (now: number) => {
       const elapsed = (now - t0) / 1000;
+      ctx.save();
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = true;
 
       // Deep cinematic radial gradient
       const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 340);
@@ -130,14 +133,16 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
       ctx.stroke();
       ctx.restore();
 
-      // Rising Elemental Sparks / Petals / Stars
+      // Rising Elemental Glowing Orbs (smooth circles instead of blocky squares)
       particles.forEach((p, idx) => {
         const px = (p.x + elapsed * p.vx + W) % W;
         const py = (p.y + elapsed * p.vy + H * 10) % H;
-        ctx.globalAlpha = 0.4 + 0.5 * Math.sin(elapsed * 5 + p.phase);
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(elapsed * 5 + p.phase);
         ctx.fillStyle =
           idx % 3 === 0 ? '#ffffff' : idx % 2 === 0 ? accentColor : rMeta.color;
-        ctx.fillRect(Math.round(px), Math.round(py), p.size, p.size);
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
       });
       ctx.globalAlpha = 1;
 
@@ -145,6 +150,8 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
       if (entry.rarity === 'secret') {
         ctx.strokeStyle = '#67fff0';
         ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.globalAlpha = 0.45 + 0.35 * Math.sin(elapsed * 18);
         for (let l = 0; l < 3; l += 1) {
           const ly = 130 + l * 180;
@@ -158,6 +165,7 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
         ctx.globalAlpha = 1;
       }
 
+      ctx.restore();
       rafId = requestAnimationFrame(render);
     };
 
@@ -199,8 +207,8 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
     >
       <canvas
         ref={canvasRef}
-        width={480}
-        height={640}
+        width={960}
+        height={1280}
         className="gacha-cutscene-canvas"
         aria-hidden="true"
       />
@@ -246,6 +254,7 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                 visualTier={entry.rarity === 'secret' ? 3 : 2}
                 equipped={equippedHero}
                 size={168}
+                transparentBg
               />
             ) : (
               item && <GearIconCanvas item={item} size={136} visualTier={3} />
@@ -361,6 +370,7 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                   visualTier={entry.rarity === 'secret' ? 3 : 2}
                   equipped={equippedHero}
                   size={146}
+                  transparentBg
                 />
               </>
             ) : (

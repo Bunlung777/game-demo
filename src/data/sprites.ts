@@ -4,359 +4,6 @@ import { GEAR_MAP } from './items';
 import { makeRamp, PixelBuffer, shadeColor } from './pixelBuffer';
 import type { GearItem, GearSlot, HeroDef, MonsterDef, OwnedItem } from '../types/game';
 
-type HairStyle =
-  | 'spiky'
-  | 'long_flowing'
-  | 'twin_tails'
-  | 'ponytail'
-  | 'bob_cut'
-  | 'swept_noble'
-  | 'hooded_mystery'
-  | 'wild_mane';
-
-type EyeStyle =
-  | 'heroic'
-  | 'sharp_fierce'
-  | 'gentle_large'
-  | 'heterochromia'
-  | 'visor_mask'
-  | 'glowing_void';
-
-type FaceAccent = 'none' | 'blush' | 'scar' | 'elf_ears' | 'forehead_gem' | 'bandana';
-
-interface HeroFaceProfile {
-  hairStyle: HairStyle;
-  skinTone: string;
-  eyeStyle: EyeStyle;
-  faceAccent: FaceAccent;
-  altEyeColor: string;
-}
-
-const HAIR_STYLES: HairStyle[] = [
-  'spiky',
-  'long_flowing',
-  'twin_tails',
-  'ponytail',
-  'bob_cut',
-  'swept_noble',
-  'hooded_mystery',
-  'wild_mane',
-];
-
-const SKIN_TONES = ['#ffe2c8', '#f5c6a0', '#dca279', '#e8f1fa', '#eadff6'];
-const EYE_STYLES: EyeStyle[] = [
-  'heroic',
-  'sharp_fierce',
-  'gentle_large',
-  'heterochromia',
-  'visor_mask',
-  'glowing_void',
-];
-const FACE_ACCENTS: FaceAccent[] = ['none', 'blush', 'scar', 'elf_ears', 'forehead_gem', 'bandana'];
-
-function hashHeroId(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i += 1) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
-function getHeroFaceProfile(heroDef: HeroDef): HeroFaceProfile {
-  // Handcrafted iconic faces for featured / starter / secret heroes
-  const overrides: Partial<Record<string, Partial<HeroFaceProfile>>> = {
-    h_kaelos: { hairStyle: 'swept_noble', skinTone: '#f5c6a0', eyeStyle: 'heroic', faceAccent: 'scar' },
-    h_seraphina: { hairStyle: 'long_flowing', skinTone: '#ffe2c8', eyeStyle: 'gentle_large', faceAccent: 'forehead_gem' },
-    h_kai: { hairStyle: 'spiky', skinTone: '#f5c6a0', eyeStyle: 'visor_mask', faceAccent: 'bandana' },
-    h_frostia: { hairStyle: 'long_flowing', skinTone: '#e8f1fa', eyeStyle: 'gentle_large', faceAccent: 'elf_ears' },
-    h_raiden: { hairStyle: 'ponytail', skinTone: '#f5c6a0', eyeStyle: 'sharp_fierce', faceAccent: 'bandana' },
-    h_lumina: { hairStyle: 'bob_cut', skinTone: '#ffe2c8', eyeStyle: 'gentle_large', faceAccent: 'blush' },
-    h_drago: { hairStyle: 'wild_mane', skinTone: '#dca279', eyeStyle: 'sharp_fierce', faceAccent: 'scar' },
-    h_noctis: { hairStyle: 'hooded_mystery', skinTone: '#eadff6', eyeStyle: 'glowing_void', faceAccent: 'none' },
-    h_aurora: { hairStyle: 'twin_tails', skinTone: '#ffe2c8', eyeStyle: 'heroic', faceAccent: 'elf_ears' },
-    h_chronos: { hairStyle: 'swept_noble', skinTone: '#e8f1fa', eyeStyle: 'heterochromia', faceAccent: 'forehead_gem' },
-    h_phoenixia: { hairStyle: 'long_flowing', skinTone: '#ffe2c8', eyeStyle: 'heterochromia', faceAccent: 'blush' },
-    h_obsidian: { hairStyle: 'hooded_mystery', skinTone: '#eadff6', eyeStyle: 'glowing_void', faceAccent: 'scar' },
-    h_selena_eclipse: {
-      hairStyle: 'long_flowing',
-      skinTone: '#ffe2c8',
-      eyeStyle: 'heterochromia',
-      faceAccent: 'forehead_gem',
-      altEyeColor: '#ffd166',
-    },
-    h_sec_aether: { hairStyle: 'swept_noble', skinTone: '#e8f1fa', eyeStyle: 'heterochromia', faceAccent: 'forehead_gem', altEyeColor: '#00f5d4' },
-    h_sec_nyx: { hairStyle: 'hooded_mystery', skinTone: '#eadff6', eyeStyle: 'glowing_void', faceAccent: 'elf_ears', altEyeColor: '#00f5d4' },
-    h_sec_ignis: { hairStyle: 'wild_mane', skinTone: '#dca279', eyeStyle: 'sharp_fierce', faceAccent: 'scar', altEyeColor: '#ffd166' },
-    h_sec_glacia: { hairStyle: 'twin_tails', skinTone: '#e8f1fa', eyeStyle: 'gentle_large', faceAccent: 'elf_ears', altEyeColor: '#67e8f9' },
-    h_sec_zeus: { hairStyle: 'spiky', skinTone: '#f5c6a0', eyeStyle: 'glowing_void', faceAccent: 'scar', altEyeColor: '#ffd166' },
-  };
-
-  const hash = hashHeroId(heroDef.id);
-  const ov = overrides[heroDef.id] ?? {};
-  const roleHairBias: Record<HeroDef['role'], HairStyle[]> = {
-    tank: ['swept_noble', 'wild_mane', 'spiky', 'ponytail'],
-    striker: ['spiky', 'ponytail', 'wild_mane', 'long_flowing'],
-    mage: ['long_flowing', 'twin_tails', 'bob_cut', 'hooded_mystery'],
-    healer: ['long_flowing', 'twin_tails', 'bob_cut', 'swept_noble'],
-    assassin: ['ponytail', 'hooded_mystery', 'spiky', 'bob_cut'],
-  };
-  const rolePool = roleHairBias[heroDef.role] ?? HAIR_STYLES;
-
-  const skinIdx =
-    heroDef.element === 'ice'
-      ? (hash % 2 === 0 ? 3 : 0)
-      : heroDef.element === 'shadow'
-        ? (hash % 2 === 0 ? 4 : 1)
-        : hash % 3;
-
-  return {
-    hairStyle: ov.hairStyle ?? rolePool[hash % rolePool.length],
-    skinTone: ov.skinTone ?? SKIN_TONES[skinIdx],
-    eyeStyle:
-      ov.eyeStyle ??
-      (heroDef.rarity === 'secret'
-        ? 'heterochromia'
-        : heroDef.role === 'assassin' && hash % 3 === 0
-          ? 'visor_mask'
-          : heroDef.role === 'healer' && hash % 2 === 0
-            ? 'gentle_large'
-            : EYE_STYLES[(hash >> 3) % EYE_STYLES.length]),
-    faceAccent: ov.faceAccent ?? FACE_ACCENTS[(hash >> 6) % FACE_ACCENTS.length],
-    altEyeColor: ov.altEyeColor ?? (heroDef.element === 'light' ? '#38bdf8' : '#ffd166'),
-  };
-}
-
-function paintDistinctHeroBody(
-  b: PixelBuffer,
-  heroDef: HeroDef,
-  visualTier: number,
-  bob: number
-) {
-  const app = heroDef.appearance;
-  if (heroDef.role === 'mage' || heroDef.role === 'healer') {
-    // Flowing robes / imperial coat + waist sash
-    b.shadedRect(12, 15 + bob, 8, 8, app.armorPrimary);
-    b.tri(12, 22 + bob, 10, 30, 22, 30, app.armorPrimary, true);
-    b.rect(15, 16 + bob, 2, 14, app.trim);
-    b.rect(12, 21 + bob, 8, 1, '#ffd166');
-    if (heroDef.role === 'healer') {
-      // Ceremonial stole across shoulders
-      b.line(11, 15 + bob, 14, 24 + bob, '#ffffff', 1);
-      b.line(20, 15 + bob, 17, 24 + bob, '#ffffff', 1);
-    }
-  } else if (heroDef.role === 'assassin') {
-    // Sleek fitted tunic + cross-strap + flowing neck scarf
-    b.shadedRect(12, 15 + bob, 8, 8, app.armorPrimary);
-    b.line(12, 16 + bob, 19, 22 + bob, app.trim, 1);
-    b.rect(11, 14 + bob, 10, 2, app.trim);
-    b.tri(11, 15 + bob, 6, 20 + bob, 11, 19 + bob, app.trim, true);
-  } else if (heroDef.role === 'tank') {
-    // Broad heavy plate + sculpted pauldrons + chest core
-    b.shadedRect(11, 15 + bob, 10, 8, app.armorPrimary);
-    b.ellipse(10.5, 16 + bob, 2.8, 2.4, app.trim, true);
-    b.ellipse(21.5, 16 + bob, 2.8, 2.4, app.trim, true);
-    b.rect(15, 17 + bob, 2, 3, app.auraColor);
-    b.rect(11, 21 + bob, 10, 1, '#ffd166');
-  } else {
-    // Striker heroic battle coat + asymmetric shoulder guard
-    b.shadedRect(12, 15 + bob, 8, 8, app.armorPrimary);
-    b.rect(12, 15 + bob, 8, 2, app.trim);
-    b.ellipse(11, 16 + bob, 2.6, 2.2, '#ffd166', true);
-    b.rect(12, 21 + bob, 8, 1, '#ffd166');
-    b.tri(12, 22 + bob, 11, 27, 15, 25, app.trim, true);
-  }
-
-  if (visualTier >= 1) {
-    b.ellipse(11, 16 + bob, 2.4, 2.1, '#ffd166', true);
-    b.ellipse(20, 16 + bob, 2.4, 2.1, '#ffd166', true);
-    b.rect(15, 17 + bob, 2, 2, app.auraColor);
-  }
-}
-
-function paintDistinctHeroHeadAndFace(
-  b: PixelBuffer,
-  heroDef: HeroDef,
-  bob: number
-) {
-  const app = heroDef.appearance;
-  const profile = getHeroFaceProfile(heroDef);
-  const hairDark = shadeColor(app.hair, -0.25);
-
-  // Back hair layer (long flowing, twin tails, ponytail, wild mane)
-  if (profile.hairStyle === 'long_flowing') {
-    b.shadedRect(10, 9 + bob, 12, 11, hairDark);
-    b.tri(10, 15 + bob, 8, 23 + bob, 13, 21 + bob, app.hair, true);
-    b.tri(21, 15 + bob, 24, 23 + bob, 19, 21 + bob, app.hair, true);
-  } else if (profile.hairStyle === 'twin_tails') {
-    b.tri(11, 8 + bob, 5, 18 + bob, 10, 17 + bob, app.hair, true);
-    b.tri(21, 8 + bob, 27, 18 + bob, 22, 17 + bob, app.hair, true);
-    b.rect(10, 9 + bob, 2, 2, app.trim);
-    b.rect(20, 9 + bob, 2, 2, app.trim);
-  } else if (profile.hairStyle === 'ponytail') {
-    b.tri(12, 7 + bob, 5, 14 + bob, 11, 13 + bob, app.hair, true);
-    b.line(6, 13 + bob, 10, 10 + bob, app.hairLight, 1);
-    b.rect(11, 8 + bob, 2, 2, app.trim);
-  } else if (profile.hairStyle === 'wild_mane') {
-    b.tri(11, 7 + bob, 6, 13 + bob, 12, 14 + bob, hairDark, true);
-    b.tri(21, 7 + bob, 26, 13 + bob, 20, 14 + bob, hairDark, true);
-    b.tri(16, 4 + bob, 11, 9 + bob, 21, 9 + bob, app.hair, true);
-  }
-
-  // Elf Ears behind/beside head
-  if (profile.faceAccent === 'elf_ears') {
-    b.line(9, 11 + bob, 11, 12 + bob, profile.skinTone, 1);
-    b.line(21, 12 + bob, 23, 11 + bob, profile.skinTone, 1);
-  }
-
-  // Head / Face Base
-  b.ellipse(16, 11 + bob, 4.7, 4.5, profile.skinTone, true);
-
-  // Mouth / Chin nuance (subtle expression)
-  if (profile.eyeStyle === 'gentle_large') {
-    b.set(16, 14 + bob, shadeColor(profile.skinTone, -0.22));
-  } else if (profile.eyeStyle === 'sharp_fierce') {
-    b.line(15, 14 + bob, 17, 14 + bob, shadeColor(profile.skinTone, -0.28), 1);
-  }
-
-  // Eyes & Expressions (6 Distinct Styles!)
-  if (profile.eyeStyle === 'visor_mask') {
-    // Ninja / Assassin half-mask covering lower face + sharp glowing eyes
-    b.rect(12, 12 + bob, 8, 3, app.armorSecondary);
-    b.rect(12, 12 + bob, 8, 1, app.trim);
-    b.rect(13, 10 + bob, 2, 1, app.eye);
-    b.rect(18, 10 + bob, 2, 1, app.eye);
-  } else if (profile.eyeStyle === 'gentle_large') {
-    // Large sparkling anime eyes (2x3)
-    b.rect(13, 10 + bob, 2, 3, '#ffffff');
-    b.rect(18, 10 + bob, 2, 3, '#ffffff');
-    b.rect(14, 10 + bob, 1, 2, app.eye);
-    b.rect(18, 10 + bob, 1, 2, app.eye);
-    b.set(13, 10 + bob, '#ffffff');
-    b.set(19, 10 + bob, '#ffffff');
-  } else if (profile.eyeStyle === 'sharp_fierce') {
-    // Narrow fierce eyes + angled brows
-    b.rect(13, 11 + bob, 3, 1, '#ffffff');
-    b.rect(18, 11 + bob, 3, 1, '#ffffff');
-    b.set(15, 11 + bob, app.eye);
-    b.set(19, 11 + bob, app.eye);
-    b.line(13, 9 + bob, 15, 10 + bob, hairDark, 1);
-    b.line(20, 9 + bob, 18, 10 + bob, hairDark, 1);
-  } else if (profile.eyeStyle === 'heterochromia') {
-    // Dual-color glowing anime eyes!
-    b.rect(13, 10 + bob, 2, 2, '#ffffff');
-    b.rect(18, 10 + bob, 2, 2, '#ffffff');
-    b.rect(14, 10 + bob, 1, 2, app.eye);
-    b.rect(19, 10 + bob, 1, 2, profile.altEyeColor);
-  } else if (profile.eyeStyle === 'glowing_void') {
-    // Shadowed upper brow + intense glowing elemental eyes
-    b.rect(12, 9 + bob, 8, 2, '#140c24');
-    b.rect(13, 10 + bob, 2, 2, app.auraColor);
-    b.rect(18, 10 + bob, 2, 2, app.auraColor);
-    b.set(14, 10 + bob, '#ffffff');
-    b.set(19, 10 + bob, '#ffffff');
-  } else {
-    // Heroic bright eyes
-    b.rect(13, 10 + bob, 2, 2, '#ffffff');
-    b.rect(18, 10 + bob, 2, 2, '#ffffff');
-    b.rect(14, 10 + bob, 1, 2, app.eye);
-    b.rect(19, 10 + bob, 1, 2, app.eye);
-  }
-
-  // Face Accents (Blush, Scar, Bandana, Forehead Gem)
-  if (profile.faceAccent === 'blush') {
-    b.set(12, 13 + bob, '#ff8fab');
-    b.set(20, 13 + bob, '#ff8fab');
-  } else if (profile.faceAccent === 'scar') {
-    b.line(18, 12 + bob, 20, 14 + bob, '#a83246', 1);
-  } else if (profile.faceAccent === 'forehead_gem') {
-    b.rect(16, 8 + bob, 1, 2, app.auraColor);
-    b.set(16, 8 + bob, '#ffffff');
-  }
-
-  // Front Hair & Bangs (8 Distinct Silhouettes!)
-  if (profile.hairStyle === 'spiky') {
-    b.ellipse(16, 7.5 + bob, 5.2, 2.8, app.hair, true);
-    b.tri(11, 7 + bob, 9, 3 + bob, 14, 6 + bob, app.hair, true);
-    b.tri(15, 6 + bob, 17, 2 + bob, 19, 6 + bob, app.hair, true);
-    b.tri(19, 7 + bob, 24, 4 + bob, 21, 9 + bob, app.hair, true);
-    b.line(13, 6 + bob, 18, 5 + bob, app.hairLight, 1);
-  } else if (profile.hairStyle === 'bob_cut') {
-    b.ellipse(16, 8 + bob, 5.4, 3.0, app.hair, true);
-    b.rect(11, 9 + bob, 2, 6, app.hair);
-    b.rect(20, 9 + bob, 2, 6, app.hair);
-    b.line(12, 8 + bob, 20, 8 + bob, app.hairLight, 1);
-  } else if (profile.hairStyle === 'swept_noble') {
-    b.ellipse(15.5, 7.5 + bob, 5.4, 3.0, app.hair, true);
-    b.tri(18, 5 + bob, 23, 7 + bob, 20, 10 + bob, app.hair, true);
-    b.line(12, 6 + bob, 19, 6 + bob, app.hairLight, 1);
-  } else if (profile.hairStyle === 'hooded_mystery') {
-    b.ellipse(16, 8 + bob, 5.8, 3.6, app.armorPrimary, true);
-    b.tri(11, 8 + bob, 15, 13 + bob, 16, 8 + bob, app.hair, true);
-    b.line(11, 7 + bob, 21, 7 + bob, app.trim, 1);
-  } else if (profile.hairStyle === 'wild_mane') {
-    b.ellipse(16, 7.5 + bob, 5.6, 3.2, app.hair, true);
-    b.tri(10, 6 + bob, 7, 3 + bob, 13, 8 + bob, app.hair, true);
-    b.tri(21, 6 + bob, 25, 3 + bob, 19, 8 + bob, app.hair, true);
-    b.line(13, 6 + bob, 19, 6 + bob, app.hairLight, 1);
-  } else {
-    // long_flowing, twin_tails, ponytail front bangs
-    b.ellipse(16, 7.5 + bob, 5.2, 2.9, app.hair, true);
-    b.tri(11, 8 + bob, 10, 13 + bob, 13, 10 + bob, app.hair, true);
-    b.tri(20, 8 + bob, 22, 13 + bob, 19, 10 + bob, app.hair, true);
-    b.line(13, 6 + bob, 18, 6 + bob, app.hairLight, 1);
-  }
-
-  // Head Bandana Accent
-  if (profile.faceAccent === 'bandana') {
-    b.rect(11, 8 + bob, 10, 2, app.trim);
-    b.line(10, 9 + bob, 7, 11 + bob, app.trim, 1);
-  }
-
-  // Mirror Iconic Anime Accessories onto the 32x36 In-Battle Sprite too!
-  const animeSpec = getAnimePortraitSpec(heroDef);
-  const hasAnimeAcc = (a: string) => animeSpec.accessory === a || animeSpec.accessory2 === a;
-
-  if (animeSpec.eyes === 'blindfold_peek') {
-    // Gojo-style black blindfold + glowing cyan peek pixel!
-    b.rect(12, 9 + bob, 8, 3, '#141224');
-    b.rect(18, 10 + bob, 2, 2, animeSpec.altEyeColor);
-  } else if (animeSpec.eyes === 'eyepatch_cool') {
-    b.rect(13, 10 + bob, 3, 2, '#181226');
-  } else if (animeSpec.eyes === 'anime_glasses') {
-    b.line(12, 10 + bob, 20, 10 + bob, '#e2e8f0', 1);
-  }
-
-  if (hasAnimeAcc('kitsune_ears')) {
-    b.tri(11, 8 + bob, 10, 3 + bob, 14, 6 + bob, app.hair, true);
-    b.tri(21, 8 + bob, 22, 3 + bob, 18, 6 + bob, app.hair, true);
-    b.set(11, 5 + bob, '#fda4af');
-    b.set(21, 5 + bob, '#fda4af');
-  } else if (hasAnimeAcc('cat_ears')) {
-    b.tri(11, 8 + bob, 11, 4 + bob, 14, 6 + bob, app.hair, true);
-    b.tri(21, 8 + bob, 21, 4 + bob, 18, 6 + bob, app.hair, true);
-  }
-
-  if (hasAnimeAcc('demon_horns')) {
-    b.line(12, 7 + bob, 9, 3 + bob, '#ff2e63', 1);
-    b.line(20, 7 + bob, 23, 3 + bob, '#ff2e63', 1);
-  } else if (hasAnimeAcc('dragon_horns')) {
-    b.line(12, 7 + bob, 8, 4 + bob, '#ffd166', 1);
-    b.line(20, 7 + bob, 24, 4 + bob, '#ffd166', 1);
-  }
-
-  if (hasAnimeAcc('raijin_halo')) {
-    b.ellipse(16, 13 + bob, 9, 7, '#ffd166', false);
-  }
-  if (hasAnimeAcc('half_hollow_mask')) {
-    b.rect(12, 10 + bob, 4, 4, '#f8fafc');
-    b.set(13, 11 + bob, '#ff2e63');
-  }
-  if (animeSpec.hair === 'saber_bun') {
-    b.line(16, 5 + bob, 18, 2 + bob, app.hair, 1); // iconic ahoge!
-  }
-}
-
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
 function getCached(key: string, builder: () => HTMLCanvasElement): HTMLCanvasElement {
@@ -623,6 +270,398 @@ function paintHeroOffhand(b: PixelBuffer, shape: string, pal: GearItem['palette'
   }
 }
 
+function buildHighResAnimeChibi(
+  heroDef: HeroDef,
+  visualTier: number,
+  equipped: Record<GearSlot, string | null>,
+  bob: number,
+  flap: number
+): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 144;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+
+  ctx.imageSmoothingEnabled = true;
+  const app = heroDef.appearance;
+  const spec = getAnimePortraitSpec(heroDef);
+  const ink = '#140c24';
+  const yOff = bob * 3.5;
+  const cx = 64;
+
+  const isGojo = heroDef.id === 'h_sec_aether';
+  const isJinwoo = heroDef.id === 'h_sec_nyx';
+  const isLuffy = heroDef.id === 'h_sec_glacia';
+  const isNaruto = heroDef.id === 'h_sec_ignis';
+  const isIchigo = heroDef.id === 'h_sec_zeus';
+  const isTanjiro = heroDef.id === 'h_phoenixia';
+  const isZoro = heroDef.id === 'h_chronos';
+  const isSasuke = heroDef.id === 'h_obsidian';
+  const isSaber = heroDef.id === 'h_myth_valkyria';
+  const isSukuna = heroDef.id === 'h_myth_crimson';
+  const isDokja = heroDef.id === 'h_myth_borealis';
+  const isChungmyung = heroDef.id === 'h_myth_zephyrus';
+
+  const hairCol = isIchigo
+    ? '#f97316'
+    : isNaruto || isSaber
+      ? '#fde047'
+      : isSukuna
+        ? '#fda4af'
+        : isZoro
+          ? '#4ade80'
+          : isSasuke
+            ? '#1e293b'
+            : app.hair;
+  const hairDark = shadeColor(hairCol, -0.32);
+
+  const drawInkPath = (fill: string, strokeW = 2.8) => {
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = strokeW;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  };
+
+  // 1. Back Accessories / Wings / Cape / Gear 5 Steam Halo / Truth Orbs / Zoro Swords
+  const wingsItem = equipped.wings ? GEAR_MAP[equipped.wings] : null;
+  if (wingsItem || visualTier >= 1) {
+    const wCol = wingsItem ? wingsItem.palette.primary : app.trim;
+    const wAcc = wingsItem ? wingsItem.palette.accent : app.auraColor;
+    if (wingsItem?.shape.includes('wings') || visualTier >= 3) {
+      // Crisp Chibi Wings!
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, 72 + yOff);
+      ctx.quadraticCurveTo(10, 32 + flap * 4, 14, 92 + flap * 3);
+      ctx.quadraticCurveTo(38, 86, cx - 12, 82 + yOff);
+      drawInkPath(wCol, 2.5);
+
+      ctx.beginPath();
+      ctx.moveTo(cx + 12, 72 + yOff);
+      ctx.quadraticCurveTo(118, 32 + flap * 4, 114, 92 + flap * 3);
+      ctx.quadraticCurveTo(90, 86, cx + 12, 82 + yOff);
+      drawInkPath(wCol, 2.5);
+    } else {
+      // Flowing Heroic Cape!
+      ctx.beginPath();
+      ctx.moveTo(cx - 16, 62 + yOff);
+      ctx.lineTo(24 + flap * 3, 122);
+      ctx.lineTo(cx + 18, 116);
+      ctx.lineTo(cx + 16, 62 + yOff);
+      ctx.closePath();
+      drawInkPath(wCol, 2.5);
+      ctx.strokeStyle = wAcc;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  if (isLuffy) {
+    // Gear 5 Floating White Steam Cloud Scarf Ring!
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, 66 + yOff, 32, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.stroke();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  if (isNaruto) {
+    // Floating Truth-Seeking Black Orbs behind shoulders
+    for (const [ox, oy] of [[24, 52], [38, 34], [90, 34], [104, 52]]) {
+      ctx.beginPath();
+      ctx.arc(ox, oy + yOff, 6.5, 0, Math.PI * 2);
+      drawInkPath('#090714', 2);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  if (isZoro) {
+    // 2 extra crossed katana hilts at hip/back
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(28, 72 + yOff);
+    ctx.lineTo(86, 108 + yOff);
+    ctx.stroke();
+  }
+
+  // 2. Legs & Boots
+  for (const lx of [cx - 16, cx + 4]) {
+    ctx.beginPath();
+    ctx.roundRect(lx, 96 + yOff * 0.4, 12, 34, 4);
+    drawInkPath(app.armorSecondary, 2.6);
+    ctx.beginPath();
+    ctx.roundRect(lx - 2, 122, 15, 11, 4);
+    drawInkPath(visualTier >= 2 ? app.trim : '#4a3525', 2.6);
+  }
+
+  // 3. Torso / Iconic Anime Outfit
+  const armorItem = equipped.armor ? GEAR_MAP[equipped.armor] : null;
+  const coatCol = armorItem
+    ? armorItem.palette.primary
+    : isDokja || isSukuna
+      ? '#f8fafc'
+      : isTanjiro
+        ? '#16a34a'
+        : isNaruto
+          ? '#f59e0b'
+          : app.armorPrimary;
+
+  ctx.beginPath();
+  if (isDokja || isJinwoo || heroDef.role === 'mage' || heroDef.role === 'healer') {
+    // Stylish long trench coat / robe silhouette
+    ctx.moveTo(cx - 18, 60 + yOff);
+    ctx.lineTo(cx + 18, 60 + yOff);
+    ctx.lineTo(cx + 26, 112 + yOff);
+    ctx.lineTo(cx - 26, 112 + yOff);
+    ctx.closePath();
+  } else {
+    ctx.roundRect(cx - 19, 60 + yOff, 38, 40, 8);
+  }
+  drawInkPath(coatCol, 2.8);
+
+  // Outfit inner detail!
+  if (isTanjiro) {
+    // Green-black checker squares
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - 14, 64 + yOff, 9, 9);
+    ctx.fillRect(cx + 4, 64 + yOff, 9, 9);
+    ctx.fillRect(cx - 5, 76 + yOff, 9, 9);
+  } else if (isLuffy) {
+    // Open white shirt showing chest X scar
+    ctx.fillStyle = spec.skin;
+    ctx.fillRect(cx - 8, 62 + yOff, 16, 28);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, 68 + yOff);
+    ctx.lineTo(cx + 6, 82 + yOff);
+    ctx.moveTo(cx + 6, 68 + yOff);
+    ctx.lineTo(cx - 6, 82 + yOff);
+    ctx.stroke();
+  } else if (isSaber) {
+    // Silver armor chestplate over blue dress
+    ctx.beginPath();
+    ctx.roundRect(cx - 16, 62 + yOff, 32, 24, 5);
+    drawInkPath('#e2e8f0', 2.2);
+  } else if (isIchigo) {
+    // White shinigami cross sash
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, 63 + yOff);
+    ctx.lineTo(cx + 14, 92 + yOff);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = app.trim;
+    ctx.fillRect(cx - 4, 62 + yOff, 8, 34);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(cx - 17, 88 + yOff, 34, 4);
+  }
+
+  // Arms
+  ctx.beginPath();
+  ctx.roundRect(cx - 27, 62 + yOff, 10, 26, 5);
+  drawInkPath(coatCol, 2.4);
+  ctx.beginPath();
+  ctx.roundRect(cx + 17, 62 + yOff, 10, 26, 5);
+  drawInkPath(spec.skin, 2.4);
+
+  // Offhand Shield / Book / Dagger
+  const offhandItem = equipped.offhand ? GEAR_MAP[equipped.offhand] : null;
+  if (offhandItem) {
+    ctx.beginPath();
+    ctx.arc(cx - 24, 78 + yOff, 12, 0, Math.PI * 2);
+    drawInkPath(offhandItem.palette.primary, 2.4);
+    ctx.fillStyle = offhandItem.palette.accent;
+    ctx.beginPath();
+    ctx.arc(cx - 24, 78 + yOff, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Crisp Chibi Anime Head (Expressive Large Head with Smooth Jawline!)
+  if (spec.hair === 'empress_long' || isChungmyung || isSaber) {
+    // Back long hair
+    ctx.beginPath();
+    ctx.ellipse(cx, 48 + yOff, 29, 30, 0, 0, Math.PI * 2);
+    drawInkPath(hairDark, 2.6);
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(cx, 40 + yOff, 23, 21, 0, 0, Math.PI * 2);
+  drawInkPath(spec.skin, 2.8);
+
+  // Anime Eyes (Crystal-Clear & Unmistakable!)
+  const eyeY = 42 + yOff;
+  if (isGojo) {
+    // Iconic Black Blindfold + 1 Glowing Neon Cyan Eye Peeking!
+    ctx.beginPath();
+    ctx.roundRect(cx - 22, 33 + yOff, 44, 15, 4);
+    drawInkPath('#120e24', 2.4);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx + 10, 41 + yOff, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + 9, 39.5 + yOff, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Left Eye
+    if (isZoro) {
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 13, 33 + yOff);
+      ctx.lineTo(cx - 7, 50 + yOff);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(cx - 9, eyeY, 6, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isSasuke ? '#ef4444' : app.eye;
+      ctx.beginPath();
+      ctx.arc(cx - 8.5, eyeY + 0.5, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - 10.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, eyeY - 4);
+      ctx.quadraticCurveTo(cx - 9, eyeY - 8, cx - 3, eyeY - 4);
+      ctx.stroke();
+    }
+
+    // Right Eye
+    ctx.fillStyle = isIchigo ? '#18181b' : '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(cx + 9, eyeY, 6, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isIchigo ? '#fbbf24' : isSasuke ? '#a855f7' : spec.altEyeColor;
+    ctx.beginPath();
+    ctx.arc(cx + 8.5, eyeY + 0.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + 7, eyeY - 1.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx + 3, eyeY - 4);
+    ctx.quadraticCurveTo(cx + 9, eyeY - 8, cx + 15, eyeY - 4);
+    ctx.stroke();
+  }
+
+  // Ichigo Half Hollow Skull Mask on right face!
+  if (isIchigo) {
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, 24 + yOff);
+    ctx.quadraticCurveTo(cx + 25, 28 + yOff, cx + 21, 56 + yOff);
+    ctx.lineTo(cx, 58 + yOff);
+    ctx.closePath();
+    drawInkPath('#f8fafc', 2.2);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx + 5, 30 + yOff);
+    ctx.lineTo(cx + 18, 35 + yOff);
+    ctx.stroke();
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(cx + 10, eyeY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(cx + 10, eyeY, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sukuna Cursed Face Tattoos & Lower Red Eyes!
+  if (isSukuna) {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx - 12, eyeY + 6, 6, 2.5);
+    ctx.fillRect(cx + 6, eyeY + 6, 6, 2.5);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, 28 + yOff);
+    ctx.lineTo(cx + 14, 28 + yOff);
+    ctx.stroke();
+  }
+
+  // 5. Stylish Sculpted Anime Hair Bangs & Spikes!
+  ctx.beginPath();
+  ctx.moveTo(cx - 25, 38 + yOff);
+  ctx.quadraticCurveTo(cx - 24, 14 + yOff, cx, 13 + yOff);
+  ctx.quadraticCurveTo(cx + 24, 14 + yOff, cx + 25, 38 + yOff);
+  ctx.lineTo(cx + 18, 28 + yOff);
+  ctx.lineTo(cx + 10, 39 + yOff);
+  ctx.lineTo(cx, 27 + yOff);
+  ctx.lineTo(cx - 10, 39 + yOff);
+  ctx.lineTo(cx - 18, 28 + yOff);
+  ctx.closePath();
+  drawInkPath(hairCol, 2.8);
+
+  // Top Hair Spikes / Ahoge / Cloud / Pony
+  if (isGojo || isIchigo || isNaruto || isSukuna || isLuffy || spec.hair === 'flame_spiky') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, 19 + yOff);
+    ctx.lineTo(cx - 22, 6 + yOff);
+    ctx.lineTo(cx - 6, 15 + yOff);
+    ctx.lineTo(cx, 2 + yOff);
+    ctx.lineTo(cx + 8, 15 + yOff);
+    ctx.lineTo(cx + 22, 6 + yOff);
+    ctx.lineTo(cx + 16, 19 + yOff);
+    ctx.closePath();
+    drawInkPath(hairCol, 2.5);
+  }
+  if (isSaber) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, 15 + yOff);
+    ctx.quadraticCurveTo(cx + 3, 2 + yOff, cx + 14, 5 + yOff);
+    ctx.stroke();
+  }
+  if (isChungmyung) {
+    ctx.beginPath();
+    ctx.moveTo(cx + 4, 15 + yOff);
+    ctx.quadraticCurveTo(cx + 28, 3 + yOff, cx + 36, 26 + yOff);
+    ctx.lineTo(cx + 18, 22 + yOff);
+    ctx.closePath();
+    drawInkPath(hairCol, 2.4);
+  }
+
+  // Equipped Hat or Evolution Halo / Horns
+  const hatItem = equipped.hat ? GEAR_MAP[equipped.hat] : null;
+  if (hatItem) {
+    ctx.beginPath();
+    ctx.roundRect(cx - 16, 11 + yOff, 32, 9, 4);
+    drawInkPath(hatItem.palette.primary, 2.2);
+    ctx.fillStyle = hatItem.palette.accent;
+    ctx.fillRect(cx - 4, 12 + yOff, 8, 6);
+  } else if (visualTier >= 4 || heroDef.rarity === 'secret') {
+    ctx.strokeStyle = heroDef.rarity === 'secret' ? '#00f5d4' : '#ffd166';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, 7 + yOff, 18, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  return c;
+}
+
 export function drawHeroPaperDoll(
   ctx: CanvasRenderingContext2D,
   heroId: string,
@@ -642,89 +681,15 @@ export function drawHeroPaperDoll(
   const frame = pose === 'idle1' ? 1 : 0;
   const flap = Math.round(Math.sin(timeSec * 4.4));
 
-  const eqKey = `${heroId}_vt${visualTier}_${frame}_${flap}_${equipped.wings}_${equipped.armor}_${equipped.hat}_${equipped.offhand}`;
+  const eqKey = `hd_${heroId}_vt${visualTier}_${frame}_${flap}_${equipped.wings}_${equipped.armor}_${equipped.hat}_${equipped.offhand}`;
+  const bodyCanvas = getCached(eqKey, () =>
+    buildHighResAnimeChibi(heroDef, visualTier, equipped, frame, flap)
+  );
 
-  const bodyCanvas = getCached(eqKey, () => {
-    const b = new PixelBuffer(32, 36);
-    const wingsItem = equipped.wings ? GEAR_MAP[equipped.wings] : null;
-    const armorItem = equipped.armor ? GEAR_MAP[equipped.armor] : null;
-    const hatItem = equipped.hat ? GEAR_MAP[equipped.hat] : null;
-    const offhandItem = equipped.offhand ? GEAR_MAP[equipped.offhand] : null;
-    const bob = frame === 1 ? 1 : 0;
-
-    // 1. Wings / Cape: Equipped OR Hero's Intrinsic Visual Evolution Wings/Cape!
-    if (wingsItem) {
-      paintHeroWings(b, wingsItem.shape, wingsItem.palette, flap);
-    } else if (visualTier >= 3) {
-      // Tier 3 & 4 Hero Evolution: Elemental Energy Wings unfurl naturally!
-      paintHeroWings(
-        b,
-        heroDef.element === 'shadow' || heroDef.element === 'fire' ? 'dragon_wings' : 'angel_wings',
-        { primary: app.auraColor, secondary: app.trim, accent: '#ffd166', glow: app.auraColor },
-        flap
-      );
-    } else if (visualTier >= 1) {
-      // Tier 1+ Hero Evolution: Flowing battle cape!
-      paintHeroWings(
-        b,
-        'cape',
-        { primary: app.trim, secondary: app.armorSecondary, accent: '#ffd166' },
-        flap
-      );
-    }
-
-    // 2. Legs & Boots
-    b.shadedRect(12, 23, 3, 9, app.armorSecondary);
-    b.shadedRect(17, 23, 3, 9, app.armorSecondary);
-    b.shadedRect(11, 29, 4, 3, visualTier >= 2 ? app.trim : '#5c4433');
-    b.shadedRect(17, 29, 4, 3, visualTier >= 2 ? app.trim : '#5c4433');
-
-    // 3. Torso / Armor (Distinct Role Silhouette or Equipped Armor!)
-    if (armorItem) {
-      paintHeroArmor(b, armorItem.shape, armorItem.palette);
-    } else {
-      paintDistinctHeroBody(b, heroDef, visualTier, bob);
-    }
-
-    // 4. Arms (matching hero skin tone)
-    const faceProfile = getHeroFaceProfile(heroDef);
-    b.shadedRect(10, 16 + bob, 2, 6, shadeColor(faceProfile.skinTone, -0.1));
-    b.shadedRect(20, 16 + bob, 2, 6, faceProfile.skinTone);
-
-    // 5. Distinct Head, Hairstyle, Skin Tone, Eyes & Facial Features!
-    paintDistinctHeroHeadAndFace(b, heroDef, bob);
-
-    // 6. Hat / Helm OR Hero's Intrinsic Evolution Crown / Horns / Halo!
-    if (hatItem) {
-      paintHeroHat(b, hatItem.shape, hatItem.palette);
-    } else if (visualTier >= 4) {
-      paintHeroHat(b, 'halo', { primary: '#ffd166', secondary: app.auraColor, accent: '#ffffff' });
-      paintHeroHat(b, heroDef.element === 'shadow' ? 'demon_horns' : 'crown', {
-        primary: app.auraColor,
-        secondary: app.trim,
-        accent: '#ffd166',
-      });
-    } else if (visualTier >= 2) {
-      paintHeroHat(
-        b,
-        heroDef.element === 'shadow' ? 'demon_horns' : heroDef.element === 'ice' ? 'tiara' : 'crown',
-        { primary: '#ffd166', secondary: app.trim, accent: app.auraColor }
-      );
-    }
-
-    // 7. Offhand
-    if (offhandItem) {
-      paintHeroOffhand(b, offhandItem.shape, offhandItem.palette, flap);
-    }
-
-    b.applyColoredOutline();
-    return b.toCanvas();
-  });
-
-  // Tier 4 Awakened Rotating Magic Rune Circle beneath feet!
-  if (visualTier >= 4) {
+  // Tier 4 / Secret Awakened Rotating Magic Rune Circle beneath feet!
+  if (visualTier >= 4 || heroDef.rarity === 'secret') {
     ctx.save();
-    ctx.strokeStyle = app.auraColor;
+    ctx.strokeStyle = heroDef.rarity === 'secret' ? '#00f5d4' : app.auraColor;
     ctx.globalAlpha = 0.55 + 0.25 * Math.sin(timeSec * 5);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -733,7 +698,7 @@ export function drawHeroPaperDoll(
     ctx.restore();
   }
 
-  // Tier 2+ Radiant Elemental Aura Glow behind hero (also Secret & Signature Resonance!)
+  // Radiant Elemental Aura Glow behind hero
   const wpnItemPre = equipped.weapon ? GEAR_MAP[equipped.weapon] : null;
   const hasSignatureResonance = Boolean(
     heroDef.signatureWeaponId && wpnItemPre && wpnItemPre.id === heroDef.signatureWeaponId
@@ -767,15 +732,18 @@ export function drawHeroPaperDoll(
     ctx.fillRect(x - 14 * scale, y - 10 * scale, 60 * scale, 60 * scale);
   }
 
-  // Hero Body
+  // Smooth HD Vector Chibi Hero Body!
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(bodyCanvas, Math.round(x), Math.round(y), Math.round(32 * scale), Math.round(36 * scale));
+  ctx.restore();
 
-  // Signature Weapon Resonance Ring beneath & around hero!
+  // Signature Weapon Resonance Ring beneath hero!
   if (hasSignatureResonance) {
     const sigCol = wpnItemPre?.signatureBonus?.vfxColor ?? '#ffd166';
     ctx.save();
     ctx.strokeStyle = sigCol;
-    ctx.globalAlpha = 0.6 + 0.3 * Math.sin(timeSec * 6);
+    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(timeSec * 6);
     ctx.lineWidth = Math.max(1.5, scale * 0.7);
     ctx.beginPath();
     ctx.ellipse(x + 16 * scale, y + 31 * scale, 13 * scale, 4 * scale, 0, 0, Math.PI * 2);

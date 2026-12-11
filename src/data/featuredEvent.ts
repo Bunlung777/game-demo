@@ -32,13 +32,13 @@ export const FEATURED_EVENT_TITLE = 'อีเวนต์หน้าตู้:
 export const FEATURED_EVENT_HERO_ID = 'h_selena_eclipse';
 export const FEATURED_EVENT_WEAPON_ID = 'w_eclipse_solblade';
 export const FEATURED_EVENT_SUBTITLE =
-  'ทดลองเล่น "เซเลน่า (Mythic Limited)" พร้อมอาวุธประจำตัว "ดาบจันทราสุริยคราส" และพิชิตด่านอีเวนต์รับตั๋วสุ่มฟรี + เพชรมากมาย!';
+  'ทดลองทีมรวมดารา! "เซเลน่า (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "ซอง จินอู (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
 
 export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
   {
     index: 0,
-    name: 'บทที่ 1: ทดลองเล่นเซเลน่า & สุริยคราส!',
-    subtitle: 'เซเลน่า Lv.40 พร้อมอาวุธประจำตัวเข้าร่วมทีมให้ทดลองใช้สกิลและอนิเมชั่นพิเศษฟรี!',
+    name: 'บทที่ 1: ทดลองทีม เซเลน่า + โกโจ + ซอง จินอู!',
+    subtitle: 'ตัวละครอนิเมะ & มันฮวาพร้อมอาวุธประจำตัวครบทีมให้กดสกิลและชมคัตอิน S3 ฟรี!',
     isTrialStage: true,
     zoneVisualIndex: 3,
     recommendedCp: 400,
