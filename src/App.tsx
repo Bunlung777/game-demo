@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sound8bit } from './audio/sound8bit';
 import { ArenaCanvas } from './canvas/ArenaCanvas';
 import { AuthModal } from './components/AuthModal';
-import { BattlePanel } from './components/BattlePanel';
+import { BattlePanel, type FarmLoopTotals } from './components/BattlePanel';
 import { FeaturedEventModal } from './components/FeaturedEventModal';
 import { ForgeTab } from './components/ForgeTab';
 import { GachaSummonOverlay } from './components/GachaSummonOverlay';
@@ -19,6 +19,7 @@ import {
   executeAllySkill,
   executeNextEnemyTurn,
   pickAutoSkillId,
+  sweepDungeonStage,
 } from './engine/battleEngine';
 import {
   ascendHero,
@@ -64,6 +65,8 @@ import type {
   BattleActionVisual,
   BattleState,
   DungeonId,
+  DungeonSweepSummary,
+  DungeonTier,
   GachaPullResult,
   SaveState,
   TabKey,
@@ -82,6 +85,18 @@ export const App: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<TabKey>('battle');
   const [autoBattle, setAutoBattle] = useState(false);
+  const [autoRepeat, setAutoRepeat] = useState(false);
+  const [farmLoopTotals, setFarmLoopTotals] = useState<FarmLoopTotals>({
+    runs: 0,
+    coins: 0,
+    gems: 0,
+    expPotions: 0,
+    ascensionShards: 0,
+    forgeStones: 0,
+    sweepTickets: 0,
+    runes: 0,
+  });
+  const [lastSweepSummary, setLastSweepSummary] = useState<DungeonSweepSummary | null>(null);
   const [fastSpeed, setFastSpeed] = useState(false);
   const [summonResult, setSummonResult] = useState<GachaPullResult | null>(null);
   const [activeCutIn, setActiveCutIn] = useState<BattleActionVisual | null>(null);
@@ -197,12 +212,55 @@ export const App: React.FC = () => {
     setState(nextState);
     setBattle((prev) => ({ ...prev, rewards }));
 
+    if (autoRepeat) {
+      setFarmLoopTotals((prev) => ({
+        runs: prev.runs + 1,
+        coins: prev.coins + rewards.coins,
+        gems: prev.gems + rewards.gems,
+        expPotions: prev.expPotions + rewards.expPotions,
+        ascensionShards: prev.ascensionShards + rewards.ascensionShards,
+        forgeStones: prev.forgeStones + rewards.forgeStones,
+        sweepTickets: prev.sweepTickets + (rewards.sweepTickets ?? 0),
+        runes: prev.runes + (rewards.droppedRunes?.length ?? 0),
+      }));
+    }
+
     if (battle.enemies.some((e) => e.isBoss)) {
       sound8bit.playBossFanfare();
     } else {
       sound8bit.playMonsterDefeat();
     }
-  }, [battle, state]);
+  }, [battle, state, autoRepeat]);
+
+  // Auto-Repeat Loop Farm: automatically restarts the same stage after Victory, or pauses cleanly on Defeat!
+  useEffect(() => {
+    if (!autoRepeat) return;
+    if (battle.phase === 'defeat') {
+      setAutoRepeat(false);
+      showToast('หยุดลูปฟาร์มอัตโนมัติเนื่องจากทีมพ่ายแพ้', 'info');
+      return;
+    }
+    if (activeTab !== 'battle' || activeCutIn || battle.phase !== 'victory' || !battle.rewards) {
+      return;
+    }
+    const delayMs = fastSpeed ? 560 : 1050;
+    const id = window.setTimeout(() => {
+      rewardAppliedSeqRef.current = null;
+      setBattle(
+        createBattle(state, {
+          mode: battle.mode,
+          zoneIndex: battle.zoneIndex,
+          stageIndex: battle.stageIndex,
+          dungeonId: battle.dungeonId,
+          dungeonTier: battle.dungeonTier,
+          towerFloor: battle.towerFloor,
+          monthlyStageIndex: battle.monthlyStageIndex,
+          eventStageIndex: battle.eventStageIndex,
+        })
+      );
+    }, delayMs);
+    return () => window.clearTimeout(id);
+  }, [autoRepeat, battle, activeTab, activeCutIn, fastSpeed, state]);
 
   const { totalPower, partyLuck } = useMemo(() => computeActiveTeamPower(state), [state]);
   const unclaimedCodexCount = useMemo(() => getUnclaimedCodexIds(state).length, [state]);
@@ -403,10 +461,33 @@ export const App: React.FC = () => {
                 battle={battle}
                 ownedHeroes={state.ownedHeroes}
                 autoBattle={autoBattle}
+                autoRepeat={autoRepeat}
+                farmLoopTotals={farmLoopTotals}
                 fastSpeed={fastSpeed}
                 onToggleAuto={() => {
                   sound8bit.playClick();
                   setAutoBattle((v) => !v);
+                }}
+                onToggleAutoRepeat={() => {
+                  sound8bit.playClick();
+                  setAutoRepeat((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      setAutoBattle(true);
+                      setFarmLoopTotals({
+                        runs: 0,
+                        coins: 0,
+                        gems: 0,
+                        expPotions: 0,
+                        ascensionShards: 0,
+                        forgeStones: 0,
+                        sweepTickets: 0,
+                        runes: 0,
+                      });
+                      showToast('เปิดลูปฟาร์มอัตโนมัติแล้ว! ระบบจะสู้และเริ่มรอบใหม่ให้เอง', 'success');
+                    }
+                    return next;
+                  });
                 }}
                 onToggleFast={() => {
                   sound8bit.playClick();
@@ -431,6 +512,8 @@ export const App: React.FC = () => {
             <ModesTab
               partyCp={totalPower}
               materials={state.materials}
+              clearedDungeonTiers={state.clearedDungeonTiers ?? {}}
+              lastSweepSummary={lastSweepSummary}
               monthly={state.monthly}
               campaignZone={state.campaignZone}
               campaignStage={state.campaignStage}
@@ -440,10 +523,25 @@ export const App: React.FC = () => {
                 sound8bit.playClick();
                 startFreshBattle({ mode: 'campaign', zoneIndex: z, stageIndex: s });
               }}
-              onStartDungeon={(dId: DungeonId, tier: 1 | 2 | 3) => {
+              onStartDungeon={(dId: DungeonId, tier: DungeonTier) => {
                 sound8bit.playClick();
                 startFreshBattle({ mode: 'dungeon', dungeonId: dId, dungeonTier: tier });
               }}
+              onSweepDungeon={(dId: DungeonId, tier: DungeonTier, runs: 1 | 5 | 10) => {
+                const res = sweepDungeonStage(state, dId, tier, runs);
+                if (!res) {
+                  showToast('ต้องผ่านด่านนี้ก่อน และมีตั๋วกวาดล้างเพียงพอ!', 'info');
+                  return;
+                }
+                sound8bit.playUpgrade();
+                setState(res.nextState);
+                setLastSweepSummary(res.summary);
+                showToast(
+                  `กวาดล้างด่าน ${tier} สำเร็จ ${runs} รอบ! รับของรางวัลทันทีแล้ว`,
+                  'gold'
+                );
+              }}
+              onDismissSweepSummary={() => setLastSweepSummary(null)}
               onStartTower={(floor) => {
                 sound8bit.playClick();
                 startFreshBattle({ mode: 'tower', towerFloor: floor });

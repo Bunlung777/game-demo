@@ -22,6 +22,8 @@ import type {
   BattleState,
   BattleUnit,
   DungeonId,
+  DungeonSweepSummary,
+  DungeonTier,
   EnemyIntent,
   MonsterDef,
   OwnedRune,
@@ -284,7 +286,7 @@ export function createBattle(
     zoneIndex?: number;
     stageIndex?: number;
     dungeonId?: DungeonId;
-    dungeonTier?: 1 | 2 | 3;
+    dungeonTier?: DungeonTier;
     towerFloor?: number;
     monthlyStageIndex?: number;
     eventStageIndex?: number;
@@ -964,12 +966,13 @@ export function applyBattleVictoryRewards(
   let coins = 0;
   let gems = 0;
   let tickets = 0;
+  let sweepTickets = 0;
   let expPotions = 0;
   let ascensionShards = 0;
   let forgeStones = 0;
   let unlockedNewZone: string | undefined;
   let newTowerRecord: number | undefined;
-  let guaranteedGearRarity: 'rare' | 'epic' | 'legendary' | undefined;
+  let guaranteedGearRarity: 'rare' | 'epic' | 'legendary' | 'mythic' | undefined;
   let runeDropCount = 0;
   let runeDropRarity: 'rare' | 'epic' | 'legendary' | 'mythic' = 'rare';
 
@@ -1001,6 +1004,7 @@ export function applyBattleVictoryRewards(
     expPotions = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
     ascensionShards = 1 + battle.zoneIndex + (isZoneBoss ? 4 : isMiniBoss ? 2 : 0);
     forgeStones = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
+    sweepTickets = isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.35 ? 1 : 0;
     if (isZoneBoss) {
       runeDropCount = 1;
       runeDropRarity = battle.zoneIndex >= 5 ? 'legendary' : battle.zoneIndex >= 2 ? 'epic' : 'rare';
@@ -1068,16 +1072,29 @@ export function applyBattleVictoryRewards(
     const dungeon = DUNGEONS.find((d) => d.id === battle.dungeonId) ?? DUNGEONS[0];
     const tierDef =
       dungeon.tiers.find((t) => t.tier === (battle.dungeonTier ?? 1)) ?? dungeon.tiers[0];
+    const prevCleared = nextState.clearedDungeonTiers?.[dungeon.id] ?? [];
+    const isFirstClearTier = !prevCleared.includes(tierDef.tier);
+
     coins = Math.round(tierDef.rewardCoins * luckMult);
     gems = tierDef.rewardGems;
     expPotions = tierDef.rewardPotions;
     ascensionShards = tierDef.rewardShards;
     forgeStones = tierDef.rewardForgeStones;
     tickets = rng() * 100 < tierDef.ticketChancePct + partyLuck * 0.3 ? 1 : 0;
+    sweepTickets =
+      (isFirstClearTier ? 2 : 0) +
+      (rng() * 100 < tierDef.sweepTicketChancePct + partyLuck * 0.25 ? 1 : 0);
     guaranteedGearRarity = tierDef.gearDropRarity;
     if (tierDef.runeDropCount && tierDef.runeDropRarity) {
       runeDropCount = tierDef.runeDropCount;
       runeDropRarity = tierDef.runeDropRarity;
+    }
+
+    if (isFirstClearTier) {
+      nextState.clearedDungeonTiers = {
+        ...(nextState.clearedDungeonTiers ?? {}),
+        [dungeon.id]: [...prevCleared, tierDef.tier].sort((a, b) => a - b),
+      };
     }
   } else {
     const floor = battle.towerFloor ?? 1;
@@ -1085,6 +1102,7 @@ export function applyBattleVictoryRewards(
     coins = Math.round(preview.rewardCoins * luckMult);
     gems = preview.rewardGems;
     tickets = preview.rewardTickets;
+    sweepTickets = preview.isBossFloor ? 2 : rng() < 0.4 ? 1 : 0;
     expPotions = preview.rewardPotions;
     ascensionShards = preview.rewardShards;
     forgeStones = preview.rewardForgeStones;
@@ -1120,6 +1138,7 @@ export function applyBattleVictoryRewards(
       expPotions: nextState.materials.expPotions + expPotions,
       ascensionShards: nextState.materials.ascensionShards + ascensionShards,
       forgeStones: nextState.materials.forgeStones + forgeStones,
+      sweepTickets: (nextState.materials.sweepTickets ?? 0) + sweepTickets,
     },
     ownedRunes: nextRunes,
     updatedAtMs: Date.now(),
@@ -1140,6 +1159,7 @@ export function applyBattleVictoryRewards(
       coins,
       gems,
       tickets,
+      sweepTickets: sweepTickets > 0 ? sweepTickets : undefined,
       expPotions,
       ascensionShards,
       forgeStones,
@@ -1147,6 +1167,123 @@ export function applyBattleVictoryRewards(
       newTowerRecord,
       droppedItem,
       droppedRunes: droppedRunes.length > 0 ? droppedRunes : undefined,
+    },
+  };
+}
+
+/**
+ * Instant Sweep (กวาดล้างด่านด้วยตั๋ว) for already-cleared Dungeon tiers!
+ * Consumes `runs` Sweep Tickets and awards full loot immediately without playing the battle.
+ */
+export function sweepDungeonStage(
+  state: SaveState,
+  dungeonId: DungeonId,
+  tier: DungeonTier,
+  runs: 1 | 5 | 10 = 1,
+  rng: () => number = Math.random
+): { nextState: SaveState; summary: DungeonSweepSummary } | null {
+  const synced = ensureCurrentMonth(state);
+  const clearedTiers = synced.clearedDungeonTiers?.[dungeonId] ?? [];
+  if (!clearedTiers.includes(tier)) return null;
+
+  const availableTickets = synced.materials.sweepTickets ?? 0;
+  if (availableTickets < runs) return null;
+
+  const dungeon = DUNGEONS.find((d) => d.id === dungeonId);
+  const tierDef = dungeon?.tiers.find((t) => t.tier === tier);
+  if (!dungeon || !tierDef) return null;
+
+  const { partyLuck } = computeActiveTeamPower(synced);
+  const luckMult = 1 + Math.min(0.6, partyLuck * 0.006);
+
+  let totalCoins = 0;
+  let totalGems = 0;
+  let totalTickets = 0;
+  let totalPotions = 0;
+  let totalShards = 0;
+  let totalForgeStones = 0;
+  const droppedItems: Array<{ item: (typeof GEAR_ITEMS)[number]; isNew: boolean }> = [];
+  const droppedRunes: OwnedRune[] = [];
+
+  let workingState: SaveState = {
+    ...synced,
+    materials: {
+      ...synced.materials,
+      sweepTickets: availableTickets - runs,
+    },
+    ownedRunes: { ...(synced.ownedRunes ?? {}) },
+  };
+
+  for (let r = 0; r < runs; r += 1) {
+    totalCoins += Math.round(tierDef.rewardCoins * luckMult);
+    totalGems += tierDef.rewardGems;
+    totalPotions += tierDef.rewardPotions;
+    totalShards += tierDef.rewardShards;
+    totalForgeStones += tierDef.rewardForgeStones;
+    if (rng() * 100 < tierDef.ticketChancePct + partyLuck * 0.3) {
+      totalTickets += 1;
+    }
+
+    if (tierDef.gearDropRarity) {
+      const pool = GEAR_ITEMS.filter((i) => i.rarity === tierDef.gearDropRarity);
+      const picked = pool[Math.floor(rng() * pool.length)] ?? GEAR_ITEMS[0];
+      const granted = grantItemToInventory(workingState, picked, rng);
+      workingState = granted.nextState;
+      droppedItems.push({ item: picked, isNew: granted.isNew });
+    }
+
+    if (tierDef.runeDropCount && tierDef.runeDropRarity) {
+      for (let k = 0; k < tierDef.runeDropCount; k += 1) {
+        const actualRarity =
+          tierDef.runeDropRarity === 'legendary' && rng() < 0.22
+            ? 'mythic'
+            : tierDef.runeDropRarity;
+        const rune = generateFarmedRune(actualRarity, rng);
+        workingState.ownedRunes[rune.id] = rune;
+        droppedRunes.push(rune);
+      }
+    }
+  }
+
+  const nextState: SaveState = {
+    ...workingState,
+    coins: workingState.coins + totalCoins,
+    gems: workingState.gems + totalGems,
+    tickets: workingState.tickets + totalTickets,
+    materials: {
+      ...workingState.materials,
+      expPotions: workingState.materials.expPotions + totalPotions,
+      ascensionShards: workingState.materials.ascensionShards + totalShards,
+      forgeStones: workingState.materials.forgeStones + totalForgeStones,
+    },
+    totalBattlesWon: workingState.totalBattlesWon + runs,
+    questCounters: {
+      ...workingState.questCounters,
+      dungeonsCleared: workingState.questCounters.dungeonsCleared + runs,
+    },
+    monthly: {
+      ...workingState.monthly,
+      battlesWon: workingState.monthly.battlesWon + runs,
+    },
+    updatedAtMs: Date.now(),
+  };
+
+  return {
+    nextState,
+    summary: {
+      dungeonId,
+      dungeonName: dungeon.name,
+      tier,
+      tierLabel: tierDef.label,
+      runs,
+      coins: totalCoins,
+      gems: totalGems,
+      tickets: totalTickets,
+      expPotions: totalPotions,
+      ascensionShards: totalShards,
+      forgeStones: totalForgeStones,
+      droppedItems,
+      droppedRunes,
     },
   };
 }

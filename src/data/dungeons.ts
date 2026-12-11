@@ -1,7 +1,7 @@
-import type { DungeonId } from '../types/game';
+import type { DungeonId, DungeonTier } from '../types/game';
 
 export interface DungeonTierDef {
-  tier: 1 | 2 | 3;
+  tier: DungeonTier;
   label: string;
   recommendedCp: number;
   hpScale: number;
@@ -12,7 +12,8 @@ export interface DungeonTierDef {
   rewardShards: number;
   rewardForgeStones: number;
   ticketChancePct: number;
-  gearDropRarity?: 'rare' | 'epic' | 'legendary';
+  sweepTicketChancePct: number;
+  gearDropRarity?: 'rare' | 'epic' | 'legendary' | 'mythic';
   runeDropCount?: number;
   runeDropRarity?: 'rare' | 'epic' | 'legendary' | 'mythic';
 }
@@ -20,6 +21,7 @@ export interface DungeonTierDef {
 export interface DungeonDef {
   id: DungeonId;
   name: string;
+  shortName: string;
   subtitle: string;
   accentColor: string;
   rewardTag: string;
@@ -27,260 +29,193 @@ export interface DungeonDef {
   tiers: DungeonTierDef[];
 }
 
+const TIER_TITLES: Record<DungeonTier, string> = {
+  1: 'ด่าน 1 (มือใหม่)',
+  2: 'ด่าน 2 (ฝึกหัด)',
+  3: 'ด่าน 3 (นักผจญภัย)',
+  4: 'ด่าน 4 (ผู้กล้า)',
+  5: 'ด่าน 5 (อัศวิน)',
+  6: 'ด่าน 6 (จอมทัพ)',
+  7: 'ด่าน 7 (ราชันย์)',
+  8: 'ด่าน 8 (มหาเทพ)',
+  9: 'ด่าน 9 (ตำนานนิรันดร์)',
+  10: 'ด่าน 10 (ห้วงอเวจีสุดขีด)',
+};
+
+const ALL_TIERS: DungeonTier[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+// Progressive 10-stage scaling curve: smooth early progression -> challenging endgame farming!
+const TIER_CP_BASE = [600, 1200, 2100, 3400, 5200, 7800, 11500, 16800, 24500, 36000];
+const TIER_HP_SCALE = [0.9, 1.55, 2.45, 3.8, 5.7, 8.4, 12.2, 17.5, 25.0, 36.0];
+const TIER_ATK_SCALE = [0.85, 1.35, 1.95, 2.75, 3.8, 5.1, 6.8, 9.0, 11.8, 15.5];
+
+function buildPotionTiers(): DungeonTierDef[] {
+  const potions = [8, 14, 24, 38, 56, 80, 112, 155, 215, 300];
+  return ALL_TIERS.map((tier, i) => ({
+    tier,
+    label: TIER_TITLES[tier],
+    recommendedCp: TIER_CP_BASE[i],
+    hpScale: TIER_HP_SCALE[i],
+    atkScale: TIER_ATK_SCALE[i],
+    rewardCoins: Math.round(60 * Math.pow(1.42, i)),
+    rewardGems: Math.round(25 + i * 16 + (tier >= 8 ? 30 : 0)),
+    rewardPotions: potions[i],
+    rewardShards: Math.max(1, Math.round(1 + i * 1.2)),
+    rewardForgeStones: Math.round(2 + i * 2.2),
+    ticketChancePct: Math.min(65, 10 + i * 6),
+    sweepTicketChancePct: Math.min(75, 24 + i * 5),
+  }));
+}
+
+function buildAscensionTiers(): DungeonTierDef[] {
+  const shards = [6, 11, 18, 28, 42, 60, 84, 116, 160, 225];
+  return ALL_TIERS.map((tier, i) => ({
+    tier,
+    label: TIER_TITLES[tier],
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.12),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.12).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.08).toFixed(2)),
+    rewardCoins: Math.round(70 * Math.pow(1.42, i)),
+    rewardGems: Math.round(30 + i * 18 + (tier >= 8 ? 35 : 0)),
+    rewardPotions: Math.round(3 + i * 2.4),
+    rewardShards: shards[i],
+    rewardForgeStones: Math.round(2 + i * 2.4),
+    ticketChancePct: Math.min(68, 12 + i * 6),
+    sweepTicketChancePct: Math.min(75, 25 + i * 5),
+  }));
+}
+
+function buildForgeTiers(): DungeonTierDef[] {
+  const stones = [8, 18, 30, 46, 66, 94, 130, 180, 245, 340];
+  const gearByTier: Array<'rare' | 'epic' | 'legendary' | 'mythic'> = [
+    'rare',
+    'epic',
+    'epic',
+    'epic',
+    'legendary',
+    'legendary',
+    'legendary',
+    'mythic',
+    'mythic',
+    'mythic',
+  ];
+  return ALL_TIERS.map((tier, i) => ({
+    tier,
+    label: `${TIER_TITLES[tier]} · การันตี ${gearByTier[i].toUpperCase()}`,
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.18),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.18).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.12).toFixed(2)),
+    rewardCoins: Math.round(160 * Math.pow(1.44, i)),
+    rewardGems: Math.round(30 + i * 19 + (tier >= 8 ? 40 : 0)),
+    rewardPotions: Math.round(2 + i * 2),
+    rewardShards: Math.round(1 + i * 1.5),
+    rewardForgeStones: stones[i],
+    ticketChancePct: Math.min(72, 14 + i * 6),
+    sweepTicketChancePct: Math.min(78, 26 + i * 5),
+    gearDropRarity: gearByTier[i],
+  }));
+}
+
+function buildRuneTiers(): DungeonTierDef[] {
+  const runeRarity: Array<'rare' | 'epic' | 'legendary' | 'mythic'> = [
+    'rare',
+    'rare',
+    'epic',
+    'epic',
+    'legendary',
+    'legendary',
+    'legendary',
+    'mythic',
+    'mythic',
+    'mythic',
+  ];
+  const runeCounts = [2, 2, 2, 3, 3, 3, 4, 4, 4, 5];
+  return ALL_TIERS.map((tier, i) => ({
+    tier,
+    label: `${TIER_TITLES[tier]} · รูน ${runeRarity[i].toUpperCase()} x${runeCounts[i]}`,
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.15),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.15).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.1).toFixed(2)),
+    rewardCoins: Math.round(85 * Math.pow(1.4, i)),
+    rewardGems: Math.round(25 + i * 17 + (tier >= 8 ? 35 : 0)),
+    rewardPotions: Math.round(2 + i * 1.8),
+    rewardShards: Math.round(1 + i * 1.3),
+    rewardForgeStones: Math.round(4 + i * 3),
+    ticketChancePct: Math.min(65, 10 + i * 6),
+    sweepTicketChancePct: Math.min(75, 25 + i * 5),
+    runeDropCount: runeCounts[i],
+    runeDropRarity: runeRarity[i],
+  }));
+}
+
+function buildGemTiers(): DungeonTierDef[] {
+  const gems = [110, 175, 255, 350, 465, 600, 760, 950, 1180, 1480];
+  return ALL_TIERS.map((tier, i) => ({
+    tier,
+    label: TIER_TITLES[tier],
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.08),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.08).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.05).toFixed(2)),
+    rewardCoins: Math.round(55 * Math.pow(1.4, i)),
+    rewardGems: gems[i],
+    rewardPotions: Math.round(2 + i * 1.8),
+    rewardShards: Math.round(1 + i * 1.4),
+    rewardForgeStones: Math.round(3 + i * 2.5),
+    ticketChancePct: Math.min(95, 28 + i * 8),
+    sweepTicketChancePct: Math.min(85, 32 + i * 6),
+  }));
+}
+
 export const DUNGEONS: DungeonDef[] = [
   {
     id: 'potion_sanctum',
-    name: 'วิหารน้ำยา EXP',
-    subtitle: 'ฟาร์ม "น้ำยาอัปเวล" เพื่อนำไปอัปเลเวลฮีโร่แต่ละตัวให้แกร่งขึ้น!',
+    name: 'วิหารน้ำยา EXP (10 ด่าน)',
+    shortName: 'น้ำยา EXP',
+    subtitle: 'ฟาร์ม "น้ำยาอัปเวล" 10 ระดับความยาก ยิ่งด่านสูงยิ่งดรอปน้ำยามหาศาล!',
     accentColor: '#56e39f',
     rewardTag: 'ฟาร์มน้ำยาอัปเวล',
     zoneVisualIndex: 0,
-    tiers: [
-      {
-        tier: 1,
-        label: 'ระดับ 1 (มือใหม่)',
-        recommendedCp: 600,
-        hpScale: 0.9,
-        atkScale: 0.85,
-        rewardCoins: 60,
-        rewardGems: 25,
-        rewardPotions: 8,
-        rewardShards: 1,
-        rewardForgeStones: 2,
-        ticketChancePct: 10,
-      },
-      {
-        tier: 2,
-        label: 'ระดับ 2 (นักผจญภัย)',
-        recommendedCp: 1600,
-        hpScale: 2.2,
-        atkScale: 1.9,
-        rewardCoins: 140,
-        rewardGems: 45,
-        rewardPotions: 18,
-        rewardShards: 2,
-        rewardForgeStones: 4,
-        ticketChancePct: 18,
-      },
-      {
-        tier: 3,
-        label: 'ระดับ 3 (จอมทัพ)',
-        recommendedCp: 3600,
-        hpScale: 5.0,
-        atkScale: 3.6,
-        rewardCoins: 300,
-        rewardGems: 75,
-        rewardPotions: 38,
-        rewardShards: 4,
-        rewardForgeStones: 8,
-        ticketChancePct: 28,
-      },
-    ],
+    tiers: buildPotionTiers(),
   },
   {
     id: 'ascension_ruins',
-    name: 'โบราณสถานเลื่อนขั้น',
-    subtitle: 'ฟาร์ม "ชิ้นส่วนเลื่อนขั้น" เพื่อจุติฮีโร่ปลดล็อกเพดานเลเวลและเปลี่ยนรูปลักษณ์!',
+    name: 'โบราณสถานเลื่อนขั้น (10 ด่าน)',
+    shortName: 'เลื่อนขั้น',
+    subtitle: 'ฟาร์ม "ชิ้นส่วนเลื่อนขั้น" 10 ระดับ เพื่อจุติปลดล็อกเลเวลและวิวัฒนาการฮีโร่!',
     accentColor: '#c084fc',
     rewardTag: 'ฟาร์มชิ้นส่วนเลื่อนขั้น',
     zoneVisualIndex: 3,
-    tiers: [
-      {
-        tier: 1,
-        label: 'ระดับ 1 (มือใหม่)',
-        recommendedCp: 750,
-        hpScale: 1.1,
-        atkScale: 0.95,
-        rewardCoins: 70,
-        rewardGems: 30,
-        rewardPotions: 3,
-        rewardShards: 6,
-        rewardForgeStones: 2,
-        ticketChancePct: 12,
-      },
-      {
-        tier: 2,
-        label: 'ระดับ 2 (นักผจญภัย)',
-        recommendedCp: 1900,
-        hpScale: 2.6,
-        atkScale: 2.1,
-        rewardCoins: 160,
-        rewardGems: 55,
-        rewardPotions: 6,
-        rewardShards: 14,
-        rewardForgeStones: 5,
-        ticketChancePct: 22,
-      },
-      {
-        tier: 3,
-        label: 'ระดับ 3 (จอมทัพ)',
-        recommendedCp: 4200,
-        hpScale: 5.8,
-        atkScale: 4.0,
-        rewardCoins: 340,
-        rewardGems: 90,
-        rewardPotions: 12,
-        rewardShards: 28,
-        rewardForgeStones: 10,
-        ticketChancePct: 32,
-      },
-    ],
+    tiers: buildAscensionTiers(),
   },
   {
     id: 'forge_cavern',
-    name: 'โรงตีเหล็กมังกรเพลิง',
-    subtitle: 'ฟาร์ม "หินตีบวกอาวุธ" และเหรียญทอง พร้อมดรอปอุปกรณ์ไว้ตีบวก +15 และปลดออปชันรอง!',
+    name: 'โรงตีเหล็กมังกรเพลิง (10 ด่าน)',
+    shortName: 'หินตีบวก',
+    subtitle: 'ฟาร์ม "หินตีบวก + เหรียญ + อุปกรณ์" สูงสุดถึงระดับ MYTHIC ในด่าน 9–10!',
     accentColor: '#ff7b3b',
-    rewardTag: 'ฟาร์มหินตีบวก + เหรียญ',
+    rewardTag: 'ฟาร์มหินตีบวก + อุปกรณ์',
     zoneVisualIndex: 2,
-    tiers: [
-      {
-        tier: 1,
-        label: 'ระดับ 1 (การันตี Rare)',
-        recommendedCp: 800,
-        hpScale: 1.15,
-        atkScale: 1.0,
-        rewardCoins: 160,
-        rewardGems: 30,
-        rewardPotions: 2,
-        rewardShards: 1,
-        rewardForgeStones: 8,
-        ticketChancePct: 14,
-        gearDropRarity: 'rare',
-      },
-      {
-        tier: 2,
-        label: 'ระดับ 2 (การันตี Epic)',
-        recommendedCp: 2100,
-        hpScale: 2.9,
-        atkScale: 2.3,
-        rewardCoins: 380,
-        rewardGems: 55,
-        rewardPotions: 5,
-        rewardShards: 3,
-        rewardForgeStones: 18,
-        ticketChancePct: 22,
-        gearDropRarity: 'epic',
-      },
-      {
-        tier: 3,
-        label: 'ระดับ 3 (การันตี Legendary!)',
-        recommendedCp: 4600,
-        hpScale: 6.4,
-        atkScale: 4.3,
-        rewardCoins: 780,
-        rewardGems: 95,
-        rewardPotions: 10,
-        rewardShards: 6,
-        rewardForgeStones: 36,
-        ticketChancePct: 35,
-        gearDropRarity: 'legendary',
-      },
-    ],
+    tiers: buildForgeTiers(),
   },
   {
     id: 'rune_sanctum',
-    name: 'วิหารรูนโบราณ (ฟาร์มรูนเท่านั้น!)',
-    subtitle: 'รูนหาได้จากการฟาร์มที่นี่เท่านั้น! ล่ารูน 6 เซ็ตพร้อมค่า SPD และค่ารองสุ่มมาใส่ให้ฮีโร่',
+    name: 'วิหารรูนโบราณ (10 ด่าน)',
+    shortName: 'ฟาร์มรูน',
+    subtitle: 'ฟาร์มรูน 6 เซ็ต (มี SPD!) ด่าน 8–10 การันตีรูน MYTHIC สูงสุด 5 ก้อนต่อรอบ!',
     accentColor: '#38bdf8',
-    rewardTag: 'ฟาร์มรูน 6 เซ็ต (มี SPD!)',
+    rewardTag: 'ฟาร์มรูน 6 เซ็ต (SPD)',
     zoneVisualIndex: 4,
-    tiers: [
-      {
-        tier: 1,
-        label: 'ระดับ 1 (ดรอปรูน Rare 2 ก้อน)',
-        recommendedCp: 750,
-        hpScale: 1.1,
-        atkScale: 0.95,
-        rewardCoins: 80,
-        rewardGems: 25,
-        rewardPotions: 2,
-        rewardShards: 1,
-        rewardForgeStones: 4,
-        ticketChancePct: 10,
-        runeDropCount: 2,
-        runeDropRarity: 'rare',
-      },
-      {
-        tier: 2,
-        label: 'ระดับ 2 (ดรอปรูน Epic 2 ก้อน)',
-        recommendedCp: 2000,
-        hpScale: 2.7,
-        atkScale: 2.2,
-        rewardCoins: 180,
-        rewardGems: 45,
-        rewardPotions: 4,
-        rewardShards: 2,
-        rewardForgeStones: 8,
-        ticketChancePct: 18,
-        runeDropCount: 2,
-        runeDropRarity: 'epic',
-      },
-      {
-        tier: 3,
-        label: 'ระดับ 3 (ดรอปรูน Legendary/Mythic 3 ก้อน!)',
-        recommendedCp: 4500,
-        hpScale: 6.0,
-        atkScale: 4.1,
-        rewardCoins: 360,
-        rewardGems: 80,
-        rewardPotions: 8,
-        rewardShards: 4,
-        rewardForgeStones: 16,
-        ticketChancePct: 28,
-        runeDropCount: 3,
-        runeDropRarity: 'legendary',
-      },
-    ],
+    tiers: buildRuneTiers(),
   },
   {
     id: 'gem_vault',
-    name: 'ถ้ำผลึกเพชรกาชา',
-    subtitle: 'ล่าอสูรคริสตัลฟาร์มเพชรและตั๋วสุ่มไปเปิดตู้ฮีโร่เทพเจ้า & อาวุธตำนาน!',
+    name: 'ถ้ำผลึกเพชรกาชา (10 ด่าน)',
+    shortName: 'เพชร+ตั๋ว',
+    subtitle: 'ล่าอสูรคริสตัล 10 ระดับ ฟาร์มเพชรกาชา ตั๋วสุ่ม และตั๋วกวาดล้าง!',
     accentColor: '#67e8f9',
     rewardTag: 'ฟาร์มเพชร + ตั๋วสุ่ม',
     zoneVisualIndex: 1,
-    tiers: [
-      {
-        tier: 1,
-        label: 'ระดับ 1 (มือใหม่)',
-        recommendedCp: 700,
-        hpScale: 1.05,
-        atkScale: 0.95,
-        rewardCoins: 55,
-        rewardGems: 110,
-        rewardPotions: 2,
-        rewardShards: 1,
-        rewardForgeStones: 3,
-        ticketChancePct: 28,
-      },
-      {
-        tier: 2,
-        label: 'ระดับ 2 (นักผจญภัย)',
-        recommendedCp: 1800,
-        hpScale: 2.5,
-        atkScale: 2.05,
-        rewardCoins: 120,
-        rewardGems: 200,
-        rewardPotions: 5,
-        rewardShards: 3,
-        rewardForgeStones: 6,
-        ticketChancePct: 45,
-      },
-      {
-        tier: 3,
-        label: 'ระดับ 3 (จอมทัพ)',
-        recommendedCp: 4000,
-        hpScale: 5.8,
-        atkScale: 3.9,
-        rewardCoins: 240,
-        rewardGems: 340,
-        rewardPotions: 10,
-        rewardShards: 6,
-        rewardForgeStones: 12,
-        ticketChancePct: 65,
-      },
-    ],
+    tiers: buildGemTiers(),
   },
 ];
 

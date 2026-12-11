@@ -7,6 +7,7 @@ import {
   executeNextEnemyTurn,
   getRemainingSkillCooldown,
   getSkillCooldown,
+  sweepDungeonStage,
 } from './battleEngine';
 import {
   ALL_SLOTS,
@@ -33,6 +34,7 @@ import {
   toggleHeroInActiveTeam,
 } from './gameEngine';
 import { PITY_MYTHIC_LIMIT } from '../data/banners';
+import { DUNGEONS } from '../data/dungeons';
 import { HERO_MAP, HERO_ROSTER } from '../data/heroes';
 import { GEAR_ITEMS, GEAR_MAP, RARITY_ORDER } from '../data/items';
 import { generateFarmedRune } from '../data/runes';
@@ -422,5 +424,40 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     gojoUnit = battle.allies.find((a) => a.heroId === gojo.id)!;
     expect(getRemainingSkillCooldown(gojoUnit, s3.id)).toBe(0);
     expect(canUseSkill({ ...gojoUnit, mp: 100 }, s3)).toBe(true);
+  });
+
+  it('provides 10 progressive tiers for all 5 dungeons and supports instant Sweep Tickets only on cleared stages', () => {
+    expect(DUNGEONS).toHaveLength(5);
+    for (const d of DUNGEONS) {
+      expect(d.tiers).toHaveLength(10);
+      for (let i = 1; i < d.tiers.length; i += 1) {
+        expect(d.tiers[i].recommendedCp).toBeGreaterThan(d.tiers[i - 1].recommendedCp);
+        expect(d.tiers[i].hpScale).toBeGreaterThan(d.tiers[i - 1].hpScale);
+        expect(d.tiers[i].atkScale).toBeGreaterThan(d.tiers[i - 1].atkScale);
+      }
+    }
+
+    let state = createInitialSave();
+    expect(state.materials.sweepTickets).toBeGreaterThanOrEqual(10);
+
+    // Cannot sweep an uncleared dungeon tier
+    expect(sweepDungeonStage(state, 'potion_sanctum', 1, 1, () => 0.5)).toBeNull();
+
+    // Clear potion_sanctum tier 1 -> unlocks Sweep and awards bonus sweep tickets on first clear
+    const dBattle = createBattle(state, { mode: 'dungeon', dungeonId: 'potion_sanctum', dungeonTier: 1 });
+    const winRes = applyBattleVictoryRewards(state, dBattle, () => 0.5);
+    state = winRes.nextState;
+    expect(state.clearedDungeonTiers.potion_sanctum).toContain(1);
+    expect(winRes.rewards.sweepTickets).toBeGreaterThanOrEqual(2);
+
+    // Now Sweep x5 succeeds immediately, consumes 5 sweep tickets, and awards 5x potions!
+    const beforePotions = state.materials.expPotions;
+    const beforeTickets = state.materials.sweepTickets;
+    const sweepRes = sweepDungeonStage(state, 'potion_sanctum', 1, 5, () => 0.5);
+    expect(sweepRes).not.toBeNull();
+    expect(sweepRes!.summary.runs).toBe(5);
+    expect(sweepRes!.summary.expPotions).toBe(40);
+    expect(sweepRes!.nextState.materials.expPotions).toBe(beforePotions + 40);
+    expect(sweepRes!.nextState.materials.sweepTickets).toBe(beforeTickets - 5);
   });
 });

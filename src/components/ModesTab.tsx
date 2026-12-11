@@ -2,18 +2,28 @@ import React, { useState } from 'react';
 import { DUNGEONS, getTowerFloorPreview } from '../data/dungeons';
 import { getCurrentMonthLabel, MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
 import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
-import type { DungeonId, MaterialBag, MonthlyProgress } from '../types/game';
+import type {
+  DungeonId,
+  DungeonSweepSummary,
+  DungeonTier,
+  MaterialBag,
+  MonthlyProgress,
+} from '../types/game';
 
 interface ModesTabProps {
   partyCp: number;
   materials: MaterialBag;
+  clearedDungeonTiers: Partial<Record<DungeonId, number[]>>;
+  lastSweepSummary: DungeonSweepSummary | null;
   monthly: MonthlyProgress;
   campaignZone: number;
   campaignStage: number;
   highestZoneUnlocked: number;
   highestTowerFloor: number;
   onStartCampaign: (zoneIndex: number, stageIndex: number) => void;
-  onStartDungeon: (dungeonId: DungeonId, tier: 1 | 2 | 3) => void;
+  onStartDungeon: (dungeonId: DungeonId, tier: DungeonTier) => void;
+  onSweepDungeon: (dungeonId: DungeonId, tier: DungeonTier, runs: 1 | 5 | 10) => void;
+  onDismissSweepSummary: () => void;
   onStartTower: (floor: number) => void;
   onStartMonthlyStage: (stageIndex: number) => void;
 }
@@ -21,6 +31,8 @@ interface ModesTabProps {
 export const ModesTab: React.FC<ModesTabProps> = ({
   partyCp,
   materials,
+  clearedDungeonTiers,
+  lastSweepSummary,
   monthly,
   campaignZone,
   campaignStage,
@@ -28,10 +40,17 @@ export const ModesTab: React.FC<ModesTabProps> = ({
   highestTowerFloor,
   onStartCampaign,
   onStartDungeon,
+  onSweepDungeon,
+  onDismissSweepSummary,
   onStartTower,
   onStartMonthlyStage,
 }) => {
   const [subTab, setSubTab] = useState<'dungeon' | 'monthly' | 'tower' | 'campaign'>('dungeon');
+  const [selectedDungeonId, setSelectedDungeonId] = useState<DungeonId>('potion_sanctum');
+
+  const activeDungeon = DUNGEONS.find((d) => d.id === selectedDungeonId) ?? DUNGEONS[0];
+  const clearedForActive = clearedDungeonTiers[activeDungeon.id] ?? [];
+  const sweepTickets = materials.sweepTickets ?? 0;
 
   const nextTowerFloor = highestTowerFloor + 1;
   const nextTowerPreview = getTowerFloorPreview(nextTowerFloor);
@@ -46,7 +65,7 @@ export const ModesTab: React.FC<ModesTabProps> = ({
 
   return (
     <div className="tab-stack">
-      <section className="pixel-panel materials-strip">
+      <section className="pixel-panel materials-strip materials-strip-4">
         <div className="mat-chip mat-potion">
           <small>น้ำยา EXP</small>
           <strong>{materials.expPotions} ขวด</strong>
@@ -56,8 +75,12 @@ export const ModesTab: React.FC<ModesTabProps> = ({
           <strong>{materials.ascensionShards} ชิ้น</strong>
         </div>
         <div className="mat-chip mat-forge">
-          <small>หินตีบวกอาวุธ</small>
+          <small>หินตีบวก</small>
           <strong>{materials.forgeStones} ก้อน</strong>
+        </div>
+        <div className="mat-chip mat-sweep">
+          <small>ตั๋วกวาดล้าง</small>
+          <strong>{sweepTickets} ใบ</strong>
         </div>
       </section>
 
@@ -68,7 +91,7 @@ export const ModesTab: React.FC<ModesTabProps> = ({
           style={subTab === 'dungeon' ? { borderColor: '#ffd166', color: '#ffd166' } : undefined}
           onClick={() => setSubTab('dungeon')}
         >
-          ดันเจี้ยน 5 สาย
+          ดันเจี้ยน 10 ด่าน
         </button>
         <button
           type="button"
@@ -98,70 +121,167 @@ export const ModesTab: React.FC<ModesTabProps> = ({
 
       {subTab === 'dungeon' && (
         <div className="tab-stack">
-          {DUNGEONS.map((dungeon) => (
-            <section
-              key={dungeon.id}
-              className="pixel-panel dungeon-card"
-              style={{ borderColor: dungeon.accentColor }}
-            >
-              <div className="dungeon-head">
-                <div>
-                  <h2 style={{ color: dungeon.accentColor }}>{dungeon.name}</h2>
-                  <p className="subtle-copy">{dungeon.subtitle}</p>
-                </div>
-                <span
-                  className="pixel-badge"
-                  style={{
-                    color: dungeon.accentColor,
-                    borderColor: dungeon.accentColor,
-                    background: '#141026',
-                  }}
+          {/* 5 Dungeon Type Selector */}
+          <div className="dungeon-selector-grid" role="tablist" aria-label="เลือกดันเจี้ยนฟาร์มของ">
+            {DUNGEONS.map((d) => {
+              const active = d.id === activeDungeon.id;
+              const clearedCount = (clearedDungeonTiers[d.id] ?? []).length;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`dungeon-pick-btn ${active ? 'dungeon-pick-active' : ''}`}
+                  style={active ? { borderColor: d.accentColor, color: d.accentColor } : undefined}
+                  onClick={() => setSelectedDungeonId(d.id)}
                 >
-                  {dungeon.rewardTag}
-                </span>
-              </div>
+                  <span>{d.shortName}</span>
+                  <small>{clearedCount}/10</small>
+                </button>
+              );
+            })}
+          </div>
 
-              <div className="dungeon-tiers-list">
-                {dungeon.tiers.map((t) => {
-                  const cpReady = partyCp >= t.recommendedCp * 0.75;
-                  return (
-                    <div key={t.tier} className="dungeon-tier-row">
-                      <div>
+          {lastSweepSummary && (
+            <section className="pixel-panel sweep-summary-box">
+              <div className="sweep-summary-head">
+                <strong>
+                  กวาดล้างสำเร็จ {lastSweepSummary.runs} รอบ · {lastSweepSummary.dungeonName} (ด่าน {lastSweepSummary.tier})
+                </strong>
+                <button type="button" className="mini-text-btn" onClick={onDismissSweepSummary}>
+                  ปิด
+                </button>
+              </div>
+              <div className="reward-pills-row">
+                <span className="reward-pill coin-color">+{lastSweepSummary.coins}G</span>
+                <span className="reward-pill gem-color">+{lastSweepSummary.gems} เพชร</span>
+                {lastSweepSummary.tickets > 0 && (
+                  <span className="reward-pill ticket-color">+{lastSweepSummary.tickets} ตั๋วสุ่ม</span>
+                )}
+                {lastSweepSummary.expPotions > 0 && (
+                  <span className="reward-pill mat-potion">+{lastSweepSummary.expPotions} น้ำยา EXP</span>
+                )}
+                {lastSweepSummary.ascensionShards > 0 && (
+                  <span className="reward-pill mat-shard">+{lastSweepSummary.ascensionShards} ชิ้นส่วน</span>
+                )}
+                {lastSweepSummary.forgeStones > 0 && (
+                  <span className="reward-pill mat-forge">+{lastSweepSummary.forgeStones} หินตีบวก</span>
+                )}
+                {lastSweepSummary.droppedItems.length > 0 && (
+                  <span className="reward-pill tier-gear-tag">
+                    +{lastSweepSummary.droppedItems.length} อุปกรณ์
+                  </span>
+                )}
+                {lastSweepSummary.droppedRunes.length > 0 && (
+                  <span className="reward-pill tier-rune-tag">
+                    +{lastSweepSummary.droppedRunes.length} รูน
+                  </span>
+                )}
+              </div>
+            </section>
+          )}
+
+          <section
+            className="pixel-panel dungeon-card"
+            style={{ borderColor: activeDungeon.accentColor }}
+          >
+            <div className="dungeon-head">
+              <div>
+                <h2 style={{ color: activeDungeon.accentColor }}>{activeDungeon.name}</h2>
+                <p className="subtle-copy">{activeDungeon.subtitle}</p>
+                <small className="subtle-copy">
+                  ผ่านแล้ว {clearedForActive.length}/10 ด่าน · ด่านที่ผ่านแล้วใช้ตั๋วกวาดล้างรับของทันทีได้ หรือเปิดลูปฟาร์มอัตโนมัติในหน้าต่อสู้!
+                </small>
+              </div>
+              <span
+                className="pixel-badge"
+                style={{
+                  color: activeDungeon.accentColor,
+                  borderColor: activeDungeon.accentColor,
+                  background: '#141026',
+                }}
+              >
+                {activeDungeon.rewardTag}
+              </span>
+            </div>
+
+            <div className="dungeon-tiers-list">
+              {activeDungeon.tiers.map((t) => {
+                const cpReady = partyCp >= t.recommendedCp * 0.75;
+                const isCleared = clearedForActive.includes(t.tier);
+                return (
+                  <div
+                    key={t.tier}
+                    className={`dungeon-tier-row ${isCleared ? 'dungeon-tier-cleared' : ''}`}
+                  >
+                    <div>
+                      <div className="zone-card-title">
                         <strong>{t.label}</strong>
-                        <div className="tier-rewards-line">
-                          {t.rewardPotions > 0 && <span>+{t.rewardPotions} น้ำยา</span>}
-                          {t.rewardShards > 0 && <span>+{t.rewardShards} ชิ้นส่วน</span>}
-                          {t.rewardForgeStones > 0 && <span>+{t.rewardForgeStones} หินตีบวก</span>}
-                          <span>+{t.rewardGems} เพชร</span>
-                          {t.gearDropRarity && (
-                            <span className="tier-gear-tag">
-                              ดรอปอุปกรณ์ {t.gearDropRarity.toUpperCase()}
-                            </span>
-                          )}
-                          {t.runeDropCount && t.runeDropRarity && (
-                            <span className="tier-rune-tag">
-                              ดรอปรูน {t.runeDropRarity.toUpperCase()} x{t.runeDropCount}
-                            </span>
-                          )}
-                        </div>
-                        <small className={cpReady ? 'cp-ok' : 'cp-warn'}>
-                          CP แนะนำ: {t.recommendedCp.toLocaleString()} (ทีมคุณ{' '}
-                          {partyCp.toLocaleString()})
-                        </small>
+                        {isCleared && <span className="in-team-tag">ผ่านแล้ว</span>}
                       </div>
+                      <div className="tier-rewards-line">
+                        {t.rewardPotions > 0 && <span>+{t.rewardPotions} น้ำยา</span>}
+                        {t.rewardShards > 0 && <span>+{t.rewardShards} ชิ้นส่วน</span>}
+                        {t.rewardForgeStones > 0 && <span>+{t.rewardForgeStones} หินตีบวก</span>}
+                        <span>+{t.rewardGems} เพชร</span>
+                        <span>+{t.rewardCoins}G</span>
+                        {t.gearDropRarity && (
+                          <span className="tier-gear-tag">
+                            อุปกรณ์ {t.gearDropRarity.toUpperCase()}
+                          </span>
+                        )}
+                        {t.runeDropCount && t.runeDropRarity && (
+                          <span className="tier-rune-tag">
+                            รูน {t.runeDropRarity.toUpperCase()} x{t.runeDropCount}
+                          </span>
+                        )}
+                      </div>
+                      <small className={cpReady ? 'cp-ok' : 'cp-warn'}>
+                        CP แนะนำ: {t.recommendedCp.toLocaleString()} (ทีมคุณ{' '}
+                        {partyCp.toLocaleString()})
+                      </small>
+                    </div>
+
+                    <div className="tier-actions-col">
                       <button
                         type="button"
                         className="pixel-btn pixel-btn-primary tier-go-btn"
-                        onClick={() => onStartDungeon(dungeon.id, t.tier)}
+                        onClick={() => onStartDungeon(activeDungeon.id, t.tier)}
                       >
                         ลุยเลย
                       </button>
+
+                      {isCleared ? (
+                        <div className="sweep-btn-row">
+                          <button
+                            type="button"
+                            className="pixel-btn pixel-btn-success sweep-mini-btn"
+                            disabled={sweepTickets < 1}
+                            title="ใช้ 1 ตั๋วกวาดล้างรับของทันที"
+                            onClick={() => onSweepDungeon(activeDungeon.id, t.tier, 1)}
+                          >
+                            กวาด x1
+                          </button>
+                          <button
+                            type="button"
+                            className="pixel-btn pixel-btn-ghost sweep-mini-btn"
+                            disabled={sweepTickets < 5}
+                            title="ใช้ 5 ตั๋วกวาดล้างรับของ 5 รอบทันที"
+                            onClick={() => onSweepDungeon(activeDungeon.id, t.tier, 5)}
+                          >
+                            x5
+                          </button>
+                        </div>
+                      ) : (
+                        <small className="sweep-lock-hint">ผ่านก่อนจึงกวาดได้</small>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
       )}
 

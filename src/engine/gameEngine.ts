@@ -434,6 +434,7 @@ export function createInitialSave(): SaveState {
       expPotions: 12,
       ascensionShards: 6,
       forgeStones: 15,
+      sweepTickets: 10,
     },
     ownedHeroes: {
       h_kaelos: makeStarterOwnedHero('h_kaelos', { weapon: 'w_iron_sword', offhand: 'o_wood_buckler' }),
@@ -467,6 +468,7 @@ export function createInitialSave(): SaveState {
     campaignStage: 0,
     highestZoneUnlocked: 0,
     highestTowerFloor: 0,
+    clearedDungeonTiers: {},
     heroPity: { epic: 0, legendary: 0, mythic: 0, guaranteedFeatured: false },
     gearPity: { epic: 0, legendary: 0, mythic: 0, guaranteedFeatured: false },
     totalPulls: 0,
@@ -1188,6 +1190,7 @@ function applyQuestReward(state: SaveState, reward: RpgQuestReward): SaveState {
       expPotions: state.materials.expPotions + (reward.expPotions ?? 0),
       ascensionShards: state.materials.ascensionShards + (reward.ascensionShards ?? 0),
       forgeStones: state.materials.forgeStones + (reward.forgeStones ?? 0),
+      sweepTickets: (state.materials.sweepTickets ?? 0) + 1,
     },
     updatedAtMs: Date.now(),
   };
@@ -1373,7 +1376,18 @@ export function parseSaveJson(raw: string): SaveState | null {
       ...initial,
       ...parsed,
       version: SAVE_VERSION,
-      materials: { ...initial.materials, ...(parsed.materials ?? {}) },
+      materials: {
+        ...initial.materials,
+        ...(parsed.materials ?? {}),
+        sweepTickets:
+          typeof parsed.materials?.sweepTickets === 'number'
+            ? parsed.materials.sweepTickets
+            : initial.materials.sweepTickets,
+      },
+      clearedDungeonTiers:
+        parsed.clearedDungeonTiers && typeof parsed.clearedDungeonTiers === 'object'
+          ? parsed.clearedDungeonTiers
+          : {},
       heroPity: {
         ...initial.heroPity,
         ...(parsed.heroPity ?? {}),

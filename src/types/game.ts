@@ -23,6 +23,8 @@ export type DungeonId =
   | 'gem_vault'
   | 'rune_sanctum';
 
+export type DungeonTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+
 export type RuneSetId = 'swift' | 'fatal' | 'rage' | 'guard' | 'vampire' | 'fortune';
 
 export type RuneSlot = 1 | 2 | 3 | 4;
@@ -312,12 +314,14 @@ export interface MaterialBag {
   expPotions: number; // น้ำยาอัปเวลตัวละคร
   ascensionShards: number; // ชิ้นส่วนเลื่อนขั้นตัวละคร
   forgeStones: number; // หินตีบวกอาวุธ/อุปกรณ์
+  sweepTickets: number; // ตั๋วกวาดล้างด่านที่ผ่านแล้วเพื่อรับของทันที!
 }
 
 export interface BattleRewardSummary {
   coins: number;
   gems: number;
   tickets: number;
+  sweepTickets?: number;
   expPotions: number;
   ascensionShards: number;
   forgeStones: number;
@@ -328,6 +332,22 @@ export interface BattleRewardSummary {
     isNew: boolean;
   };
   droppedRunes?: OwnedRune[];
+}
+
+export interface DungeonSweepSummary {
+  dungeonId: DungeonId;
+  dungeonName: string;
+  tier: DungeonTier;
+  tierLabel: string;
+  runs: number;
+  coins: number;
+  gems: number;
+  tickets: number;
+  expPotions: number;
+  ascensionShards: number;
+  forgeStones: number;
+  droppedItems: Array<{ item: GearItem; isNew: boolean }>;
+  droppedRunes: OwnedRune[];
 }
 
 export interface TurnOrderEntry {
@@ -347,7 +367,7 @@ export interface BattleState {
   zoneIndex: number;
   stageIndex: number;
   dungeonId?: DungeonId;
-  dungeonTier?: 1 | 2 | 3;
+  dungeonTier?: DungeonTier;
   towerFloor?: number;
   monthlyStageIndex?: number; // 0..4
   eventStageIndex?: number; // 0..2 (Featured Limited Hero Event!)
@@ -478,6 +498,7 @@ export interface SaveState {
   campaignStage: number; // 0..5 (6 stages per zone!)
   highestZoneUnlocked: number;
   highestTowerFloor: number;
+  clearedDungeonTiers: Partial<Record<DungeonId, number[]>>;
   heroPity: PityState;
   gearPity: PityState;
   totalPulls: number;

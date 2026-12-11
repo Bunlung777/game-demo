@@ -18,12 +18,26 @@ import { GearIconCanvas, HeroPortraitCanvas } from './PixelPreviews';
 
 const isPctMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
 
+export interface FarmLoopTotals {
+  runs: number;
+  coins: number;
+  gems: number;
+  expPotions: number;
+  ascensionShards: number;
+  forgeStones: number;
+  sweepTickets: number;
+  runes: number;
+}
+
 interface BattlePanelProps {
   battle: BattleState;
   ownedHeroes: Record<string, OwnedHero>;
   autoBattle: boolean;
+  autoRepeat: boolean;
+  farmLoopTotals: FarmLoopTotals;
   fastSpeed: boolean;
   onToggleAuto: () => void;
+  onToggleAutoRepeat: () => void;
   onToggleFast: () => void;
   onSelectEnemy: (enemyId: string) => void;
   onUseSkill: (skillId: string) => void;
@@ -36,8 +50,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
   battle,
   ownedHeroes,
   autoBattle,
+  autoRepeat,
+  farmLoopTotals,
   fastSpeed,
   onToggleAuto,
+  onToggleAutoRepeat,
   onToggleFast,
   onSelectEnemy,
   onUseSkill,
@@ -68,11 +85,42 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
           >
             ความเร็ว: {fastSpeed ? '2x' : '1x'}
           </button>
+          <button
+            type="button"
+            className={`mini-toggle-btn ${autoRepeat ? 'mini-toggle-loop' : ''}`}
+            onClick={onToggleAutoRepeat}
+          >
+            ลูปฟาร์ม: {autoRepeat ? 'เปิด' : 'ปิด'}
+          </button>
         </div>
         <button type="button" className="mini-text-btn" onClick={onRetryBattle}>
           เริ่มรอบใหม่
         </button>
       </div>
+
+      {(autoRepeat || farmLoopTotals.runs > 0) && (
+        <div className="auto-loop-strip">
+          <div>
+            <strong>
+              {autoRepeat ? 'กำลังลูปฟาร์มอัตโนมัติ' : 'สรุปรอบฟาร์มล่าสุด'} · ผ่านแล้ว {farmLoopTotals.runs} รอบ
+            </strong>
+            {farmLoopTotals.runs > 0 && (
+              <small>
+                สะสม: +{farmLoopTotals.coins}G · +{farmLoopTotals.gems} เพชร
+                {farmLoopTotals.expPotions > 0 ? ` · +${farmLoopTotals.expPotions} น้ำยา` : ''}
+                {farmLoopTotals.ascensionShards > 0 ? ` · +${farmLoopTotals.ascensionShards} ชิ้นส่วน` : ''}
+                {farmLoopTotals.forgeStones > 0 ? ` · +${farmLoopTotals.forgeStones} หิน` : ''}
+                {farmLoopTotals.runes > 0 ? ` · +${farmLoopTotals.runes} รูน` : ''}
+              </small>
+            )}
+          </div>
+          {autoRepeat && (
+            <button type="button" className="mini-text-btn" onClick={onToggleAutoRepeat}>
+              หยุดลูป
+            </button>
+          )}
+        </div>
+      )}
 
       {/* True Speed Turn Order Queue */}
       {battle.phase !== 'victory' &&
@@ -188,6 +236,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     +{battle.rewards.tickets} ตั๋วสุ่ม!
                   </span>
                 )}
+                {battle.rewards.sweepTickets && battle.rewards.sweepTickets > 0 && (
+                  <span className="reward-pill mat-sweep">
+                    +{battle.rewards.sweepTickets} ตั๋วกวาดล้าง!
+                  </span>
+                )}
                 {battle.rewards.expPotions > 0 && (
                   <span className="reward-pill mat-potion">
                     +{battle.rewards.expPotions} น้ำยา EXP
@@ -277,6 +330,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               )}
             </>
           )}
+          {autoRepeat && (
+            <div className="outcome-banner outcome-upgrade">
+              ลูปฟาร์มอัตโนมัติกำลังทำงาน: กำลังเริ่มรอบถัดไปให้อัตโนมัติ...
+            </div>
+          )}
           <div className="result-actions-row">
             <button type="button" className="pixel-btn pixel-btn-ghost" onClick={onRetryBattle}>
               ฟาร์มรอบนี้อีกครั้ง
@@ -300,6 +358,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
           <p className="subtle-copy">
             ลองนำน้ำยา EXP ไปอัปเลเวลฮีโร่ เลื่อนขั้น หรือตีบวกอาวุธในโรงตีเหล็กแล้วกลับมาแก้มือ!
           </p>
+          {autoRepeat && (
+            <div className="outcome-banner outcome-upgrade">
+              ลูปฟาร์มอัตโนมัติกำลังทำงาน: กำลังเริ่มรอบถัดไปให้อัตโนมัติ...
+            </div>
+          )}
           <div className="result-actions-row">
             <button type="button" className="pixel-btn pixel-btn-primary" onClick={onGoToGacha}>
               ไปสุ่มฮีโร่/อาวุธ

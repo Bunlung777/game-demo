@@ -4011,3 +4011,127 @@ body {
   height: 58px;
   font-size: 26px;
 }
+
+/* 10-Tier Dungeons, Sweep Tickets & Auto-Loop Farm UI */
+.materials-strip-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mat-sweep {
+  border-color: #00f5d4;
+  color: #67fff0;
+  background: #0a2630;
+}
+
+.dungeon-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.dungeon-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-pixel);
+  color: var(--text-muted);
+  font-family: var(--font-thai);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dungeon-pick-btn small {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+.dungeon-pick-active {
+  background: #231c42;
+  box-shadow: 0 3px 0 #090712;
+}
+
+.dungeon-tier-cleared {
+  border-color: #2f5c4b;
+}
+
+.tier-actions-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 108px;
+  flex-shrink: 0;
+}
+
+.sweep-btn-row {
+  display: flex;
+  gap: 4px;
+}
+
+.sweep-mini-btn {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sweep-lock-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  opacity: 0.8;
+}
+
+.sweep-summary-box {
+  border-color: #00f5d4;
+  background: #0d2330;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sweep-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #67fff0;
+}
+
+.mini-toggle-loop {
+  border-color: #00f5d4;
+  background: #0c3547;
+  color: #67fff0;
+}
+
+.auto-loop-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #0f2636;
+  border: 2px solid #00f5d4;
+  font-size: 11px;
+  color: #b7fff5;
+}
+
+.auto-loop-strip strong {
+  display: block;
+  color: #67fff0;
+}
+
+.auto-loop-strip small {
+  display: block;
+  color: #d8f8ff;
+  margin-top: 2px;
+}
