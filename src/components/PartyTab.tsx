@@ -30,7 +30,7 @@ import {
   MAX_ENHANCE,
   MAX_STARS,
 } from '../engine/gameEngine';
-import type { GearSlot, Rarity, RuneMainStatType, RuneSlot, SaveState } from '../types/game';
+import type { GearSlot, HeroRole, Rarity, RuneMainStatType, RuneSlot, SaveState } from '../types/game';
 import { GearIconCanvas, HeroPortraitCanvas, HeroPreviewCanvas } from './PixelPreviews';
 
 const isPctRuneMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
@@ -73,6 +73,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
   );
   const [subMode, setSubMode] = useState<'skills' | 'upgrade' | 'equip' | 'runes' | 'codex'>('skills');
   const [filterSlot, setFilterSlot] = useState<GearSlot | 'all'>('all');
+  const [filterRole, setFilterRole] = useState<HeroRole | 'all'>('all');
   const [filterRuneSlot, setFilterRuneSlot] = useState<RuneSlot | 'all'>('all');
   const [codexRarity, setCodexRarity] = useState<Rarity>('mythic');
 
@@ -107,9 +108,9 @@ export const PartyTab: React.FC<PartyTabProps> = ({
     ? getLevelUpPotionPreview(ownedHero, state.materials.expPotions, 'max')
     : null;
 
-  const ownedHeroList = HERO_ROSTER.filter((h) => Boolean(state.ownedHeroes[h.id])).sort(
-    (a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]
-  );
+  const ownedHeroList = HERO_ROSTER.filter(
+    (h) => Boolean(state.ownedHeroes[h.id]) && (filterRole === 'all' || h.role === filterRole)
+  ).sort((a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]);
 
   const bagItems = GEAR_ITEMS.filter((item) => {
     if (filterSlot !== 'all' && item.slot !== filterSlot) return false;
@@ -144,6 +145,27 @@ export const PartyTab: React.FC<PartyTabProps> = ({
             </button>
           </div>
 
+          {/* Role Filter Pills: แบ่งสายตัวละครชัดเจนทั้ง 5 สาย! */}
+          <div className="filter-pills" style={{ marginBottom: 6 }}>
+            <button
+              type="button"
+              className={`filter-pill ${filterRole === 'all' ? 'filter-pill-active' : ''}`}
+              onClick={() => setFilterRole('all')}
+            >
+              ทุกสาย
+            </button>
+            {(['tank', 'striker', 'assassin', 'mage', 'healer'] as HeroRole[]).map((roleKey) => (
+              <button
+                key={roleKey}
+                type="button"
+                className={`filter-pill ${filterRole === roleKey ? 'filter-pill-active' : ''}`}
+                onClick={() => setFilterRole(roleKey)}
+              >
+                {ROLE_META[roleKey].label}
+              </button>
+            ))}
+          </div>
+
           {/* Single-Row Horizontal Scrollable Hero Carousel (compact height!) */}
           <div className="roster-strip-horizontal">
             {ownedHeroList.map((h) => {
@@ -161,7 +183,11 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                 >
                   <div className="roster-tile-top">
                     <span style={{ color: r.color }}>LV.{owned.level}</span>
-                    {inSquad && <span className="in-team-tag">ทีม</span>}
+                    {inSquad ? (
+                      <span className="in-team-tag">ทีม</span>
+                    ) : (
+                      <span style={{ fontSize: 9, color: '#cbd5e1' }}>{ROLE_META[h.role].label}</span>
+                    )}
                   </div>
                   <HeroPortraitCanvas
                     heroId={h.id}
@@ -205,7 +231,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                       {RARITY_META[heroDef.rarity].label}
                     </span>
                     <span className="slot-pill" style={{ color: ELEMENT_META[heroDef.element].color }}>
-                      {ELEMENT_META[heroDef.element].label} · {ROLE_META[heroDef.role].label}
+                      {ELEMENT_META[heroDef.element].label} · {ROLE_META[heroDef.role].label} ({ROLE_META[heroDef.role].scopeTag})
                     </span>
                     {heroDef.pool === 'limited' && (
                       <span className="mini-pool-tag pool-lim">LIMITED</span>

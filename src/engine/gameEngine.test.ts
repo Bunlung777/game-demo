@@ -735,7 +735,8 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
 
     for (const hero of HERO_ROSTER) {
       if (hero.role === 'striker' || hero.role === 'assassin' || hero.role === 'mage') {
-        for (const sk of hero.skills) {
+        for (let i = 0; i < hero.skills.length; i += 1) {
+          const sk = hero.skills[i];
           if (
             sk.targetType === 'all_allies' ||
             sk.healMultiplier ||
@@ -749,7 +750,20 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
             sk.teamGaugeBoost ||
             sk.grantTeamUlt
           ) {
-            violations.push(`${hero.id}(${hero.role}):${sk.id}`);
+            violations.push(`${hero.id}(${hero.role}):${sk.id}:non_dps_support`);
+          }
+          // Strict targeting scope by damage role!
+          if (hero.role === 'assassin' && sk.targetType !== 'single_enemy') {
+            violations.push(`${hero.id}(assassin):${sk.id}:must_be_single`);
+          }
+          if (hero.role === 'mage' && sk.targetType !== 'all_enemies') {
+            violations.push(`${hero.id}(mage):${sk.id}:must_be_aoe`);
+          }
+          if (hero.role === 'striker') {
+            const expectedTarget = i === 3 ? 'all_enemies' : 'single_enemy';
+            if (sk.targetType !== expectedTarget) {
+              violations.push(`${hero.id}(striker):${sk.id}:expected_${expectedTarget}`);
+            }
           }
         }
       } else if (hero.role === 'tank') {

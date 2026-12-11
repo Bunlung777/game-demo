@@ -43,6 +43,16 @@ const ACTION_THRESHOLD = 1000;
 let actionSeqCounter = 0;
 
 function pickEnemyIntent(enemy: BattleUnit, turnNumber: number, rng: () => number): EnemyIntent {
+  const isEndgameBoss = Boolean(enemy.isBoss && enemy.maxHp >= 6000);
+  if (isEndgameBoss) {
+    if (turnNumber % 2 === 0) {
+      return { type: 'aoe', label: 'ทำลายล้างหมู่!', multiplier: 1.65 };
+    }
+    if (rng() < 0.45) {
+      return { type: 'heavy', label: 'ทุบทะลุเกราะ!', multiplier: 1.8 };
+    }
+    return { type: 'single', label: 'ฟาดสังหาร', multiplier: 1.25 };
+  }
   if (enemy.isBoss && turnNumber % 3 === 0) {
     return { type: 'aoe', label: 'ชาร์จโจมตีหมู่!', multiplier: 1.35 };
   }
@@ -378,11 +388,17 @@ export function createBattle(
         : `กองกำลังศัตรูระดับ${diffMeta.label}`;
 
     const zoneMonsters = info.zoneDef.monsters;
-    const stepMult = 1 + stageIndex * 0.14;
-    const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(1.85, info.endlessCycle)) * stepMult;
-    const hpScale = cycleScale * diffMeta.hpMult;
-    const atkScale = cycleScale * diffMeta.atkMult;
-    const spdBonus = zoneIndex * 2 + stageIndex + diffMeta.spdBonus;
+    const stepMult = 1 + stageIndex * 0.16;
+    const lateZoneHp = zoneIndex >= 4 ? Math.pow(1.42, zoneIndex - 3) : 1;
+    const lateZoneAtk = zoneIndex >= 4 ? Math.pow(1.26, zoneIndex - 3) : 1;
+    const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(2.5, info.endlessCycle)) * stepMult;
+    const hpScale = cycleScale * lateZoneHp * diffMeta.hpMult;
+    const atkScale = cycleScale * lateZoneAtk * diffMeta.atkMult;
+    const spdBonus =
+      zoneIndex * 2 +
+      stageIndex +
+      (zoneIndex >= 5 ? (zoneIndex - 4) * 4 : 0) +
+      diffMeta.spdBonus;
 
     if (info.isZoneBoss) {
       enemies = [
@@ -499,7 +515,7 @@ export function createBattle(
               : ZONE_BG_ASSETS[3];
     title = `${dungeon.name} · ${tierDef.label}`;
     subtitle = dungeon.rewardTag;
-    const spdBonus = 2 + (tierDef.tier - 1) * 6;
+    const spdBonus = 2 + (tierDef.tier - 1) * 6 + (tierDef.tier >= 6 ? (tierDef.tier - 5) * 5 : 0);
 
     const zMonsters = ZONES[dungeon.zoneVisualIndex % ZONES.length].monsters;
     enemies = [
@@ -512,9 +528,11 @@ export function createBattle(
     const preview = getTowerFloorPreview(floor);
     const zIdx = (floor - 1) % ZONES.length;
     const zMonsters = ZONES[zIdx].monsters;
-    const hpScale = 0.85 * Math.pow(1.13, floor - 1);
-    const atkScale = 0.85 * Math.pow(1.09, floor - 1);
-    const spdBonus = Math.floor(floor * 0.8);
+    const lateTowerHp = floor > 15 ? Math.pow(1.16, floor - 15) : 1;
+    const lateTowerAtk = floor > 15 ? Math.pow(1.11, floor - 15) : 1;
+    const hpScale = 0.85 * Math.pow(1.15, floor - 1) * lateTowerHp;
+    const atkScale = 0.85 * Math.pow(1.1, floor - 1) * lateTowerAtk;
+    const spdBonus = Math.floor(floor * 1.1) + (floor > 15 ? (floor - 15) * 2 : 0);
 
     zoneIndex = zIdx;
     stageIndex = preview.isBossFloor ? 3 : (floor - 1) % 3;
