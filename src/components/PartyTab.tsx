@@ -169,7 +169,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                 visualTier={heroStats.visualTier}
                 equipped={ownedHero.equipped}
                 ownedItems={state.ownedItems}
-                size={128}
+                size={144}
               />
               <div className="hero-showcase-info">
                 <div className="hero-showcase-title">

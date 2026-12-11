@@ -3937,12 +3937,10 @@ body {
   font-weight: 800;
 }
 
-.pixel-sprite-64,
+.pixel-portrait-96,
 .roster-portrait-canvas,
 .codex-portrait-canvas,
 .hero-portrait-thumb,
-.hero-preview-canvas,
-.hero-preview-canvas-transparent,
 .e7-face-canvas {
   display: block;
   image-rendering: -moz-crisp-edges;
@@ -3953,16 +3951,28 @@ body {
   flex-shrink: 0;
 }
 
+.pixel-fullbody-96x128,
+.hero-preview-canvas,
+.hero-preview-canvas-transparent {
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  object-fit: contain;
+  aspect-ratio: 3 / 4;
+  flex-shrink: 0;
+}
+
 .roster-portrait-canvas,
 .codex-portrait-canvas,
 .hero-portrait-thumb {
   border: 2px solid var(--border-bright);
-  background: radial-gradient(circle at center, rgba(44, 34, 82, 0.85) 0%, rgba(16, 12, 30, 0.92) 78%);
+  background: #141026;
 }
 
 .gacha-sprite-stage {
-  background: radial-gradient(circle at 50% 62%, rgba(255, 255, 255, 0.14) 0%, rgba(16, 12, 32, 0.82) 72%);
-  padding: 2px;
+  background: #141026;
+  padding: 0;
 }
 
 .hero-visual-pair {

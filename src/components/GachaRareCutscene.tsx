@@ -253,7 +253,7 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                 heroId={hero.id}
                 visualTier={entry.rarity === 'secret' ? 3 : 2}
                 equipped={equippedHero}
-                size={128}
+                size={168}
                 transparentBg
               />
             ) : (
@@ -363,15 +363,14 @@ export const GachaRareCutscene: React.FC<GachaRareCutsceneProps> = ({
                   heroId={hero.id}
                   visualTier={entry.rarity === 'secret' ? 3 : 2}
                   equipped={equippedHero}
-                  size={64}
-                  mode="bust"
+                  size={84}
                   borderColor={rMeta.border}
                 />
                 <HeroPreviewCanvas
                   heroId={hero.id}
                   visualTier={entry.rarity === 'secret' ? 3 : 2}
                   equipped={equippedHero}
-                  size={128}
+                  size={160}
                   transparentBg
                 />
               </>

@@ -238,6 +238,140 @@ export class PixelBuffer {
   }
 
   /**
+   * Scanline-filled integer pixel polygon (zero anti-aliasing, razor-sharp edges).
+   */
+  public fillPolygon(pts: Array<[number, number]>, color: string): void {
+    if (pts.length < 3) return;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [, y] of pts) {
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const yStart = Math.max(0, Math.floor(minY));
+    const yEnd = Math.min(this.h - 1, Math.ceil(maxY));
+
+    for (let y = yStart; y <= yEnd; y += 1) {
+      const sy = y + 0.5;
+      const nodes: number[] = [];
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+        const [xi, yi] = pts[i];
+        const [xj, yj] = pts[j];
+        if ((yi <= sy && yj > sy) || (yj <= sy && yi > sy)) {
+          nodes.push(xi + ((sy - yi) / (yj - yi)) * (xj - xi));
+        }
+      }
+      nodes.sort((a, b) => a - b);
+      for (let i = 0; i < nodes.length - 1; i += 2) {
+        const x0 = Math.max(0, Math.ceil(nodes[i] - 0.5));
+        const x1 = Math.min(this.w - 1, Math.floor(nodes[i + 1] - 0.5));
+        for (let x = x0; x <= x1; x += 1) {
+          this.set(x, y, color);
+        }
+      }
+    }
+  }
+
+  /**
+   * 1px integer Bresenham lineart along a polygon path.
+   */
+  public strokePolygon(pts: Array<[number, number]>, color: string, closed = true): void {
+    if (pts.length < 2) return;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      this.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], color, 1);
+    }
+    if (closed && pts.length >= 3) {
+      this.line(pts[pts.length - 1][0], pts[pts.length - 1][1], pts[0][0], pts[0][1], color, 1);
+    }
+  }
+
+  /**
+   * Fills an integer polygon with crisp 1px colored pixel lineart on its boundary.
+   */
+  public fillOutlinedPolygon(
+    pts: Array<[number, number]>,
+    fillColor: string,
+    outlineColor: string
+  ): void {
+    this.fillPolygon(pts, fillColor);
+    this.strokePolygon(pts, outlineColor, true);
+  }
+
+  /**
+   * Strict integer quadratic Bezier pixel curve (for curved anime lashes, bangs, collars).
+   */
+  public strokeQuadCurve(
+    x0: number,
+    y0: number,
+    cx: number,
+    cy: number,
+    x1: number,
+    y1: number,
+    color: string,
+    thickness = 1
+  ): void {
+    const steps = Math.max(
+      12,
+      Math.ceil((Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy)) * 1.5)
+    );
+    let prevX = Math.round(x0);
+    let prevY = Math.round(y0);
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const px = Math.round(mt * mt * x0 + 2 * mt * t * cx + t * t * x1);
+      const py = Math.round(mt * mt * y0 + 2 * mt * t * cy + t * t * y1);
+      if (px !== prevX || py !== prevY) {
+        this.line(prevX, prevY, px, py, color, thickness);
+        prevX = px;
+        prevY = py;
+      }
+    }
+  }
+
+  /**
+   * Draws an organic sweeping tapered anime hair lock, ponytail, ribbon, or coat fold
+   * strictly on the integer pixel grid (with optional 1px pixel outline pass).
+   */
+  public fillTaperedCurve(
+    x0: number,
+    y0: number,
+    cx: number,
+    cy: number,
+    x1: number,
+    y1: number,
+    rStart: number,
+    rEnd: number,
+    color: string,
+    outlineColor?: string
+  ): void {
+    const steps = 16;
+    const leftPts: Array<[number, number]> = [];
+    const rightPts: Array<[number, number]> = [];
+
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+      const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+      const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx);
+      const ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy);
+      const len = Math.hypot(tx, ty) || 1;
+      const nx = -ty / len;
+      const ny = tx / len;
+      const r = rStart + (rEnd - rStart) * t;
+      leftPts.push([px + nx * r, py + ny * r]);
+      rightPts.push([px - nx * r, py - ny * r]);
+    }
+
+    const poly = [...leftPts, ...rightPts.reverse()];
+    this.fillPolygon(poly, color);
+    if (outlineColor) {
+      this.strokePolygon(poly, outlineColor, true);
+    }
+  }
+
+  /**
    * Terraria Signature Pass:
    * Adds crisp 1px hue-matched dark colored outline around every silhouette edge!
    */

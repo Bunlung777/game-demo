@@ -154,7 +154,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
                         ? { ...emptySlotRecord(), weapon: h.signatureWeaponId }
                         : emptySlotRecord()
                     }
-                    size={64}
+                    size={80}
                     className="codex-portrait-canvas gacha-sprite-stage"
                     borderColor={r.border}
                   />

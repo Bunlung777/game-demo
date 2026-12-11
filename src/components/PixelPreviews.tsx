@@ -1,17 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { HERO_MAP } from '../data/heroes';
 import {
-  getHero64SpriteCanvas,
-  getHero64SpritePngUrl,
-  PIXEL_SPRITE_SIZE,
-} from '../data/pixelArt64';
+  FULLBODY_H,
+  FULLBODY_W,
+  getAnimeFullBodyCanvas,
+  getAnimePortraitPngUrl,
+} from '../data/pixelArtPremium';
 import { drawGearPreview } from '../data/sprites';
 import type { GearItem, GearSlot, OwnedItem } from '../types/game';
 
 /**
- * 64x64 Native Transparent PNG Anime Pixel Art Component
- * - Strictly Nearest-Neighbor scaled (image-rendering: pixelated)
- * - 1:1 square aspect ratio (zero stretching, zero anti-aliasing)
+ * 96x96 Premium Anime Pixel Portrait (1:1 Nearest-Neighbor PNG)
+ * Used in Gacha Banners, 10x Cards, Roster, Codex, Cut-Ins & Battle HUD.
  */
 export const HeroPortraitCanvas: React.FC<{
   heroId: string;
@@ -24,14 +24,11 @@ export const HeroPortraitCanvas: React.FC<{
 }> = ({
   heroId,
   visualTier = 0,
-  equipped,
   size = 64,
   className = 'hero-portrait-thumb',
   borderColor,
-  mode,
 }) => {
-  const resolvedMode = mode ?? (size <= 36 ? 'bust' : 'full');
-  const pngSrc = getHero64SpritePngUrl(heroId, visualTier, equipped ?? null, resolvedMode);
+  const pngSrc = getAnimePortraitPngUrl(heroId, visualTier);
   const heroName = HERO_MAP[heroId]?.name ?? heroId;
 
   return (
@@ -41,7 +38,7 @@ export const HeroPortraitCanvas: React.FC<{
       width={size}
       height={size}
       draggable={false}
-      className={`pixel-sprite-64 ${className}`}
+      className={`pixel-portrait-96 ${className}`}
       style={{
         width: size,
         height: size,
@@ -78,9 +75,8 @@ export const GearIconCanvas: React.FC<{
 };
 
 /**
- * Animated 64x64 Native Pixel Art Hero Showcase Canvas
- * - Exact 64x64 native backing buffer (zero anti-aliasing)
- * - Nearest-Neighbor scaled to display size (1x=64px, 2x=128px)
+ * 96x128 Premium Full-Body Anime Pixel Sprite (3:4 Nearest-Neighbor Canvas)
+ * Graceful 5-head anime proportions (never chibi!) for Collection, Gacha Showcase & Cutscenes.
  */
 export const HeroPreviewCanvas: React.FC<{
   heroId: string;
@@ -89,8 +85,10 @@ export const HeroPreviewCanvas: React.FC<{
   ownedItems?: Record<string, OwnedItem>;
   size?: number;
   transparentBg?: boolean;
-}> = ({ heroId, visualTier, equipped, size = 128, transparentBg = false }) => {
+}> = ({ heroId, visualTier, equipped, size = 144, transparentBg = false }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const displayH = size;
+  const displayW = Math.round((size * FULLBODY_W) / FULLBODY_H);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -101,21 +99,21 @@ export const HeroPreviewCanvas: React.FC<{
     let rafId = 0;
     let lastPose: 'idle0' | 'idle1' | null = null;
     const render = (now: number) => {
-      const pose: 'idle0' | 'idle1' = Math.floor((now / 1000) * 2.4) % 2 === 0 ? 'idle0' : 'idle1';
+      const pose: 'idle0' | 'idle1' = Math.floor((now / 1000) * 2.2) % 2 === 0 ? 'idle0' : 'idle1';
       if (pose !== lastPose) {
         lastPose = pose;
-        ctx.clearRect(0, 0, PIXEL_SPRITE_SIZE, PIXEL_SPRITE_SIZE);
+        ctx.clearRect(0, 0, FULLBODY_W, FULLBODY_H);
         ctx.imageSmoothingEnabled = false;
 
         if (!transparentBg) {
-          // Crisp integer pixel shadow pedestal under boots
-          ctx.fillStyle = 'rgba(12, 9, 24, 0.72)';
-          ctx.fillRect(18, 57, 26, 4);
-          ctx.fillRect(21, 56, 20, 6);
+          // Subtle crisp integer pixel shadow beneath boots
+          ctx.fillStyle = 'rgba(12, 9, 26, 0.68)';
+          ctx.fillRect(28, 120, 36, 4);
+          ctx.fillRect(32, 119, 28, 6);
         }
 
-        const sprite64 = getHero64SpriteCanvas(heroId, visualTier, equipped, pose);
-        ctx.drawImage(sprite64, 0, 0, PIXEL_SPRITE_SIZE, PIXEL_SPRITE_SIZE);
+        const sprite = getAnimeFullBodyCanvas(heroId, visualTier, equipped, pose);
+        ctx.drawImage(sprite, 0, 0, FULLBODY_W, FULLBODY_H);
       }
       rafId = requestAnimationFrame(render);
     };
@@ -127,11 +125,15 @@ export const HeroPreviewCanvas: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={PIXEL_SPRITE_SIZE}
-      height={PIXEL_SPRITE_SIZE}
-      className={transparentBg ? 'hero-preview-canvas-transparent pixel-sprite-64' : 'hero-preview-canvas pixel-sprite-64'}
-      style={{ width: size, height: size }}
-      aria-label="ภาพตัวอย่างฮีโร่ Pixel Art 64x64"
+      width={FULLBODY_W}
+      height={FULLBODY_H}
+      className={
+        transparentBg
+          ? 'hero-preview-canvas-transparent pixel-fullbody-96x128'
+          : 'hero-preview-canvas pixel-fullbody-96x128'
+      }
+      style={{ width: displayW, height: displayH }}
+      aria-label="ภาพตัวละคร Full-Body Anime Pixel Art"
     />
   );
 };
