@@ -189,6 +189,69 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
       extraEffect: 'storm_chain',
     }
   ),
+  mkSigWeapon(
+    'w_sig_sec_madoka',
+    'ธนูกฎแห่งวัฏจักรนิรันดร์',
+    'secret',
+    'secret',
+    'h_sec_madoka',
+    'bow',
+    62,
+    26,
+    20,
+    { primary: '#fdf2f8', secondary: '#ec4899', accent: '#f9a8d4', glow: '#f472b6' },
+    {
+      title: 'ศรแห่งความหวังนิรันดร์',
+      desc: 'อาวุธประจำตัวอัลติเมท มาโดกะ! สกิลแรง/ฮีลขึ้น +45%, SPD +13 พร้อมกางโล่แสงคุ้มครองทั้งทีม!',
+      skillDmgPct: 45,
+      bonusCrit: 18,
+      bonusSpd: 13,
+      vfxColor: '#f472b6',
+      extraEffect: 'shield_wave',
+    }
+  ),
+  mkSigWeapon(
+    'w_sig_sec_beerus',
+    'ลูกแก้วเทพทำลายล้างฮาไค',
+    'secret',
+    'secret',
+    'h_sec_beerus',
+    'staff',
+    65,
+    24,
+    24,
+    { primary: '#a855f7', secondary: '#1e1b4b', accent: '#e879f9', glow: '#d946ef' },
+    {
+      title: 'เจตจำนงแห่งการลบสสาร',
+      desc: 'อาวุธประจำตัวท่านบีรุส! สกิลแรงขึ้น +45%, SPD +13, CRIT +22% ระเบิดคลื่นฮาไคทะลุเกราะ!',
+      skillDmgPct: 45,
+      bonusCrit: 22,
+      bonusSpd: 13,
+      vfxColor: '#d946ef',
+      extraEffect: 'burn_burst',
+    }
+  ),
+  mkSigWeapon(
+    'w_sig_sec_shinra',
+    'ปีกสุริยันอะโดลล่า',
+    'secret',
+    'secret',
+    'h_sec_shinra',
+    'dragonblade',
+    64,
+    24,
+    24,
+    { primary: '#fef08a', secondary: '#dc2626', accent: '#fb923c', glow: '#fbbf24' },
+    {
+      title: 'เปลวเพลิงปฐมกาลสร้างโลก',
+      desc: 'อาวุธประจำตัวชินระ บันโชแมน! สกิลแรงขึ้น +45%, SPD +14, CRIT +22% ฟาดคลื่นไฟทั้งสนาม + ฟื้น MP!',
+      skillDmgPct: 45,
+      bonusCrit: 22,
+      bonusSpd: 14,
+      vfxColor: '#fb923c',
+      extraEffect: 'storm_chain',
+    }
+  ),
 
   // =========================================================
   // 7 MYTHIC SIGNATURE WEAPONS (4 LIMITED + 3 STANDARD)

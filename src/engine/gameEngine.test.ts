@@ -305,11 +305,11 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(nonSecPull.result.entries[0].hero?.pool).toBe('standard'); // Standard NEVER drops Limited or Retired!
 
     // 3. Limited Banner hits Featured Six Paths Madara + Limited Signature Weapon & increments limitedPullsDone
-    const limHeroPull = pullGacha(state, 'hero_limited', 1, () => 0.005)!;
+    const limHeroPull = pullGacha(state, 'hero_limited', 1, () => 0.002)!;
     expect(limHeroPull.result.entries[0].hero?.id).toBe('h_madara_sixpaths');
     expect(limHeroPull.nextState.featuredEvent.limitedPullsDone).toBe(1);
 
-    const limGearPull = pullGacha(limHeroPull.nextState, 'gear_limited', 1, () => 0.005)!;
+    const limGearPull = pullGacha(limHeroPull.nextState, 'gear_limited', 1, () => 0.002)!;
     expect(limGearPull.result.entries[0].item?.id).toBe('w_madara_sixpaths_staff');
 
     // Retired Legacy Selena & her sword stay playable for owners, but NEVER drop from ANY Gacha banner!
@@ -350,17 +350,17 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(claimedEv.gems).toBeGreaterThan(evWin.nextState.gems);
   });
 
-  it('enforces exact 1% Mythic rate and 60-pull 50/50 -> next 60-pull 100% Featured guarantee', () => {
+  it('enforces exact 0.25% Mythic rate and 100-pull 50/50 -> next 100-pull 100% Featured guarantee', () => {
     let state = { ...createInitialSave(), gems: 5000 };
 
-    // 1. Exact 1.00% Mythic rate (0.05%..1.05%): 0.009 -> 0.9% hits Mythic; 0.011 -> 1.1% hits Legendary (NOT Mythic)
-    const hitMythic = pullGacha(state, 'hero_standard', 1, () => 0.009)!;
+    // 1. Exact 0.25% Mythic rate (0.05%..0.30%): 0.002 -> 0.20% hits Mythic; 0.0035 -> 0.35% hits Legendary (NOT Mythic)
+    const hitMythic = pullGacha(state, 'hero_standard', 1, () => 0.002)!;
     expect(hitMythic.result.entries[0].rarity).toBe('mythic');
 
-    const missMythic = pullGacha(state, 'hero_standard', 1, () => 0.011)!;
+    const missMythic = pullGacha(state, 'hero_standard', 1, () => 0.0035)!;
     expect(missMythic.result.entries[0].rarity).toBe('legendary');
 
-    // 2. First 60-pull pity on Limited Banner loses 50/50 (rng 0.8 >= 0.5) -> off-banner Mythic + guaranteedFeatured = true
+    // 2. First 100-pull pity on Limited Banner loses 50/50 (rng 0.8 >= 0.5) -> off-banner Mythic + guaranteedFeatured = true
     state = {
       ...state,
       heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
@@ -551,7 +551,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(hellWin.nextState.campaignProgressByDiff.normal.stage).toBe(0);
   });
 
-  it('supports 100x Gacha pulls using tickets + gems and triggers 60-pull Mythic hard pity', () => {
+  it('supports 100x Gacha pulls using tickets + gems and triggers 100-pull Mythic hard pity', () => {
     const rich = { ...createInitialSave(), gems: 9000, tickets: 10 };
     // 100 rolls with 10 tickets -> uses 10 tickets + 90 * 90 = 8100 gems!
     const hundred = pullGacha(rich, 'hero_limited', 100, () => 0.99);
@@ -823,5 +823,26 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(gutsEndured.passiveTriggered).toBe(true);
     expect(gutsEndured.ult).toBe(100);
     expect(gutsEndured.invincibleTurns).toBeGreaterThanOrEqual(1);
+
+    // 4. Rarity-scaled level growth: Secret 1★ stays stronger than Mythic 4★ all the way to LV.200!
+    let scaleState = createInitialSave();
+    scaleState = grantHeroToRoster(scaleState, HERO_MAP.h_sec_ignis).nextState; // Naruto (Secret Striker)
+    scaleState = grantHeroToRoster(scaleState, HERO_MAP.h_myth_solarius).nextState; // Escanor (Mythic Striker)
+    scaleState = {
+      ...scaleState,
+      ownedHeroes: {
+        ...scaleState.ownedHeroes,
+        h_sec_ignis: { ...scaleState.ownedHeroes.h_sec_ignis, level: 200, ascension: 9, stars: 1 },
+        h_myth_solarius: { ...scaleState.ownedHeroes.h_myth_solarius, level: 200, ascension: 9, stars: 4 },
+      },
+    };
+    const sec200 = computeHeroStats(scaleState, 'h_sec_ignis')!;
+    const myth200s4 = computeHeroStats(scaleState, 'h_myth_solarius')!;
+    expect(sec200.atk).toBeGreaterThan(myth200s4.atk);
+    expect(sec200.maxHp).toBeGreaterThan(myth200s4.maxHp);
+    // All 8 Secret heroes have their own Secret Signature Weapon!
+    const secretHeroes = HERO_ROSTER.filter((h) => h.rarity === 'secret');
+    expect(secretHeroes).toHaveLength(8);
+    expect(secretHeroes.every((h) => Boolean(h.signatureWeaponId && GEAR_MAP[h.signatureWeaponId]))).toBe(true);
   });
 });

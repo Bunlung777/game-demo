@@ -422,7 +422,7 @@ export const BESPOKE_HERO_SKILLS: Record<string, SkillDef[]> = {
     { name: 'ดีดนิ้วทำลายล้าง', targetType: 'single_enemy', dmg: 1.4, defBreak: 2, gainStack: 1, stackLabel: 'ฮาไค', playstyleTag: 'เทพทำลายล้าง · ลบสสาร <22% HP + เจาะเกราะเดี่ยว/หมู่', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'void_hole', color: '#c084fc' },
     { name: 'ทรงกลมพลังทำลายล้าง ฮาไค', targetType: 'single_enemy', dmg: 3.1, armorPierce: 0.8, mark: 2, gainStack: 2, stackLabel: 'ฮาไค', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'void_hole', color: '#a855f7' },
     { name: 'พิโรธแห่งเทพเจ้าจักรวาลที่เจ็ด', targetType: 'all_enemies', dmg: 2.35, hits: 3, burn: 2, gaugeReduce: 30, gainStack: 2, stackLabel: 'ฮาไค', mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'judgment', color: '#e879f9' },
-    { name: 'ไม้ตายเทพเจ้า: มหาฮาไค ลบสสารจักรวาล', targetType: 'all_enemies', dmg: 4.55, consumeStacks: true, executeBonus: 0.55, armorPierce: 0.85, defBreak: 3, stun: 0.45, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#d946ef' },
+    { name: 'ไม้ตายเทพเจ้า: มหาฮาไค ลบสสารจักรวาล', targetType: 'all_enemies', dmg: 5.85, consumeStacks: true, executeBonus: 0.55, armorPierce: 0.85, defBreak: 3, stun: 0.45, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#d946ef' },
   ]),
 
   // SHINRABANSHOMAN (SECRET Speedster — บัฟตัวเองความเร็วแสง S3 + คริแล้วดึงเกจ +25% + เผาหมู่)
@@ -430,7 +430,7 @@ export const BESPOKE_HERO_SKILLS: Record<string, SkillDef[]> = {
     { name: 'ลูกเตะความเร็วแสง อะโดลล่า', targetType: 'single_enemy', dmg: 1.38, spdScale: 1.6, burn: 2, gainStack: 1, stackLabel: 'อะโดลล่า', playstyleTag: 'ความเร็วแสง · คริแล้วดึงเกจ +25% + บัฟตัวเอง', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'fire_rain', color: '#fb923c' },
     { name: 'ปีกสุริยันผลาญมิติ', targetType: 'all_enemies', dmg: 2.15, hits: 2, burn: 3, detonate: true, gainStack: 2, stackLabel: 'อะโดลล่า', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'dragon_breath', color: '#f97316' },
     { name: 'เร่งเวลาเหนือกฎฟิสิกส์', targetType: 'self', buffSpd: 3, buffCrit: 3, extraTurn: true, gainStack: 2, stackLabel: 'อะโดลล่า', mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#fde047' },
-    { name: 'ไม้ตายเทพเจ้า: ปฐมกาลเพลิงสร้างโลก บันโชแมน', targetType: 'all_enemies', dmg: 4.45, hits: 4, consumeStacks: true, detonate: true, burn: 3, armorPierce: 0.72, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#fbbf24' },
+    { name: 'ไม้ตายเทพเจ้า: ปฐมกาลเพลิงสร้างโลก บันโชแมน', targetType: 'all_enemies', dmg: 5.7, hits: 4, consumeStacks: true, detonate: true, burn: 3, armorPierce: 0.75, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#fbbf24' },
   ]),
 
   // WHIS (MYTHIC Speed/ULT Battery Buffer — เทวดาเร่งเกจ+บัฟความเร็ว+เติม ULT สูงสุด)

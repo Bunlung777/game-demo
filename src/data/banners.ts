@@ -3,10 +3,10 @@ import type { GachaBannerDef } from '../types/game';
 export const GACHA_SINGLE_GEM_COST = 100;
 export const GACHA_TEN_GEM_COST = 900;
 export const SECRET_DROP_RATE = 0.05; // Exact 0.05% for Secret Heroes & Secret Gear!
-export const MYTHIC_DROP_RATE = 1.0; // Exact 1.00% for Mythic!
+export const MYTHIC_DROP_RATE = 0.25; // Exact 0.25% for Mythic!
 export const PITY_EPIC_LIMIT = 10;
 export const PITY_LEGENDARY_LIMIT = 30;
-export const PITY_MYTHIC_LIMIT = 60;
+export const PITY_MYTHIC_LIMIT = 100;
 export const CODEX_CLAIM_GEMS = 30;
 
 export const GACHA_BANNERS: GachaBannerDef[] = [

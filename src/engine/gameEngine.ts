@@ -227,9 +227,20 @@ export function computeHeroStats(state: SaveState, heroId: string): HeroComputed
   const starMult = 1 + (owned.stars - 1) * 0.06;
   const growthMult = ascMult * starMult;
 
-  let maxHp = Math.round((def.baseHp + (owned.level - 1) * 26) * growthMult);
-  let atk = Math.round((def.baseAtk + (owned.level - 1) * 4.5) * growthMult);
-  let defStat = Math.round((def.baseDef + (owned.level - 1) * 2.2) * growthMult);
+  // Rarity-scaled per-level growth so 0.05% Secret 1★ grows ~29% faster than Mythic all the way to LV.200!
+  const RARITY_LEVEL_GROWTH: Record<Rarity, number> = {
+    common: 0.72,
+    rare: 0.85,
+    epic: 0.96,
+    legendary: 1.08,
+    mythic: 1.24,
+    secret: 1.6,
+  };
+  const lvScale = RARITY_LEVEL_GROWTH[def.rarity] ?? 1.0;
+
+  let maxHp = Math.round((def.baseHp + (owned.level - 1) * 26 * lvScale) * growthMult);
+  let atk = Math.round((def.baseAtk + (owned.level - 1) * 4.5 * lvScale) * growthMult);
+  let defStat = Math.round((def.baseDef + (owned.level - 1) * 2.2 * lvScale) * growthMult);
   let luck = 6 + owned.ascension * 3 + (owned.stars - 1) * 1;
   let crit = def.baseCrit + owned.ascension * 2 + (owned.stars - 1) * 1;
   let spd = def.baseSpd + owned.ascension * 2 + Math.floor(owned.level / 5);
@@ -1137,7 +1148,7 @@ function rollRarityWithPity(
 
   const luckCap = Math.min(60, luck);
   const secretRate = SECRET_DROP_RATE; // Strictly 0.05% for Secret Heroes & Gear!
-  const mythicRate = MYTHIC_DROP_RATE; // Strictly 1.00% for Mythic!
+  const mythicRate = MYTHIC_DROP_RATE; // Strictly 0.25% for Mythic!
   const legRate = 6.0 + luckCap * 0.06;
   const epicRate = 18.0 + luckCap * 0.12;
   const rareRate = 34.95;
