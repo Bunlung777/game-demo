@@ -40,6 +40,11 @@ export const BESPOKE_SPRITE_HERO_IDS = new Set<string>([
   'h_leg_bjorn', // โกคู (Ultra Instinct)
   'h_drago', // เบจิต้า (Super Saiyan Blue)
   'h_noctis', // คิรัวร์ (Godspeed)
+  // 4 Newly Upgraded Gold / Legendary Anime Heroes (Batch 3)
+  'h_leg_sylvia', // มาคิมะ (Control Devil)
+  'h_leg_dante', // เร็นโงคุ เคียวจูโร่ (เสาหลักเพลิง)
+  'h_leg_lilith', // มิกาสะ แอคเคอร์แมน (Survey Corps)
+  'h_leg_seraph', // เอมิเลีย & แพ็ค (Re:Zero)
 ]);
 
 export interface Awakened5StarFormMeta {
