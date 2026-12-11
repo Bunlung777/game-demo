@@ -1259,22 +1259,14 @@ function pickHeroForBanner(
     };
   }
 
-  // Limited Event Banner Mythic: 50/50 on first 60 -> if lost, 100% GUARANTEED Featured on next 60!
-  if (rarity === 'mythic' && banner.rateUpHeroOrGearId) {
-    const featured = HERO_MAP[banner.rateUpHeroOrGearId];
-    const hitFeatured = guaranteedFeatured || rng() < 0.5;
-    if (hitFeatured && featured) {
-      return { hero: featured, nextGuaranteedFeatured: false };
-    }
-    const offBannerMythics = HERO_ROSTER.filter(
-      (h) =>
-        h.rarity === 'mythic' &&
-        h.id !== banner.rateUpHeroOrGearId &&
-        (h.pool === 'standard' || h.pool === 'limited')
-    );
-    const pickedOff =
-      offBannerMythics[Math.floor(rng() * offBannerMythics.length)] ?? featured ?? HERO_ROSTER[0];
-    return { hero: pickedOff, nextGuaranteedFeatured: true };
+  // Limited Event Banner Mythic: Guaranteed 100% from Limited Mythic pool (no 50/50 or featured lock!)
+  if (rarity === 'mythic') {
+    const limitedMythics = HERO_ROSTER.filter((h) => h.rarity === 'mythic' && h.pool === 'limited');
+    const picked =
+      limitedMythics[Math.floor(rng() * limitedMythics.length)] ??
+      (banner.rateUpHeroOrGearId ? HERO_MAP[banner.rateUpHeroOrGearId] : undefined) ??
+      HERO_ROSTER[0];
+    return { hero: picked, nextGuaranteedFeatured: false };
   }
 
   const limitedPool = HERO_ROSTER.filter((h) => h.rarity === rarity && h.pool === 'limited');
@@ -1319,22 +1311,14 @@ function pickWeightedGear(
     };
   }
 
-  // Limited Signature Gear Banner Mythic: 50/50 on first 60 -> if lost, 100% GUARANTEED Featured on next 60!
-  if (rarity === 'mythic' && banner.rateUpHeroOrGearId) {
-    const featured = GEAR_MAP[banner.rateUpHeroOrGearId];
-    const hitFeatured = guaranteedFeatured || rng() < 0.5;
-    if (hitFeatured && featured) {
-      return { item: featured, nextGuaranteedFeatured: false };
-    }
-    const offBannerMythics = GEAR_ITEMS.filter(
-      (i) =>
-        i.rarity === 'mythic' &&
-        i.id !== banner.rateUpHeroOrGearId &&
-        (i.pool === 'standard' || i.pool === 'limited')
-    );
-    const pickedOff =
-      offBannerMythics[Math.floor(rng() * offBannerMythics.length)] ?? featured ?? GEAR_ITEMS[0];
-    return { item: pickedOff, nextGuaranteedFeatured: true };
+  // Limited Signature Gear Banner Mythic: Guaranteed 100% from Limited Mythic gear pool (no 50/50 or featured lock!)
+  if (rarity === 'mythic') {
+    const limitedMythics = GEAR_ITEMS.filter((i) => i.rarity === 'mythic' && i.pool === 'limited');
+    const picked =
+      limitedMythics[Math.floor(rng() * limitedMythics.length)] ??
+      (banner.rateUpHeroOrGearId ? GEAR_MAP[banner.rateUpHeroOrGearId] : undefined) ??
+      GEAR_ITEMS[0];
+    return { item: picked, nextGuaranteedFeatured: false };
   }
 
   const limitedPool = GEAR_ITEMS.filter((i) => i.rarity === rarity && i.pool === 'limited');

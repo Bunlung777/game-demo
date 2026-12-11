@@ -354,7 +354,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(claimedEv.gems).toBeGreaterThan(evWin.nextState.gems);
   });
 
-  it('enforces exact 0.25% Mythic rate and 100-pull 50/50 -> next 100-pull 100% Featured guarantee', () => {
+  it('enforces exact 0.25% Mythic rate and guarantees Limited pool on Limited banners without 50/50 featured lock', () => {
     let state = { ...createInitialSave(), gems: 5000 };
 
     // 1. Exact 0.25% Mythic rate (0.05%..0.30%): 0.002 -> 0.20% hits Mythic; 0.0035 -> 0.35% hits Legendary (NOT Mythic)
@@ -364,49 +364,46 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const missMythic = pullGacha(state, 'hero_standard', 1, () => 0.0035)!;
     expect(missMythic.result.entries[0].rarity).toBe('legendary');
 
-    // 2. First 100-pull pity on Limited Banner loses 50/50 (rng 0.8 >= 0.5) -> off-banner Mythic + guaranteedFeatured = true
+    // 2. 100-pull pity on Limited Hero Banner ALWAYS drops a Limited Mythic (no 50/50, no featured lock!)
     state = {
       ...state,
       heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
     };
-    const lost5050 = pullGacha(state, 'hero_limited', 1, () => 0.8)!;
-    expect(lost5050.result.entries[0].rarity).toBe('mythic');
-    expect(lost5050.result.entries[0].hero?.id).not.toBe('h_madara_sixpaths');
-    expect(lost5050.result.entries[0].hero?.id).not.toBe('h_selena_eclipse');
-    expect(lost5050.nextState.heroPity.mythic).toBe(0);
-    expect(lost5050.nextState.heroPity.guaranteedFeatured).toBe(true);
+    const limMythicHigh = pullGacha(state, 'hero_limited', 1, () => 0.8)!;
+    expect(limMythicHigh.result.entries[0].rarity).toBe('mythic');
+    expect(limMythicHigh.result.entries[0].hero?.pool).toBe('limited');
+    expect(limMythicHigh.result.entries[0].hero?.id).not.toBe('h_selena_eclipse');
+    expect(limMythicHigh.nextState.heroPity.mythic).toBe(0);
+    expect(limMythicHigh.nextState.heroPity.guaranteedFeatured).toBe(false);
 
-    // 3. Next 60-pull pity with guaranteedFeatured = true -> 100% GUARANTEED Featured Selena even when rng = 0.99!
-    const next60State = {
-      ...lost5050.nextState,
-      heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: true },
-    };
-    const won100 = pullGacha(next60State, 'hero_limited', 1, () => 0.99)!;
-    expect(won100.result.entries[0].rarity).toBe('mythic');
-    expect(won100.result.entries[0].hero?.id).toBe('h_madara_sixpaths');
-    expect(won100.nextState.heroPity.guaranteedFeatured).toBe(false);
-
-    // 4. Same 50/50 -> 100% guarantee works for Limited Signature Gear Banner!
-    const gearLoseState = {
-      ...state,
-      gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
-    };
-    const gearLost = pullGacha(gearLoseState, 'gear_limited', 1, () => 0.8)!;
-    expect(gearLost.result.entries[0].item?.id).not.toBe('w_madara_sixpaths_staff');
-    expect(gearLost.result.entries[0].item?.id).not.toBe('w_eclipse_solblade');
-    expect(gearLost.nextState.gearPity.guaranteedFeatured).toBe(true);
-
-    const gearWon = pullGacha(
+    // Even if an older save had guaranteedFeatured = true, it rolls freely from Limited Mythics and clears the flag!
+    const limMythicAny = pullGacha(
       {
-        ...gearLost.nextState,
-        gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: true },
+        ...limMythicHigh.nextState,
+        heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: true },
       },
-      'gear_limited',
+      'hero_limited',
       1,
       () => 0.99
     )!;
-    expect(gearWon.result.entries[0].item?.id).toBe('w_madara_sixpaths_staff');
-    expect(gearWon.nextState.gearPity.guaranteedFeatured).toBe(false);
+    expect(limMythicAny.result.entries[0].rarity).toBe('mythic');
+    expect(limMythicAny.result.entries[0].hero?.pool).toBe('limited');
+    expect(limMythicAny.nextState.heroPity.guaranteedFeatured).toBe(false);
+
+    // 3. Same 100% Limited Mythic pool guarantee works for Limited Signature Gear Banner!
+    const gearLimHigh = pullGacha(
+      {
+        ...state,
+        gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
+      },
+      'gear_limited',
+      1,
+      () => 0.8
+    )!;
+    expect(gearLimHigh.result.entries[0].rarity).toBe('mythic');
+    expect(gearLimHigh.result.entries[0].item?.pool).toBe('limited');
+    expect(gearLimHigh.result.entries[0].item?.id).not.toBe('w_eclipse_solblade');
+    expect(gearLimHigh.nextState.gearPity.guaranteedFeatured).toBe(false);
   });
 
   it('scales skill cooldowns by skill strength and ticks down per hero action', () => {

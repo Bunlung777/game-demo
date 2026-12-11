@@ -14,9 +14,9 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     id: 'hero_limited',
     kind: 'hero',
     isLimited: true,
-    name: 'ตู้ลิมิเต็ดหน้าตู้: เซียนหกวิถี อุจิวะ มาดาระ',
+    name: 'ตู้ฮีโร่ลิมิเต็ด: เซียนหกวิถี & เหล่าตำนาน Limited',
     subtitle:
-      'Rate-Up อุจิวะ มาดาระ เซียนหกวิถี (Mythic Limited) + ฮีโร่ Limited พิเศษ + ลุ้นตัวลับ 0.05%! ไม่มีสัตว์เลี้ยง สุ่มได้ตัวละครล้วน!',
+      'รวมฮีโร่ Limited พิเศษ (มาดาระ, เซเบอร์, สุคุนะ, ริมุรุ, คิริโตะ ฯลฯ) — ออก Mythic การันตีสาย Limited 100% (ไม่ล็อกหน้าตู้) + ลุ้นตัวลับ 0.05%!',
     tag: 'EVENT LIMITED',
     accentColor: '#ffd166',
     bgGradient: 'linear-gradient(135deg, #4a154b 0%, #1c103b 100%)',
@@ -43,7 +43,7 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     isLimited: true,
     name: 'ตู้อาวุธประจำตัว & อุปกรณ์ลิมิเต็ด',
     subtitle:
-      'Rate-Up คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ (อาวุธประจำตัวมาดาระ!) + อุปกรณ์ Limited 5 ช่อง + ลุ้นอุปกรณ์ลับ 0.05% (ไม่มีสัตว์เลี้ยง)',
+      'รวมอาวุธประจำตัว & อุปกรณ์ Limited 5 ช่อง — ออก Mythic การันตีสาย Limited 100% (ไม่ล็อกหน้าตู้) + ลุ้นอุปกรณ์ลับ 0.05% (ไม่มีสัตว์เลี้ยง)',
     tag: 'SIGNATURE LIMITED',
     accentColor: '#00f5d4',
     bgGradient: 'linear-gradient(135deg, #0c3547 0%, #2b1445 100%)',
