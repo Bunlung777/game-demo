@@ -39,7 +39,7 @@ body {
 
 .app-shell {
   width: 100%;
-  max-width: 490px;
+  max-width: 560px;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -233,6 +233,8 @@ body {
   border: 3px solid var(--border-pixel);
   box-shadow: var(--shadow-pixel);
   overflow: hidden;
+  min-width: 0;
+  width: 100%;
 }
 
 .arena-hud {
@@ -301,14 +303,23 @@ body {
 
 .arena-canvas-wrap {
   background: #0d0b17;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
 }
 
 .arena-canvas {
+  --arena-max-h: 320px;
   display: block;
-  width: 100%;
-  aspect-ratio: 420 / 224;
+  width: min(100%, calc(var(--arena-max-h) * 420 / 236));
+  height: auto;
+  aspect-ratio: 420 / 236;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  object-fit: contain;
+  margin: 0 auto;
   cursor: pointer;
   user-select: none;
 }
@@ -1334,11 +1345,12 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
-  max-width: 490px;
+  max-width: 560px;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   background: var(--bg-panel);
   border-top: 3px solid var(--border-pixel);
+  padding-bottom: env(safe-area-inset-bottom);
   z-index: 30;
 }
 
@@ -1678,12 +1690,14 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .battle-controls-left {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
 }
 
 .mini-toggle-btn {
@@ -3421,7 +3435,8 @@ body {
 .battle-screen-layout {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .arena-hud {
@@ -3438,13 +3453,17 @@ body {
 }
 
 .arena-canvas {
-  max-height: 215px;
-  object-fit: cover;
+  --arena-max-h: 320px;
+  width: min(100%, calc(var(--arena-max-h) * 420 / 236));
+  height: auto;
+  max-height: none;
+  object-fit: contain;
 }
 
 .battle-deck {
   gap: 6px;
   padding: 8px;
+  min-width: 0;
 }
 
 .turn-order-bar {
@@ -3452,6 +3471,7 @@ body {
   align-items: center;
   padding: 4px 6px;
   gap: 6px;
+  min-width: 0;
 }
 
 .turn-order-label {
@@ -3461,15 +3481,19 @@ body {
 
 .turn-order-list {
   padding-bottom: 0;
+  min-width: 0;
+  flex: 1;
 }
 
 .party-hud-grid {
   gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ally-hud-card {
   padding: 4px 5px;
   gap: 3px;
+  min-width: 0;
 }
 
 .hero-portrait-thumb {
@@ -3489,6 +3513,7 @@ body {
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .target-bar-label {
@@ -3499,6 +3524,8 @@ body {
 
 .enemy-target-pills {
   flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -3508,19 +3535,23 @@ body {
   padding: 4px 6px;
   font-size: 10px;
   gap: 4px;
+  min-width: 0;
 }
 
 .enemy-target-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .skills-section {
   gap: 5px;
+  min-width: 0;
 }
 
 .skills-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -3528,6 +3559,7 @@ body {
   min-height: 46px;
   padding: 5px 7px;
   gap: 2px;
+  min-width: 0;
 }
 
 .skill-name {
@@ -3612,45 +3644,504 @@ body {
   padding-right: 3px;
 }
 
-/* Desktop / Wide Viewport: True 2-Column Single-Screen Cockpit (Zero Vertical Ping-Pong!) */
-@media (min-width: 860px) {
-  .app-shell {
-    max-width: 1020px;
+/* Medium Tablet Portrait (600px–859px tall screens) */
+@media (min-width: 600px) and (min-height: 541px) {
+  .app-shell,
+  .bottom-nav {
+    max-width: 760px;
   }
 
+  .arena-canvas {
+    --arena-max-h: 420px;
+  }
+}
+
+/* Desktop / Wide Viewport: Big Arena + Balanced 2-Column Single-Screen Cockpit */
+@media (min-width: 860px) and (min-height: 541px) {
+  .app-shell,
   .bottom-nav {
-    max-width: 1020px;
+    max-width: min(98vw, 1400px);
+  }
+
+  .top-hud {
+    padding: 7px 14px;
+  }
+
+  .brand-title {
+    font-size: 15px;
   }
 
   .main-content {
-    padding: 12px 14px 74px;
+    padding: 12px 16px 76px;
   }
 
   .battle-screen-layout {
     display: grid;
-    grid-template-columns: 1.25fr 1fr;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(350px, 1fr);
+    gap: 14px;
     align-items: start;
   }
 
+  .arena-hud {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+
+  .zone-title {
+    font-size: 14px;
+  }
+
+  .battle-log-line {
+    font-size: 12px;
+  }
+
   .arena-canvas {
-    max-height: 330px;
+    --arena-max-h: calc(100dvh - 190px);
+  }
+
+  .battle-deck {
+    gap: 8px;
+    padding: 10px;
   }
 
   .party-screen-layout {
     display: grid;
-    grid-template-columns: 360px 1fr;
-    gap: 12px;
+    grid-template-columns: 390px minmax(0, 1fr);
+    gap: 14px;
     align-items: start;
   }
 
   .party-left-col {
     position: sticky;
-    top: 46px;
+    top: 48px;
   }
 
   .party-panel-scroll {
     max-height: calc(100dvh - 185px);
+  }
+}
+
+/* Extra-Wide Desktop (1180px+): Even Bigger Heroic Arena Canvas */
+@media (min-width: 1180px) and (min-height: 541px) {
+  .battle-screen-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(420px, 1fr);
+    gap: 16px;
+  }
+
+  .arena-canvas {
+    --arena-max-h: calc(100dvh - 180px);
+  }
+
+  .skill-btn {
+    min-height: 56px;
+    padding: 8px 10px;
+  }
+
+  .skill-name {
+    font-size: 13px;
+  }
+
+  .skill-desc {
+    font-size: 11px;
+  }
+}
+
+/* =========================================
+   MOBILE LANDSCAPE MODE (Full-Width 2-Column Cockpit + Notch Safe Area)
+   ========================================= */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app-viewport {
+    width: 100%;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    border-left: none;
+    border-right: none;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .top-hud {
+    padding: 3px 10px;
+    gap: 4px 8px;
+    flex-wrap: nowrap;
+  }
+
+  .brand-title {
+    font-size: 12px;
+  }
+
+  .hud-currencies {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+
+  .hud-currencies::-webkit-scrollbar {
+    display: none;
+  }
+
+  .currency-pill,
+  .event-hud-pill,
+  .quest-hud-pill,
+  .account-pill {
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+
+  .toast-banner {
+    margin: 4px 8px 0;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .main-content {
+    padding: 6px 8px calc(44px + env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav {
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    padding: 2px max(6px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+  }
+
+  .nav-btn {
+    min-height: 34px;
+    padding: 3px 4px;
+    font-size: 12px;
+  }
+
+  .nav-dot-badge {
+    top: 2px;
+    right: 6px;
+    min-width: 14px;
+    height: 14px;
+    line-height: 14px;
+    font-size: 9px;
+  }
+
+  /* Side-by-Side Battle Arena + Controls in Mobile Landscape */
+  .battle-screen-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+
+  .arena-shell {
+    position: sticky;
+    top: 34px;
+  }
+
+  .arena-hud {
+    padding: 4px 7px;
+    gap: 2px;
+  }
+
+  .arena-stage-row {
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .arena-stage-row .pixel-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+    flex-shrink: 0;
+  }
+
+  .zone-title {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .battle-log-line {
+    font-size: 10px;
+  }
+
+  .arena-canvas {
+    --arena-max-h: calc(100dvh - 124px);
+  }
+
+  .battle-deck {
+    padding: 6px;
+    gap: 4px;
+    max-height: calc(100dvh - 82px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .battle-controls-top {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .battle-controls-left {
+    gap: 3px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+  }
+
+  .battle-controls-left::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mini-toggle-btn,
+  .mini-text-btn {
+    padding: 3px 5px;
+    font-size: 9.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .auto-loop-strip {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
+  .turn-order-bar {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .turn-order-label {
+    font-size: 9px;
+  }
+
+  .turn-order-chip {
+    padding: 1px 4px;
+    font-size: 9px;
+    gap: 3px;
+  }
+
+  .party-hud-grid {
+    gap: 4px;
+  }
+
+  .ally-hud-card {
+    padding: 3px 4px;
+    gap: 2px;
+  }
+
+  .ally-hud-head {
+    gap: 4px;
+  }
+
+  .ally-hud-card canvas,
+  .hero-portrait-thumb {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  .ally-hud-name {
+    font-size: 9.5px;
+    line-height: 1.15;
+  }
+
+  .ally-hud-nums {
+    font-size: 7.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-bar-track {
+    height: 4px;
+  }
+
+  .mp-track {
+    height: 4px;
+  }
+
+  .ult-chip {
+    font-size: 7.5px;
+    white-space: nowrap;
+  }
+
+  .unit-status-strip {
+    margin-top: 1px;
+    gap: 2px;
+  }
+
+  .status-chip {
+    font-size: 7.5px;
+    padding: 0 3px;
+  }
+
+  .enemy-target-bar {
+    gap: 4px;
+  }
+
+  .target-bar-label {
+    font-size: 9px;
+  }
+
+  .enemy-target-pill {
+    padding: 2px 5px;
+    font-size: 9.5px;
+    gap: 3px;
+    overflow: hidden;
+  }
+
+  .enemy-target-pill small {
+    font-size: 8.5px;
+    flex-shrink: 0;
+  }
+
+  .skills-section {
+    gap: 3px;
+  }
+
+  .skills-header {
+    font-size: 10px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .skills-header > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .skills-header .playstyle-pill,
+  .skills-header .subtle-copy {
+    display: none;
+  }
+
+  .mp-readout {
+    font-size: 8.5px;
+    flex-shrink: 0;
+  }
+
+  .skills-grid {
+    gap: 4px;
+  }
+
+  .skill-btn {
+    min-height: 36px;
+    padding: 4px 5px;
+    gap: 2px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #090712;
+  }
+
+  .skill-btn-top {
+    gap: 3px;
+  }
+
+  .skill-name {
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .skill-desc {
+    font-size: 8.5px;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .skill-cost-badge,
+  .skill-cd-meta,
+  .skill-cd-active {
+    font-size: 7.5px;
+    padding: 1px 3px;
+  }
+
+  /* Party Tab 2-Column in Mobile Landscape */
+  .party-screen-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.92fr) minmax(0, 1.08fr);
+    gap: 8px;
+    align-items: start;
+  }
+
+  .party-left-col {
+    position: sticky;
+    top: 34px;
+  }
+
+  .party-panel-scroll {
+    max-height: calc(100dvh - 110px);
+  }
+
+  /* Overlays, Modals & Cut-Ins in Mobile Landscape */
+  .modal-backdrop {
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  }
+
+  .summon-result-modal,
+  .auth-modal {
+    max-width: min(92vw, 680px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .gacha-portal-canvas {
+    width: min(52dvh, 220px);
+    height: min(52dvh, 220px);
+  }
+
+  .cutscene-grand-card {
+    max-width: min(88vw, 520px);
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+    padding: 10px 14px;
+    gap: 5px;
+  }
+
+  .cutscene-grand-name {
+    font-size: 18px;
+  }
+
+  .e7-letterbox {
+    height: 6dvh;
+  }
+
+  .e7-diagonal-band {
+    max-width: min(88vw, 620px);
+    padding: 8px 18px;
+  }
+
+  .e7-face-canvas {
+    width: 86px;
+    height: 86px;
+  }
+
+  .e7-skill-calligraphy {
+    font-size: 16px;
+  }
+}
+
+/* Wider Mobile Landscape Phones (e.g. iPhone 14/15/Pro Max, Pixel, Galaxy 780px+ wide) */
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 780px) {
+  .battle-screen-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .arena-canvas {
+    --arena-max-h: calc(100dvh - 120px);
   }
 }
 
@@ -4113,6 +4604,12 @@ body {
   color: #67fff0;
 }
 
+.mini-toggle-advance {
+  border-color: var(--accent-green);
+  background: #123c29;
+  color: #b7ffda;
+}
+
 .auto-loop-strip {
   display: flex;
   align-items: center;
@@ -4123,6 +4620,16 @@ body {
   border: 2px solid #00f5d4;
   font-size: 11px;
   color: #b7fff5;
+}
+
+.auto-advance-strip {
+  background: #102e21;
+  border-color: var(--accent-green);
+  color: #d8ffec;
+}
+
+.auto-advance-strip strong {
+  color: #7dffbe;
 }
 
 .auto-loop-strip strong {
@@ -4364,6 +4871,12 @@ body {
 .status-spd { color: #7dd3fc; border-color: #0284c7; background: rgba(12, 74, 110, 0.55); }
 .status-atk { color: #fca5a5; border-color: #dc2626; background: rgba(99, 21, 21, 0.55); }
 .status-crit { color: #f0abfc; border-color: #c026d3; background: rgba(88, 28, 135, 0.55); }
+.status-deb-burn { color: #fef08a; border-color: #f97316; background: rgba(154, 52, 18, 0.72); }
+.status-deb-bleed { color: #fecdd3; border-color: #f43f5e; background: rgba(136, 19, 55, 0.72); }
+.status-deb-psn { color: #e9d5ff; border-color: #a855f7; background: rgba(88, 28, 135, 0.72); }
+.status-deb-def { color: #fed7aa; border-color: #ea580c; background: rgba(124, 45, 18, 0.72); }
+.status-deb-atk { color: #cbd5e1; border-color: #64748b; background: rgba(51, 65, 85, 0.72); }
+.status-deb-mark { color: #fecdd3; border-color: #e11d48; background: rgba(136, 19, 55, 0.72); }
 
 .enemy-debuff-inline {
   display: inline-flex;
@@ -4379,6 +4892,8 @@ body {
   padding: 0 4px;
   border-radius: 2px;
 }
+
+.deb-enrage { background: #b91c1c; color: #fef08a; }
 
 .deb-stun { background: #0e7490; color: #e0f2fe; }
 .deb-def { background: #9a3412; color: #fed7aa; }

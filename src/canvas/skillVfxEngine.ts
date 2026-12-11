@@ -544,7 +544,22 @@ function drawSharinganEye(
 
 export function drawDomainBackdrop(v: SkillVfxContext): void {
   const { ctx, heroId, skillTier, accentColor, t, timeSec, actorSide } = v;
-  if (actorSide !== 'ally' || skillTier === 's1') return;
+  if (actorSide === 'enemy') {
+    if (skillTier !== 's3') return;
+    const env = t < 0.16 ? easeOutCubic(t / 0.16) : t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1;
+    if (env <= 0.01) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(14, 3, 18, ${0.42 * env})`;
+    ctx.fillRect(-50, -50, ARENA_W + 100, ARENA_H + 100);
+    const g = ctx.createRadialGradient(ARENA_W * 0.65, ARENA_H * 0.5, 16, ARENA_W * 0.65, ARENA_H * 0.5, 220);
+    g.addColorStop(0, `${accentColor}44`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-50, -50, ARENA_W + 100, ARENA_H + 100);
+    ctx.restore();
+    return;
+  }
+  if (skillTier === 's1') return;
 
   const isUlt = skillTier === 'ult';
   const env = t < 0.16 ? easeOutCubic(t / 0.16) : t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1;
@@ -1764,11 +1779,12 @@ function renderProceduralUltraVfx(v: SkillVfxContext, vp: number): void {
     }
 
     case 'arcane_bolt': {
+      const dir = v.actorSide === 'enemy' ? -1 : 1;
       for (const c of targetCenters) {
         const travel = easeOutCubic(Math.min(1, vp * 1.8));
         const px = actorCenter.x + (c.x - actorCenter.x) * travel;
         const py = actorCenter.y + (c.y - actorCenter.y) * travel;
-        drawEnergyBeam(ctx, actorCenter.x + 14, actorCenter.y, px, py, 12 * mult, accentColor, accentColor, '#ffffff', vp, 3);
+        drawEnergyBeam(ctx, actorCenter.x + 14 * dir, actorCenter.y, px, py, 12 * mult, accentColor, accentColor, '#ffffff', vp, 3);
         if (vp > 0.42) {
           drawAnimeStarburst(ctx, c.x, c.y, 34 * mult * (1 - (vp - 0.42) / 0.58), 6, vp * 10, accentColor, '#ffffff');
         }
@@ -1778,8 +1794,9 @@ function renderProceduralUltraVfx(v: SkillVfxContext, vp: number): void {
 
     case 'pierce':
     case 'judgment': {
+      const dir = v.actorSide === 'enemy' ? -1 : 1;
       for (const c of targetCenters) {
-        drawCrossSlash(ctx, actorCenter.x + 18, actorCenter.y, c.x + 48, c.y, 13 * mult * (1 - vp * 0.35), accentColor, '#ffffff');
+        drawCrossSlash(ctx, actorCenter.x + 18 * dir, actorCenter.y, c.x + 48 * dir, c.y, 13 * mult * (1 - vp * 0.35), accentColor, '#ffffff');
         drawMagicCircle(ctx, c.x, c.y, 14 + vp * 44 * mult, 14 + vp * 44 * mult, vp * 7, accentColor, '#ffffff', sides);
       }
       break;
@@ -1806,11 +1823,21 @@ function renderProceduralUltraVfx(v: SkillVfxContext, vp: number): void {
 export function renderUltraSkillVfx(v: SkillVfxContext): void {
   const { ctx, t, actorCenter, accentColor, skillTier, actorSide } = v;
 
-  // 1. Pre-cast spinning magic charge circle under acting hero (t = 0.05..0.34)
-  if (actorSide === 'ally' && t >= 0.04 && t <= 0.36 && skillTier !== 's1') {
+  // 1. Pre-cast spinning magic charge circle under acting hero OR casting enemy special! (t = 0.05..0.34)
+  if (t >= 0.04 && t <= 0.36 && skillTier !== 's1') {
     const cp = Math.sin(((t - 0.04) / 0.32) * Math.PI);
-    const radius = (skillTier === 'ult' ? 42 : 28) * cp;
-    drawMagicCircle(ctx, actorCenter.x, actorCenter.y + 24, radius, radius * 0.34, t * 14, accentColor, '#ffffff', 6);
+    const radius = (skillTier === 'ult' ? 42 : skillTier === 's3' ? 32 : 24) * cp;
+    drawMagicCircle(
+      ctx,
+      actorCenter.x,
+      actorCenter.y + 24,
+      radius,
+      radius * 0.34,
+      actorSide === 'enemy' ? -t * 14 : t * 14,
+      accentColor,
+      '#ffffff',
+      actorSide === 'enemy' ? 5 : 6
+    );
   }
 
   // 2. Main Impact & Choreography Window (t = 0.22..0.88)

@@ -35,6 +35,7 @@ interface ArenaCanvasProps {
   ownedHeroes: Record<string, OwnedHero>;
   ownedItems: Record<string, OwnedItem>;
   paused?: boolean;
+  fastSpeed?: boolean;
   onSelectEnemy: (enemyId: string) => void;
 }
 
@@ -101,6 +102,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
   ownedHeroes,
   ownedItems,
   paused = false,
+  fastSpeed = false,
   onSelectEnemy,
 }) => {
   const displayCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -108,6 +110,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
   const compositorRef = useRef<WebGLVfxCompositor | null>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  const fastSpeedRef = useRef(fastSpeed);
+  fastSpeedRef.current = fastSpeed;
 
   const animRef = useRef({
     lastSeq: 0,
@@ -177,7 +181,11 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
     anim.elapsed = 0;
     anim.duration =
       act.actorSide === 'enemy'
-        ? 0.68
+        ? tier === 's3'
+          ? 1.06
+          : tier === 's2'
+            ? 0.9
+            : 0.74
         : tier === 'ult'
           ? 1.52
           : tier === 's3'
@@ -273,7 +281,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       }
 
       // Hitstop: brief sakuga freeze-frame right at impact on S3 / ULT!
-      let effectiveDt = dt;
+      const speedScale = fastSpeedRef.current ? 1.24 : 1.0;
+      let effectiveDt = dt * speedScale;
       if (anim.hitstopLeft > 0) {
         anim.hitstopLeft = Math.max(0, anim.hitstopLeft - dt);
         effectiveDt = dt * 0.08;
@@ -339,6 +348,17 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         if (isCinematicSkill) {
           letterboxH = Math.round((anim.skillTier === 'ult' ? 22 : 13) * zoomEnv);
         }
+      } else if (isActionActive && anim.actorSide === 'enemy' && anim.skillTier === 's3') {
+        const zoomEnv =
+          t < 0.22
+            ? easeOutCubic(t / 0.22)
+            : t < 0.72
+              ? 1.0
+              : 1 - easeInOutQuad((t - 0.72) / 0.28);
+        camZoom = 1 + 0.1 * zoomEnv;
+        camFocusX = LOGICAL_W / 2 + (primaryTarget.x - LOGICAL_W / 2) * 0.32 * zoomEnv;
+        camFocusY = LOGICAL_H / 2 + (primaryTarget.y - LOGICAL_H / 2) * 0.28 * zoomEnv;
+        letterboxH = Math.round(9 * zoomEnv);
       }
 
       ctx.save();
@@ -554,7 +574,24 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
           anim.actorSide === 'ally' &&
           anim.targetIds.includes(enemy.id);
 
-        const lungeX = isActing ? -Math.round(Math.sin(t * Math.PI) * 62) : 0;
+        const isRangedEnemyCast =
+          anim.vfxType === 'fire_rain' ||
+          anim.vfxType === 'thunder' ||
+          anim.vfxType === 'blizzard' ||
+          anim.vfxType === 'dragon_breath' ||
+          anim.vfxType === 'void_hole' ||
+          anim.vfxType === 'divine_beam' ||
+          anim.vfxType === 'supernova' ||
+          anim.vfxType === 'arcane_bolt' ||
+          anim.vfxType === 'shield' ||
+          anim.vfxType === 'buff' ||
+          anim.vfxType === 'enemy_aoe';
+        const lungeX = isActing
+          ? isRangedEnemyCast
+            ? -Math.round(Math.sin(t * Math.PI) * 18)
+            : -Math.round(Math.sin(t * Math.PI) * 86)
+          : 0;
+        const castLiftY = isActing && isRangedEnemyCast ? -Math.round(Math.sin(t * Math.PI) * 12) : 0;
         const recoilX = isHit
           ? Math.round(10 * Math.sin(((t - 0.28) / 0.46) * Math.PI) + (Math.random() - 0.5) * 7)
           : 0;
@@ -563,7 +600,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         const mLogical = isBoss ? 60 : 36;
         const mSize = mLogical * mScale;
         const drawX = pos.x + lungeX + recoilX - (isBoss ? 22 : 0);
-        const drawY = pos.y - (isBoss ? 24 : 0);
+        const drawY = pos.y + castLiftY - (isBoss ? 24 : 0);
 
         if (isSelected && battle.phase === 'player_turn' && !isActionActive) {
           const pulse = 0.65 + 0.35 * Math.sin(timeSec * 7);
@@ -606,18 +643,29 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         drawHpBar(ctx, barX, barY, barW, enemy.hp, enemy.maxHp, enemy.shield, false);
 
         if (enemy.intent) {
-          ctx.font = 'bold 9px "Noto Sans Thai", sans-serif';
+          ctx.font = 'bold 8.5px "Noto Sans Thai", sans-serif';
           ctx.textAlign = 'center';
           const tagColor =
             enemy.intent.type === 'aoe'
               ? '#ff4d8d'
-              : enemy.intent.type === 'heavy'
-                ? '#ffd166'
-                : '#cbd5e1';
-          ctx.fillStyle = 'rgba(12, 9, 22, 0.85)';
-          ctx.fillRect(barX - 4, drawY - 12, barW + 8, 12);
+              : enemy.intent.type === 'buff'
+                ? '#67e8f9'
+                : enemy.intent.type === 'heavy'
+                  ? '#ffd166'
+                  : enemy.intent.effect
+                    ? '#fb923c'
+                    : '#cbd5e1';
+          const textW = ctx.measureText(enemy.intent.label).width;
+          const pillW = Math.max(barW + 8, Math.ceil(textW) + 10);
+          const centerX = drawX + mSize / 2;
+          const pillX = Math.max(6, Math.min(LOGICAL_W - pillW - 6, Math.round(centerX - pillW / 2)));
+          ctx.fillStyle = 'rgba(12, 9, 22, 0.9)';
+          ctx.fillRect(pillX, drawY - 13, pillW, 13);
+          ctx.strokeStyle = `${tagColor}aa`;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pillX + 0.5, drawY - 12.5, pillW - 1, 12);
           ctx.fillStyle = tagColor;
-          ctx.fillText(enemy.intent.label, drawX + mSize / 2, drawY - 3);
+          ctx.fillText(enemy.intent.label, pillX + pillW / 2, drawY - 3.5);
         }
       });
 
@@ -716,6 +764,33 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         ctx.fillStyle = '#06040d';
         ctx.fillRect(0, 0, LOGICAL_W, letterboxH);
         ctx.fillRect(0, LOGICAL_H - letterboxH, LOGICAL_W, letterboxH);
+        ctx.restore();
+      }
+
+      if (isActionActive && anim.actorSide === 'enemy' && anim.skillTier !== 's1' && !anim.skillName.includes('ต่อเนื่อง') && !anim.skillName.includes('ข้ามเทิร์น')) {
+        const slideIn = t < 0.16 ? easeOutCubic(t / 0.16) : t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1;
+        const bw = 216;
+        const bx = Math.round(LOGICAL_W + 14 - slideIn * (bw + 24));
+        const by = Math.max(8, letterboxH + 4);
+        ctx.save();
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.fillStyle = 'rgba(28, 6, 18, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(bx + 12, by);
+        ctx.lineTo(bx + bw + 12, by);
+        ctx.lineTo(bx + bw, by + 20);
+        ctx.lineTo(bx, by + 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = anim.accentColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = 'bold 9.5px "Noto Sans Thai", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffe4ea';
+        const prefix = anim.skillTier === 's3' ? 'WARNING' : 'ENEMY';
+        ctx.fillText(`${prefix} · ${anim.skillName}`.slice(0, 32), bx + bw - 4, by + 13.5);
         ctx.restore();
       }
 

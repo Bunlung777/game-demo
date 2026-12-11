@@ -288,10 +288,27 @@ export interface SkillDef {
   accentColor: string;
 }
 
+export type EnemyIntentEffect =
+  | 'bleed'
+  | 'burn'
+  | 'poison'
+  | 'def_break'
+  | 'atk_down'
+  | 'lifesteal'
+  | 'multi_hit'
+  | 'shield_enrage'
+  | 'gauge_pushback'
+  | 'mark';
+
 export interface EnemyIntent {
-  type: 'single' | 'heavy' | 'aoe';
+  type: 'single' | 'heavy' | 'aoe' | 'buff';
   label: string;
   multiplier: number;
+  hits?: number;
+  armorPierce?: number;
+  effect?: EnemyIntentEffect;
+  vfxType?: SkillVfxType;
+  accentColor?: string;
 }
 
 export interface BattleUnit {

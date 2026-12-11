@@ -6,8 +6,10 @@ import {
   executeAllySkill,
   executeNextEnemyTurn,
   getEffectiveHeroSkills,
+  getNextCampaignStageCoords,
   getRemainingSkillCooldown,
   getSkillCooldown,
+  pickEnemyIntent,
   sweepDungeonStage,
 } from './battleEngine';
 import {
@@ -869,5 +871,128 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const newerCloud = { ...cloudFromDeviceA, coins: cloudFromDeviceA.coins + 500, updatedAtMs: 1_700_000_050_000 };
     expect(shouldPreferCloudSave(cloudFromDeviceA, newerCloud)).toBe(true);
     expect(shouldPreferCloudSave(newerCloud, cloudFromDeviceA)).toBe(false);
+  });
+
+  it('advances campaign stage coordinates sequentially across stages and zone bosses for auto-next story mode', () => {
+    expect(getNextCampaignStageCoords(0, 0)).toEqual({ zoneIndex: 0, stageIndex: 1 });
+    expect(getNextCampaignStageCoords(0, 4)).toEqual({ zoneIndex: 0, stageIndex: 5 });
+    expect(getNextCampaignStageCoords(0, 5)).toEqual({ zoneIndex: 1, stageIndex: 0 });
+    expect(getNextCampaignStageCoords(9, 5)).toEqual({ zoneIndex: 10, stageIndex: 0 });
+
+    const state = createInitialSave();
+    const b1 = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 5, campaignDifficulty: 'hard' });
+    const winRes = applyBattleVictoryRewards(state, b1, () => 0.5);
+    const nextCoords = getNextCampaignStageCoords(b1.zoneIndex, b1.stageIndex);
+    const b2 = createBattle(winRes.nextState, {
+      mode: 'campaign',
+      zoneIndex: nextCoords.zoneIndex,
+      stageIndex: nextCoords.stageIndex,
+      campaignDifficulty: 'hard',
+    });
+    expect(b2.zoneIndex).toBe(1);
+    expect(b2.stageIndex).toBe(0);
+    expect(b2.campaignDifficulty).toBe('hard');
+  });
+
+  it('executes enemy tactical attacks: multi-hit combos, lifesteal, shield/enrage buff, debuffs, and gauge pushback', () => {
+    const state = createInitialSave();
+    const baseBattle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 });
+    const enemy0 = baseBattle.enemies[0];
+
+    // 1. Multi-hit + Bleed enemy attack
+    const multiBattle = {
+      ...baseBattle,
+      phase: 'enemy_turn' as const,
+      activeAllyId: null,
+      activeEnemyId: enemy0.id,
+      enemies: baseBattle.enemies.map((e, i) =>
+        i === 0
+          ? {
+              ...e,
+              intent: {
+                type: 'single' as const,
+                label: 'เขี้ยวขย้ำคู่',
+                multiplier: 1.2,
+                hits: 2,
+                effect: 'bleed' as const,
+                vfxType: 'blade_dance' as const,
+                accentColor: '#ef4444',
+              },
+            }
+          : e
+      ),
+    };
+    const afterMulti = executeNextEnemyTurn(multiBattle, () => 0.1);
+    expect(afterMulti.lastAction?.vfxType).toBe('blade_dance');
+    expect(afterMulti.lastAction?.skillTier).toBe('s2');
+    expect(afterMulti.allies.some((a) => (a.bleedTurns ?? 0) >= 2)).toBe(true);
+
+    // 2. Enemy Lifesteal attack heals injured enemy
+    const injuredEnemy = { ...enemy0, maxHp: 500, hp: 250 };
+    const drainBattle = {
+      ...baseBattle,
+      allies: baseBattle.allies.map((a) => ({ ...a, counterTurns: 0 })),
+      phase: 'enemy_turn' as const,
+      activeAllyId: null,
+      activeEnemyId: enemy0.id,
+      enemies: baseBattle.enemies.map((e, i) =>
+        i === 0
+          ? {
+              ...injuredEnemy,
+              intent: {
+                type: 'single' as const,
+                label: 'ดูดโลหิตสีชาด',
+                multiplier: 1.2,
+                effect: 'lifesteal' as const,
+                vfxType: 'shadow_stab' as const,
+                accentColor: '#e11d48',
+              },
+            }
+          : e
+      ),
+    };
+    const afterDrain = executeNextEnemyTurn(drainBattle, () => 0.5);
+    expect(afterDrain.enemies[0].hp).toBeGreaterThan(injuredEnemy.hp);
+    expect(afterDrain.lastAction?.popups.some((p) => p.text.includes('ดูดเลือด'))).toBe(true);
+
+    // 3. Enemy Shield + Enrage Buff intent
+    const buffBattle = {
+      ...baseBattle,
+      phase: 'enemy_turn' as const,
+      activeAllyId: null,
+      activeEnemyId: enemy0.id,
+      enemies: baseBattle.enemies.map((e, i) =>
+        i === 0
+          ? {
+              ...e,
+              shield: 0,
+              atkBuffTurns: 0,
+              intent: {
+                type: 'buff' as const,
+                label: 'เกราะศิลา+คำราม',
+                multiplier: 0,
+                effect: 'shield_enrage' as const,
+                vfxType: 'shield' as const,
+                accentColor: '#67e8f9',
+              },
+            }
+          : e
+      ),
+    };
+    const afterBuff = executeNextEnemyTurn(buffBattle, () => 0.5);
+    expect(afterBuff.enemies[0].shield).toBeGreaterThan(0);
+    expect(afterBuff.enemies[0].atkBuffTurns).toBeGreaterThanOrEqual(2);
+
+    // 4. Archetype intent variety check
+    const wolfIntent = pickEnemyIntent(
+      {
+        ...enemy0,
+        monsterDef: { ...enemy0.monsterDef!, archetype: 'wolf' },
+      },
+      2,
+      () => 0.1
+    );
+    expect(wolfIntent.hits).toBe(2);
+    expect(wolfIntent.effect).toBe('bleed');
   });
 });

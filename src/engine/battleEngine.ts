@@ -43,24 +43,333 @@ import type {
 const ACTION_THRESHOLD = 1000;
 let actionSeqCounter = 0;
 
-function pickEnemyIntent(enemy: BattleUnit, turnNumber: number, rng: () => number): EnemyIntent {
+export function pickEnemyIntent(enemy: BattleUnit, turnNumber: number, rng: () => number): EnemyIntent {
+  const archetype = enemy.monsterDef?.archetype ?? 'goblin';
+  const accent = enemy.monsterDef?.palette.accent ?? '#ff4d6d';
   const isEndgameBoss = Boolean(enemy.isBoss && enemy.maxHp >= 6000);
+
+  // Endgame Bosses rotate dramatic signature mechanics
   if (isEndgameBoss) {
-    if (turnNumber % 2 === 0) {
-      return { type: 'aoe', label: 'ทำลายล้างหมู่!', multiplier: 1.65 };
+    if (turnNumber % 3 === 0) {
+      return {
+        type: 'aoe',
+        label: 'พายุทมิฬล้างโลก!',
+        multiplier: 1.55,
+        effect: 'def_break',
+        vfxType: 'supernova',
+        accentColor: '#ff2e63',
+      };
     }
-    if (rng() < 0.45) {
-      return { type: 'heavy', label: 'ทุบทะลุเกราะ!', multiplier: 1.8 };
+    if (turnNumber % 4 === 2 && enemy.shield <= 0) {
+      return {
+        type: 'buff',
+        label: 'พลังจอมมารคลั่ง!',
+        multiplier: 0,
+        effect: 'shield_enrage',
+        vfxType: 'buff',
+        accentColor: '#f43f5e',
+      };
     }
-    return { type: 'single', label: 'ฟาดสังหาร', multiplier: 1.25 };
+    if (rng() < 0.5) {
+      return {
+        type: 'heavy',
+        label: 'ดาบพิพากษาทะลุเกราะ!',
+        multiplier: 1.72,
+        armorPierce: 0.35,
+        effect: 'mark',
+        vfxType: 'judgment',
+        accentColor: '#ffd166',
+      };
+    }
+    return {
+      type: 'single',
+      label: 'ฟาดคลื่นสังหาร 2 ฮิต',
+      multiplier: 1.32,
+      hits: 2,
+      effect: 'bleed',
+      vfxType: 'void_hole',
+      accentColor: accent,
+    };
   }
-  if (enemy.isBoss && turnNumber % 3 === 0) {
-    return { type: 'aoe', label: 'ชาร์จโจมตีหมู่!', multiplier: 1.35 };
+
+  // Regular Bosses telegraph AoE / Enrage / Heavy Piercing moves
+  if (enemy.isBoss) {
+    if (turnNumber % 3 === 0) {
+      if (archetype === 'dragon' || archetype === 'phoenix' || archetype === 'wyvern') {
+        return {
+          type: 'aoe',
+          label: 'ลมหายใจเพลิงนรก!',
+          multiplier: 1.28,
+          effect: 'burn',
+          vfxType: 'fire_rain',
+          accentColor: '#f97316',
+        };
+      }
+      if (archetype === 'lich') {
+        return {
+          type: 'aoe',
+          label: 'สายฟ้าคำสาปหมู่!',
+          multiplier: 1.25,
+          effect: 'def_break',
+          vfxType: 'thunder',
+          accentColor: '#a855f7',
+        };
+      }
+      if (archetype === 'golem') {
+        return {
+          type: 'aoe',
+          label: 'แผ่นดินไหวสะเทือน!',
+          multiplier: 1.25,
+          effect: 'atk_down',
+          vfxType: 'supernova',
+          accentColor: '#f59e0b',
+        };
+      }
+      return {
+        type: 'aoe',
+        label: 'คลื่นทมิฬกวาดทีม!',
+        multiplier: 1.3,
+        effect: 'gauge_pushback',
+        vfxType: 'supernova',
+        accentColor: '#ff4d8d',
+      };
+    }
+    if (turnNumber % 4 === 2 && enemy.shield <= 0 && rng() < 0.65) {
+      return {
+        type: 'buff',
+        label: 'คำรามเสริมเกราะคลั่ง',
+        multiplier: 0,
+        effect: 'shield_enrage',
+        vfxType: 'shield',
+        accentColor: '#67e8f9',
+      };
+    }
   }
-  if (rng() < 0.28) {
-    return { type: 'heavy', label: 'โจมตีหนัก', multiplier: 1.45 };
+
+  // Archetype-flavored tactical attacks for every monster!
+  const roll = rng();
+  switch (archetype) {
+    case 'wolf':
+      if (roll < 0.42) {
+        return {
+          type: 'single',
+          label: 'เขี้ยวขย้ำคู่',
+          multiplier: 1.18,
+          hits: 2,
+          effect: 'bleed',
+          vfxType: 'blade_dance',
+          accentColor: '#ef4444',
+        };
+      }
+      if (roll < 0.7) {
+        return {
+          type: 'heavy',
+          label: 'กระโจนฉีกเกราะ',
+          multiplier: 1.35,
+          effect: 'def_break',
+          vfxType: 'slash',
+          accentColor: '#fb923c',
+        };
+      }
+      return { type: 'single', label: 'กัดขย้ำ', multiplier: 1.0, vfxType: 'slash', accentColor: accent };
+
+    case 'vampire':
+      if (roll < 0.48) {
+        return {
+          type: 'single',
+          label: 'ดูดโลหิตสีชาด',
+          multiplier: 1.15,
+          effect: 'lifesteal',
+          vfxType: 'shadow_stab',
+          accentColor: '#e11d48',
+        };
+      }
+      if (roll < 0.76) {
+        return {
+          type: 'aoe',
+          label: 'ฝูงค้างคาวคลั่ง',
+          multiplier: 0.92,
+          effect: 'bleed',
+          vfxType: 'void_hole',
+          accentColor: '#be123c',
+        };
+      }
+      return { type: 'single', label: 'กรงเล็บเงา', multiplier: 1.02, vfxType: 'shadow_stab', accentColor: accent };
+
+    case 'goblin':
+    case 'imp':
+      if (roll < 0.4) {
+        return {
+          type: 'single',
+          label: 'ฟันซ้ำ 2 จังหวะ',
+          multiplier: 1.14,
+          hits: 2,
+          effect: 'multi_hit',
+          vfxType: 'blade_dance',
+          accentColor: '#f59e0b',
+        };
+      }
+      if (roll < 0.68) {
+        return {
+          type: 'single',
+          label: 'ปาระเบิดพิษ',
+          multiplier: 1.05,
+          effect: 'poison',
+          vfxType: 'fire_rain',
+          accentColor: '#a855f7',
+        };
+      }
+      return { type: 'single', label: 'ฟาดกระบอง', multiplier: 1.0, vfxType: 'enemy_hit', accentColor: accent };
+
+    case 'skeleton':
+      if (roll < 0.42) {
+        return {
+          type: 'heavy',
+          label: 'ดาบคำสาปผ่าเกราะ',
+          multiplier: 1.32,
+          effect: 'def_break',
+          vfxType: 'void_hole',
+          accentColor: '#c084fc',
+        };
+      }
+      if (roll < 0.7) {
+        return {
+          type: 'single',
+          label: 'แทงกระชากเกจ',
+          multiplier: 1.08,
+          effect: 'gauge_pushback',
+          vfxType: 'pierce',
+          accentColor: '#38bdf8',
+        };
+      }
+      return { type: 'single', label: 'ฟันกระดูก', multiplier: 1.0, vfxType: 'slash', accentColor: accent };
+
+    case 'golem':
+      if (roll < 0.34 && enemy.shield <= 0) {
+        return {
+          type: 'buff',
+          label: 'เกราะศิลา+คำราม',
+          multiplier: 0,
+          effect: 'shield_enrage',
+          vfxType: 'shield',
+          accentColor: '#67e8f9',
+        };
+      }
+      if (roll < 0.68) {
+        return {
+          type: 'aoe',
+          label: 'ทุบแผ่นดินสั่น',
+          multiplier: 0.96,
+          effect: 'atk_down',
+          vfxType: 'supernova',
+          accentColor: '#f59e0b',
+        };
+      }
+      return { type: 'heavy', label: 'กำปั้นหินยักษ์', multiplier: 1.34, vfxType: 'supernova', accentColor: accent };
+
+    case 'lich':
+      if (roll < 0.42) {
+        return {
+          type: 'single',
+          label: 'สูบวิญญาณต้องสาป',
+          multiplier: 1.12,
+          effect: 'lifesteal',
+          vfxType: 'arcane_bolt',
+          accentColor: '#c084fc',
+        };
+      }
+      if (roll < 0.72) {
+        return {
+          type: 'aoe',
+          label: 'สายฟ้ามืดฟาดหมู่',
+          multiplier: 0.92,
+          effect: 'atk_down',
+          vfxType: 'thunder',
+          accentColor: '#a855f7',
+        };
+      }
+      return { type: 'single', label: 'ศรมนตร์ดำ', multiplier: 1.04, vfxType: 'arcane_bolt', accentColor: accent };
+
+    case 'owl':
+      if (roll < 0.42) {
+        return {
+          type: 'single',
+          label: 'จิกสายฟ้า 3 ฮิต',
+          multiplier: 1.2,
+          hits: 3,
+          effect: 'multi_hit',
+          vfxType: 'thunder',
+          accentColor: '#fde047',
+        };
+      }
+      if (roll < 0.72) {
+        return {
+          type: 'aoe',
+          label: 'พายุขนดารา',
+          multiplier: 0.94,
+          effect: 'gauge_pushback',
+          vfxType: 'blizzard',
+          accentColor: '#38bdf8',
+        };
+      }
+      return { type: 'single', label: 'โฉบสายลม', multiplier: 1.02, vfxType: 'pierce', accentColor: accent };
+
+    case 'wyvern':
+    case 'dragon':
+    case 'phoenix':
+      if (roll < 0.45) {
+        return {
+          type: 'aoe',
+          label: 'พ่นไฟแผดเผา',
+          multiplier: 1.0,
+          effect: 'burn',
+          vfxType: 'fire_rain',
+          accentColor: '#f97316',
+        };
+      }
+      if (roll < 0.75) {
+        return {
+          type: 'heavy',
+          label: 'พุ่งชนอุกกาบาต',
+          multiplier: 1.38,
+          armorPierce: 0.25,
+          effect: 'burn',
+          vfxType: 'supernova',
+          accentColor: '#ef4444',
+        };
+      }
+      return { type: 'single', label: 'กรงเล็บมังกร', multiplier: 1.08, vfxType: 'slash', accentColor: accent };
+
+    case 'overlord':
+      if (roll < 0.42) {
+        return {
+          type: 'heavy',
+          label: 'คมดาบประทับตรา',
+          multiplier: 1.42,
+          armorPierce: 0.3,
+          effect: 'mark',
+          vfxType: 'judgment',
+          accentColor: '#ffd166',
+        };
+      }
+      if (roll < 0.74) {
+        return {
+          type: 'aoe',
+          label: 'คลื่นมืดสลายเกราะ',
+          multiplier: 1.02,
+          effect: 'def_break',
+          vfxType: 'void_hole',
+          accentColor: '#ff2e63',
+        };
+      }
+      return { type: 'single', label: 'ฟันมิติทมิฬ', multiplier: 1.15, vfxType: 'void_hole', accentColor: accent };
+
+    default:
+      if (roll < 0.35) {
+        return { type: 'heavy', label: 'โจมตีหนัก', multiplier: 1.38, vfxType: 'slash', accentColor: '#ffd166' };
+      }
+      return { type: 'single', label: 'โจมตี', multiplier: 1.0, vfxType: 'enemy_hit', accentColor: accent };
   }
-  return { type: 'single', label: 'โจมตี', multiplier: 1.0 };
 }
 
 function buildEnemyUnit(
@@ -862,6 +1171,35 @@ export function executeAllySkill(
 
   const actorPassive = getHeroPassive(heroDef);
 
+  // Ally start-of-turn DoT ticks from enemy effects (capped to min 1 HP so hero always gets to act!)
+  if ((updatedActor.burnTurns ?? 0) > 0) {
+    const dot = Math.max(4, Math.round(updatedActor.maxHp * 0.045));
+    const dmg = Math.min(Math.max(0, updatedActor.hp - 1), dot);
+    if (dmg > 0) {
+      updatedActor.hp -= dmg;
+      popups.push({ unitId: updatedActor.id, text: `ไฟไหม้ -${dmg}`, color: '#fb923c' });
+    }
+    updatedActor.burnTurns = (updatedActor.burnTurns ?? 1) - 1;
+  }
+  if ((updatedActor.bleedTurns ?? 0) > 0) {
+    const dot = Math.max(4, Math.round(updatedActor.maxHp * 0.045));
+    const dmg = Math.min(Math.max(0, updatedActor.hp - 1), dot);
+    if (dmg > 0) {
+      updatedActor.hp -= dmg;
+      popups.push({ unitId: updatedActor.id, text: `เลือดไหล -${dmg}`, color: '#f43f5e' });
+    }
+    updatedActor.bleedTurns = (updatedActor.bleedTurns ?? 1) - 1;
+  }
+  if ((updatedActor.poisonTurns ?? 0) > 0) {
+    const dot = Math.max(4, Math.round(updatedActor.maxHp * 0.05));
+    const dmg = Math.min(Math.max(0, updatedActor.hp - 1), dot);
+    if (dmg > 0) {
+      updatedActor.hp -= dmg;
+      popups.push({ unitId: updatedActor.id, text: `พิษ -${dmg}`, color: '#c084fc' });
+    }
+    updatedActor.poisonTurns = (updatedActor.poisonTurns ?? 1) - 1;
+  }
+
   // On-Action Signature Passives (Turn Ramp, Mana Regen, Aura Heals/Batteries!)
   if (actorPassive.kind === 'escanor_high_noon') {
     const nextP = Math.min(5, (updatedActor.passiveStacks ?? 0) + 1);
@@ -1376,6 +1714,15 @@ export function executeAllySkill(
   if ((updatedActor.invincibleTurns ?? 0) > 0 && !skill.buffInvincibleTurns) {
     updatedActor.invincibleTurns = (updatedActor.invincibleTurns ?? 1) - 1;
   }
+  if ((updatedActor.defBreakTurns ?? 0) > 0) {
+    updatedActor.defBreakTurns = (updatedActor.defBreakTurns ?? 1) - 1;
+  }
+  if ((updatedActor.atkDownTurns ?? 0) > 0) {
+    updatedActor.atkDownTurns = (updatedActor.atkDownTurns ?? 1) - 1;
+  }
+  if ((updatedActor.markTurns ?? 0) > 0) {
+    updatedActor.markTurns = (updatedActor.markTurns ?? 1) - 1;
+  }
 
   // Tick existing skill cooldowns down by 1 turn for this hero, then apply the used skill's cooldown!
   const nextCooldowns: Record<string, number> = {};
@@ -1587,138 +1934,227 @@ export function executeNextEnemyTurn(
     return { ...battle, phase: 'defeat', activeAllyId: null, activeEnemyId: null };
   }
 
-  let targets: BattleUnit[] = [];
-  if (intent.type === 'aoe') {
-    targets = aliveAllies;
-  } else {
-    const taunters = aliveAllies.filter((a) => (a.tauntTurns ?? 0) > 0);
-    if (taunters.length > 0) {
-      targets = [taunters[0]];
-    } else {
-      const weights = aliveAllies.map((a) => {
-        const role = a.heroId ? HERO_MAP[a.heroId]?.role : undefined;
-        return role === 'tank' ? 2.4 : 1.0;
-      });
-      const totalW = weights.reduce((s, w) => s + w, 0);
-      let cursor = rng() * totalW;
-      let picked = aliveAllies[0];
-      for (let i = 0; i < aliveAllies.length; i += 1) {
-        cursor -= weights[i];
-        if (cursor <= 0) {
-          picked = aliveAllies[i];
-          break;
-        }
-      }
-      targets = [picked];
-    }
-  }
-
   let totalDmg = 0;
   let counterLog = '';
+  let effectLog = '';
 
-  for (const target of targets) {
-    const idx = nextAllies.findIndex((a) => a.id === target.id);
-    if (idx < 0) continue;
-    const tHero = nextAllies[idx].heroId ? HERO_MAP[nextAllies[idx].heroId!] : undefined;
-    const tPassive = tHero ? getHeroPassive(tHero).kind : undefined;
-
-    // Gojo Limitless Passive: Every 2nd hit is 100% nullified + reflects pulse!
-    if (tPassive === 'limitless_barrier') {
-      const hitCount = (nextAllies[idx].passiveHitCounter ?? 0) + 1;
-      nextAllies[idx].passiveHitCounter = hitCount;
-      if (hitCount % 2 === 0) {
-        targetIds.push(target.id);
-        popups.push({ unitId: target.id, text: 'มุเก็น! ไร้สัมผัส!', color: '#38bdf8', isCrit: true });
-        if (enemy.hp > 0) {
-          const pulse = Math.max(10, Math.round(nextAllies[idx].atk * 0.6));
-          const cApplied = applyDamageToUnit(enemy, pulse);
-          nextEnemies[enemyIdx] = cApplied.next;
-          Object.assign(enemy, cApplied.next);
-          popups.push({ unitId: enemy.id, text: `สะท้อนมุเก็น -${pulse}`, color: '#38bdf8' });
+  // Handle Enemy Self-Buff / Shield Enrage Intent!
+  if (intent.type === 'buff') {
+    const shieldGain = Math.max(25, Math.round(enemy.maxHp * (enemy.isBoss ? 0.14 : 0.18)));
+    enemy.shield = Math.min(Math.round(enemy.maxHp * 0.45), enemy.shield + shieldGain);
+    enemy.atkBuffTurns = Math.max(enemy.atkBuffTurns, 2);
+    if (enemy.isBoss) {
+      enemy.spdBuffTurns = Math.max(enemy.spdBuffTurns ?? 0, 2);
+    }
+    targetIds.push(enemy.id);
+    popups.push({ unitId: enemy.id, text: `เกราะ +${shieldGain}`, color: '#67e8f9', isCrit: true });
+    popups.push({
+      unitId: enemy.id,
+      text: enemy.isBoss ? 'ATK+30% & SPD+!' : 'ATK+30%!',
+      color: '#ffd166',
+    });
+    effectLog = ` · ได้เกราะ +${shieldGain} และบัฟคลั่ง!`;
+  } else {
+    let targets: BattleUnit[] = [];
+    if (intent.type === 'aoe') {
+      targets = aliveAllies;
+    } else {
+      const taunters = aliveAllies.filter((a) => (a.tauntTurns ?? 0) > 0);
+      if (taunters.length > 0) {
+        targets = [taunters[0]];
+      } else {
+        const weights = aliveAllies.map((a) => {
+          const role = a.heroId ? HERO_MAP[a.heroId]?.role : undefined;
+          return role === 'tank' ? 2.4 : 1.0;
+        });
+        const totalW = weights.reduce((s, w) => s + w, 0);
+        let cursor = rng() * totalW;
+        let picked = aliveAllies[0];
+        for (let i = 0; i < aliveAllies.length; i += 1) {
+          cursor -= weights[i];
+          if (cursor <= 0) {
+            picked = aliveAllies[i];
+            break;
+          }
         }
+        targets = [picked];
+      }
+    }
+
+    const hitCount = Math.max(1, intent.hits ?? 1);
+    const perHitMult = intent.multiplier / hitCount;
+    const armorPierce = intent.armorPierce ?? 0;
+    let totalLifesteal = 0;
+
+    for (const target of targets) {
+      const idx = nextAllies.findIndex((a) => a.id === target.id);
+      if (idx < 0) continue;
+      const tHero = nextAllies[idx].heroId ? HERO_MAP[nextAllies[idx].heroId!] : undefined;
+      const tPassive = tHero ? getHeroPassive(tHero).kind : undefined;
+
+      // Gojo Limitless Passive: Every 2nd hit is 100% nullified + reflects pulse!
+      if (tPassive === 'limitless_barrier') {
+        const curHits = (nextAllies[idx].passiveHitCounter ?? 0) + 1;
+        nextAllies[idx].passiveHitCounter = curHits;
+        if (curHits % 2 === 0) {
+          targetIds.push(target.id);
+          popups.push({ unitId: target.id, text: 'มุเก็น! ไร้สัมผัส!', color: '#38bdf8', isCrit: true });
+          if (enemy.hp > 0) {
+            const pulse = Math.max(10, Math.round(nextAllies[idx].atk * 0.6));
+            const cApplied = applyDamageToUnit(enemy, pulse);
+            nextEnemies[enemyIdx] = cApplied.next;
+            Object.assign(enemy, cApplied.next);
+            popups.push({ unitId: enemy.id, text: `สะท้อนมุเก็น -${pulse}`, color: '#38bdf8' });
+          }
+          continue;
+        }
+      }
+
+      // Itachi Mangekyo Evade Passive: 35% evade + Amaterasu Burn!
+      if (tPassive === 'mangekyo_evade' && rng() < 0.35) {
+        targetIds.push(target.id);
+        popups.push({ unitId: target.id, text: 'หลบเนตรหมื่นบุปผา!', color: '#ef4444', isCrit: true });
+        enemy.burnTurns = Math.max(enemy.burnTurns ?? 0, 2);
+        enemy.burnPower = Math.max(enemy.burnPower ?? 0, Math.round(nextAllies[idx].atk * 0.6));
+        popups.push({ unitId: enemy.id, text: 'อามาเทราสึ 2T!', color: '#dc2626' });
         continue;
       }
-    }
 
-    // Itachi Mangekyo Evade Passive: 35% evade + Amaterasu Burn!
-    if (tPassive === 'mangekyo_evade' && rng() < 0.35) {
-      targetIds.push(target.id);
-      popups.push({ unitId: target.id, text: 'หลบเนตรหมื่นบุปผา!', color: '#ef4444', isCrit: true });
-      enemy.burnTurns = Math.max(enemy.burnTurns ?? 0, 2);
-      enemy.burnPower = Math.max(enemy.burnPower ?? 0, Math.round(nextAllies[idx].atk * 0.6));
-      popups.push({ unitId: enemy.id, text: 'อามาเทราสึ 2T!', color: '#dc2626' });
-      continue;
-    }
+      let targetHitTotal = 0;
+      let targetInvuln = false;
+      for (let h = 0; h < hitCount; h += 1) {
+        if (nextAllies[idx].hp <= 0) break;
+        const { damage, isCrit } = calcDamage(
+          enemy,
+          nextAllies[idx],
+          perHitMult,
+          0,
+          armorPierce,
+          0,
+          rng
+        );
+        const applied = applyDamageToUnit(nextAllies[idx], damage);
+        nextAllies[idx] = applied.next;
+        if (applied.invulnerable) targetInvuln = true;
 
-    const { damage, isCrit } = calcDamage(enemy, nextAllies[idx], intent.multiplier, 0, 0, 0, rng);
-    const applied = applyDamageToUnit(nextAllies[idx], damage);
-    nextAllies[idx] = applied.next;
+        // Guts Berserker Endure Passive: Survive fatal damage once with 1 HP + Invincible + Full ULT!
+        if (
+          tPassive === 'guts_berserk_endure' &&
+          nextAllies[idx].hp <= 0 &&
+          !nextAllies[idx].passiveTriggered
+        ) {
+          nextAllies[idx].hp = 1;
+          nextAllies[idx].passiveTriggered = true;
+          nextAllies[idx].invincibleTurns = Math.max(nextAllies[idx].invincibleTurns ?? 0, 1);
+          nextAllies[idx].atkBuffTurns = Math.max(nextAllies[idx].atkBuffTurns, 3);
+          nextAllies[idx].ult = 100;
+          popups.push({ unitId: target.id, text: 'เกราะคลั่ง! อมตะรอดตาย + ULT 100%!', color: '#dc2626', isCrit: true });
+        }
 
-    // Guts Berserker Endure Passive: Survive fatal damage once with 1 HP + Invincible + Full ULT!
-    if (
-      tPassive === 'guts_berserk_endure' &&
-      nextAllies[idx].hp <= 0 &&
-      !nextAllies[idx].passiveTriggered
-    ) {
-      nextAllies[idx].hp = 1;
-      nextAllies[idx].passiveTriggered = true;
-      nextAllies[idx].invincibleTurns = Math.max(nextAllies[idx].invincibleTurns ?? 0, 1);
-      nextAllies[idx].atkBuffTurns = Math.max(nextAllies[idx].atkBuffTurns, 3);
-      nextAllies[idx].ult = 100;
-      popups.push({ unitId: target.id, text: 'เกราะคลั่ง! อมตะรอดตาย + ULT 100%!', color: '#dc2626', isCrit: true });
-    }
-
-    // Saitama Hit-Charge Passive: builds +20% Serious Punch per hit (max 5)!
-    if (tPassive === 'saitama_limiter' && nextAllies[idx].hp > 0 && !applied.invulnerable) {
-      const nextP = Math.min(5, (nextAllies[idx].passiveStacks ?? 0) + 1);
-      nextAllies[idx].passiveStacks = nextP;
-      popups.push({ unitId: target.id, text: `ชาร์จหมัดซีเรียส x${nextP}`, color: '#fde047' });
-    }
-
-    // Luffy Gear 5 Rubber Bounce Passive: reflects 25% damage back!
-    if (tPassive === 'nika_rubber' && nextAllies[idx].hp > 0 && !applied.invulnerable && enemy.hp > 0) {
-      const bounce = Math.max(8, Math.round(damage * 0.25));
-      const bApplied = applyDamageToUnit(enemy, bounce);
-      nextEnemies[enemyIdx] = bApplied.next;
-      Object.assign(enemy, bApplied.next);
-      popups.push({ unitId: enemy.id, text: `ยางสะท้อน -${bounce}`, color: '#fde047' });
-    }
-
-    totalDmg += applied.invulnerable ? 0 : damage;
-    targetIds.push(target.id);
-    popups.push({
-      unitId: target.id,
-      text: applied.invulnerable
-        ? 'อมตะ! ไร้ผล'
-        : applied.absorbed >= damage
-          ? `ป้องกัน! (${damage})`
-          : isCrit
-            ? `CRIT -${damage}!`
-            : `-${damage}`,
-      color: applied.invulnerable ? '#e0f2fe' : applied.absorbed >= damage ? '#67e8f9' : '#ff6b81',
-      isCrit,
-    });
-
-    // Counterattack Stance!
-    if (nextAllies[idx].hp > 0 && (nextAllies[idx].counterTurns ?? 0) > 0 && enemy.hp > 0) {
-      if (tPassive === 'mereo_blazing_ramp') {
-        nextAllies[idx].passiveStacks = Math.min(6, (nextAllies[idx].passiveStacks ?? 0) + 1);
+        const dealt = applied.invulnerable ? 0 : damage;
+        totalDmg += dealt;
+        targetHitTotal += dealt;
+        popups.push({
+          unitId: target.id,
+          text: applied.invulnerable
+            ? 'อมตะ! ไร้ผล'
+            : applied.absorbed >= damage
+              ? `ป้องกัน! (${damage})`
+              : isCrit
+                ? `CRIT -${damage}!`
+                : `-${damage}`,
+          color: applied.invulnerable ? '#e0f2fe' : applied.absorbed >= damage ? '#67e8f9' : '#ff6b81',
+          isCrit,
+        });
       }
-      const { damage: cDmg, isCrit: cCrit } = calcDamage(nextAllies[idx], enemy, 1.05, 15, 0.25, 0, rng);
-      const cApplied = applyDamageToUnit(enemy, cDmg);
-      nextEnemies[enemyIdx] = cApplied.next;
-      Object.assign(enemy, cApplied.next);
-      popups.push({
-        unitId: enemy.id,
-        text: cCrit ? `เคาน์เตอร์ CRIT -${cDmg}!` : `เคาน์เตอร์ -${cDmg}!`,
-        color: '#fb923c',
-        isCrit: cCrit,
-      });
-      counterLog += ` · ${nextAllies[idx].name} สวนกลับ -${cDmg}!`;
+
+      targetIds.push(target.id);
+
+      // Saitama Hit-Charge Passive: builds +20% Serious Punch per hit (max 5)!
+      if (tPassive === 'saitama_limiter' && nextAllies[idx].hp > 0 && !targetInvuln) {
+        const nextP = Math.min(5, (nextAllies[idx].passiveStacks ?? 0) + 1);
+        nextAllies[idx].passiveStacks = nextP;
+        popups.push({ unitId: target.id, text: `ชาร์จหมัดซีเรียส x${nextP}`, color: '#fde047' });
+      }
+
+      // Luffy Gear 5 Rubber Bounce Passive: reflects 25% damage back!
+      if (tPassive === 'nika_rubber' && nextAllies[idx].hp > 0 && !targetInvuln && targetHitTotal > 0 && enemy.hp > 0) {
+        const bounce = Math.max(8, Math.round(targetHitTotal * 0.25));
+        const bApplied = applyDamageToUnit(enemy, bounce);
+        nextEnemies[enemyIdx] = bApplied.next;
+        Object.assign(enemy, bApplied.next);
+        popups.push({ unitId: enemy.id, text: `ยางสะท้อน -${bounce}`, color: '#fde047' });
+      }
+
+      // Apply Enemy Tactical Riders (if ally survived and wasn't invulnerable!)
+      if (nextAllies[idx].hp > 0 && !targetInvuln && intent.effect) {
+        if (intent.effect === 'burn') {
+          nextAllies[idx].burnTurns = Math.max(nextAllies[idx].burnTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'ติดไฟ 2T!', color: '#fb923c' });
+          effectLog = ' · ติดเผาไหม้!';
+        } else if (intent.effect === 'bleed') {
+          nextAllies[idx].bleedTurns = Math.max(nextAllies[idx].bleedTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'เลือดไหล 2T!', color: '#f43f5e' });
+          effectLog = ' · ติดเลือดไหล!';
+        } else if (intent.effect === 'poison') {
+          nextAllies[idx].poisonTurns = Math.max(nextAllies[idx].poisonTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'ติดพิษ 2T!', color: '#c084fc' });
+          effectLog = ' · ติดพิษ!';
+        } else if (intent.effect === 'def_break') {
+          nextAllies[idx].defBreakTurns = Math.max(nextAllies[idx].defBreakTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'เกราะแตก 2T!', color: '#fb923c' });
+          effectLog = ' · ทำลายเกราะ!';
+        } else if (intent.effect === 'atk_down') {
+          nextAllies[idx].atkDownTurns = Math.max(nextAllies[idx].atkDownTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'ATK-30% 2T', color: '#94a3b8' });
+          effectLog = ' · ลดพลังโจมตี!';
+        } else if (intent.effect === 'mark') {
+          nextAllies[idx].markTurns = Math.max(nextAllies[idx].markTurns ?? 0, 2);
+          popups.push({ unitId: target.id, text: 'ประทับตรา!', color: '#fda4af' });
+          effectLog = ' · ประทับตรา +30% ดาเมจ!';
+        } else if (intent.effect === 'gauge_pushback') {
+          nextAllies[idx].actionGauge = Math.max(0, nextAllies[idx].actionGauge - 200);
+          popups.push({ unitId: target.id, text: 'ผลักเกจ -20%', color: '#38bdf8' });
+          effectLog = ' · ผลักเกจความเร็ว!';
+        } else if (intent.effect === 'lifesteal' && targetHitTotal > 0) {
+          totalLifesteal += Math.max(12, Math.round(targetHitTotal * 0.42));
+        }
+      }
+
+      // Counterattack Stance!
+      if (nextAllies[idx].hp > 0 && (nextAllies[idx].counterTurns ?? 0) > 0 && enemy.hp > 0) {
+        if (tPassive === 'mereo_blazing_ramp') {
+          nextAllies[idx].passiveStacks = Math.min(6, (nextAllies[idx].passiveStacks ?? 0) + 1);
+        }
+        const { damage: cDmg, isCrit: cCrit } = calcDamage(nextAllies[idx], enemy, 1.05, 15, 0.25, 0, rng);
+        const cApplied = applyDamageToUnit(enemy, cDmg);
+        nextEnemies[enemyIdx] = cApplied.next;
+        Object.assign(enemy, cApplied.next);
+        popups.push({
+          unitId: enemy.id,
+          text: cCrit ? `เคาน์เตอร์ CRIT -${cDmg}!` : `เคาน์เตอร์ -${cDmg}!`,
+          color: '#fb923c',
+          isCrit: cCrit,
+        });
+        counterLog += ` · ${nextAllies[idx].name} สวนกลับ -${cDmg}!`;
+      }
+    }
+
+    if (totalLifesteal > 0 && enemy.hp > 0) {
+      const healed = Math.min(enemy.maxHp - enemy.hp, totalLifesteal);
+      if (healed > 0) {
+        enemy.hp += healed;
+        popups.push({ unitId: enemy.id, text: `ดูดเลือด +${healed}`, color: '#56e39f' });
+        effectLog = ` · ดูดเลือดคืน +${healed}!`;
+      }
     }
   }
 
-  // Tick enemy debuffs after acting
+  // Tick enemy buffs & debuffs after acting
+  if (intent.type !== 'buff') {
+    if (enemy.atkBuffTurns > 0) enemy.atkBuffTurns -= 1;
+    if ((enemy.spdBuffTurns ?? 0) > 0) enemy.spdBuffTurns = (enemy.spdBuffTurns ?? 1) - 1;
+  }
   if ((enemy.defBreakTurns ?? 0) > 0) enemy.defBreakTurns = (enemy.defBreakTurns ?? 1) - 1;
   if ((enemy.atkDownTurns ?? 0) > 0) enemy.atkDownTurns = (enemy.atkDownTurns ?? 1) - 1;
   if ((enemy.markTurns ?? 0) > 0) enemy.markTurns = (enemy.markTurns ?? 1) - 1;
@@ -1726,19 +2162,30 @@ export function executeNextEnemyTurn(
   // Pick next intent for this enemy
   enemy.intent = pickEnemyIntent(enemy, battle.turnNumber + 1, rng);
 
+  const enemySkillTier: 's1' | 's2' | 's3' =
+    intent.type === 'aoe' || (enemy.isBoss && intent.type === 'heavy')
+      ? 's3'
+      : intent.type === 'heavy' || intent.type === 'buff' || Boolean(intent.effect) || (intent.hits ?? 1) > 1
+        ? 's2'
+        : 's1';
+
   actionSeqCounter += 1;
   const lastAction = {
     seq: actionSeqCounter,
     actorId: enemy.id,
     actorSide: 'enemy' as const,
     targetIds,
-    vfxType: intent.type === 'aoe' ? ('enemy_aoe' as const) : ('enemy_hit' as const),
-    accentColor: enemy.monsterDef?.palette.accent ?? '#ff4d6d',
+    vfxType: intent.vfxType ?? (intent.type === 'aoe' ? ('enemy_aoe' as const) : ('enemy_hit' as const)),
+    accentColor: intent.accentColor ?? enemy.monsterDef?.palette.accent ?? '#ff4d6d',
     skillName: intent.label,
+    skillTier: enemySkillTier,
     popups,
   };
 
-  const logText = `${enemy.name} (SPD ${enemy.spd}) ${intent.label} (${totalDmg} ดาเมจ)!${counterLog}`;
+  const logText =
+    intent.type === 'buff'
+      ? `${enemy.name} (SPD ${getEffectiveSpd(enemy)}) ใช้ [${intent.label}]${effectLog}`
+      : `${enemy.name} (SPD ${getEffectiveSpd(enemy)}) ใช้ [${intent.label}] (${totalDmg} ดาเมจ)${effectLog}${counterLog}`;
   const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
 
   return {
@@ -1776,6 +2223,18 @@ export function pickAutoSkillId(battle: BattleState): string | null {
   const mpSkills = skills.filter((s) => s.mpCost > 0 && canUseSkill(actor, s));
   if (mpSkills.length > 0) return mpSkills[mpSkills.length - 1].id;
   return skills[0].id;
+}
+
+export function getNextCampaignStageCoords(
+  zoneIndex: number,
+  stageIndex: number
+): { zoneIndex: number; stageIndex: number } {
+  const safeZone = Math.max(0, Math.floor(zoneIndex));
+  const safeStage = Math.max(0, Math.floor(stageIndex));
+  if (safeStage >= STAGES_PER_ZONE - 1) {
+    return { zoneIndex: safeZone + 1, stageIndex: 0 };
+  }
+  return { zoneIndex: safeZone, stageIndex: safeStage + 1 };
 }
 
 export function applyBattleVictoryRewards(

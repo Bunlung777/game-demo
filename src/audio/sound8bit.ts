@@ -174,9 +174,27 @@ class Sound8BitEngine {
         this.playNoiseBurst(0.18, 0.085, 0, 'bandpass', 1200, 380);
         return;
       }
-      if (action.vfxType === 'enemy_aoe') {
+      if (action.vfxType === 'shield' || action.vfxType === 'buff') {
+        this.playTone(392, 0.12, 'triangle', 0.085, 0, 587);
+        this.playTone(587, 0.14, 'sine', 0.075, 0.08, 784);
+      } else if (
+        action.vfxType === 'enemy_aoe' ||
+        action.vfxType === 'supernova' ||
+        action.vfxType === 'dragon_breath' ||
+        action.vfxType === 'void_hole' ||
+        action.vfxType === 'fire_rain' ||
+        action.vfxType === 'thunder' ||
+        action.vfxType === 'blizzard'
+      ) {
         this.playSubDrop(145, 40, 0.34, 0.14, 0);
         this.playNoiseBurst(0.26, 0.1, 0.02, 'lowpass', 1100, 200);
+      } else if (action.vfxType === 'blade_dance') {
+        this.playTone(420, 0.07, 'sawtooth', 0.075, 0, 160);
+        this.playTone(520, 0.07, 'sawtooth', 0.075, 0.09, 180);
+        this.playNoiseBurst(0.08, 0.07, 0.02, 'bandpass', 1100, 350);
+      } else if (action.popups.some((p) => p.text.includes('ดูดเลือด'))) {
+        this.playTone(260, 0.18, 'sawtooth', 0.075, 0, 480);
+        this.playNoiseBurst(0.1, 0.06, 0.03, 'bandpass', 800, 250);
       } else {
         this.playTone(340, 0.1, 'sawtooth', 0.08, 0, 110);
         this.playNoiseBurst(0.08, 0.07, 0.01, 'bandpass', 900, 300);

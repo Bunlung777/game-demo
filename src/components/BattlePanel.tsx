@@ -35,9 +35,11 @@ interface BattlePanelProps {
   ownedHeroes: Record<string, OwnedHero>;
   autoBattle: boolean;
   autoRepeat: boolean;
+  autoAdvanceStory: boolean;
   farmLoopTotals: FarmLoopTotals;
   fastSpeed: boolean;
   onToggleAuto: () => void;
+  onToggleAutoAdvanceStory: () => void;
   onToggleAutoRepeat: () => void;
   onToggleFast: () => void;
   onSelectEnemy: (enemyId: string) => void;
@@ -52,9 +54,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
   ownedHeroes,
   autoBattle,
   autoRepeat,
+  autoAdvanceStory,
   farmLoopTotals,
   fastSpeed,
   onToggleAuto,
+  onToggleAutoAdvanceStory,
   onToggleAutoRepeat,
   onToggleFast,
   onSelectEnemy,
@@ -84,8 +88,18 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
             className={`mini-toggle-btn ${fastSpeed ? 'mini-toggle-active' : ''}`}
             onClick={onToggleFast}
           >
-            ความเร็ว: {fastSpeed ? '2x' : '1x'}
+            ความเร็ว: {fastSpeed ? '1.5x' : '1x'}
           </button>
+          {battle.mode === 'campaign' && (
+            <button
+              type="button"
+              className={`mini-toggle-btn ${autoAdvanceStory ? 'mini-toggle-advance' : ''}`}
+              onClick={onToggleAutoAdvanceStory}
+              title="เมื่อชนะด่านเนื้อเรื่องจะกดเข้าด่านถัดไปให้อัตโนมัติ"
+            >
+              ด่านถัดไป: {autoAdvanceStory ? 'เปิด' : 'ปิด'}
+            </button>
+          )}
           <button
             type="button"
             className={`mini-toggle-btn ${autoRepeat ? 'mini-toggle-loop' : ''}`}
@@ -99,11 +113,20 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
         </button>
       </div>
 
-      {(autoRepeat || farmLoopTotals.runs > 0) && (
-        <div className="auto-loop-strip">
+      {(autoRepeat || (autoAdvanceStory && battle.mode === 'campaign') || farmLoopTotals.runs > 0) && (
+        <div
+          className={`auto-loop-strip ${
+            autoAdvanceStory && battle.mode === 'campaign' ? 'auto-advance-strip' : ''
+          }`}
+        >
           <div>
             <strong>
-              {autoRepeat ? 'กำลังลูปฟาร์มอัตโนมัติ' : 'สรุปรอบฟาร์มล่าสุด'} · ผ่านแล้ว {farmLoopTotals.runs} รอบ
+              {autoAdvanceStory && battle.mode === 'campaign'
+                ? 'กำลังลุยด่านเนื้อเรื่องอัตโนมัติ'
+                : autoRepeat
+                  ? 'กำลังลูปฟาร์มอัตโนมัติ'
+                  : 'สรุปรอบฟาร์มล่าสุด'}{' '}
+              · ผ่านแล้ว {farmLoopTotals.runs} รอบ
             </strong>
             {farmLoopTotals.runs > 0 && (
               <small>
@@ -115,10 +138,16 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               </small>
             )}
           </div>
-          {autoRepeat && (
-            <button type="button" className="mini-text-btn" onClick={onToggleAutoRepeat}>
-              หยุดลูป
+          {autoAdvanceStory && battle.mode === 'campaign' ? (
+            <button type="button" className="mini-text-btn" onClick={onToggleAutoAdvanceStory}>
+              หยุดลุยต่อ
             </button>
+          ) : (
+            autoRepeat && (
+              <button type="button" className="mini-text-btn" onClick={onToggleAutoRepeat}>
+                หยุดลูป
+              </button>
+            )
           )}
         </div>
       )}
@@ -202,7 +231,13 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                 (ally.spdBuffTurns ?? 0) > 0 ||
                 (ally.counterTurns ?? 0) > 0 ||
                 (ally.tauntTurns ?? 0) > 0 ||
-                (ally.invincibleTurns ?? 0) > 0) && (
+                (ally.invincibleTurns ?? 0) > 0 ||
+                (ally.burnTurns ?? 0) > 0 ||
+                (ally.bleedTurns ?? 0) > 0 ||
+                (ally.poisonTurns ?? 0) > 0 ||
+                (ally.defBreakTurns ?? 0) > 0 ||
+                (ally.atkDownTurns ?? 0) > 0 ||
+                (ally.markTurns ?? 0) > 0) && (
                 <div className="unit-status-strip">
                   {(ally.heroStacks ?? 0) > 0 && (
                     <span className="status-chip status-stack">
@@ -231,6 +266,24 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                   )}
                   {ally.atkBuffTurns > 0 && <span className="status-chip status-atk">ATK+</span>}
                   {ally.critBuffTurns > 0 && <span className="status-chip status-crit">CRIT+</span>}
+                  {(ally.burnTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-burn">ไฟ {ally.burnTurns}T</span>
+                  )}
+                  {(ally.bleedTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-bleed">เลือด {ally.bleedTurns}T</span>
+                  )}
+                  {(ally.poisonTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-psn">พิษ {ally.poisonTurns}T</span>
+                  )}
+                  {(ally.defBreakTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-def">เกราะแตก</span>
+                  )}
+                  {(ally.atkDownTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-atk">ATK-</span>
+                  )}
+                  {(ally.markTurns ?? 0) > 0 && (
+                    <span className="status-chip status-deb-mark">ตรา+30%</span>
+                  )}
                 </div>
               )}
             </div>
@@ -256,9 +309,14 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                   <span className="enemy-target-name">
                     {enemy.isBoss ? `★${enemy.name}` : enemy.name}
                   </span>
-                  <small>{dead ? 'ล้ม' : `${enemy.hp}`}</small>
+                  <small>
+                    {dead ? 'ล้ม' : `${enemy.hp}`}
+                    {!dead && enemy.shield > 0 && <span className="shield-num">+{enemy.shield}</span>}
+                  </small>
                   {!dead &&
-                    ((enemy.burnTurns ?? 0) > 0 ||
+                    (enemy.atkBuffTurns > 0 ||
+                      (enemy.spdBuffTurns ?? 0) > 0 ||
+                      (enemy.burnTurns ?? 0) > 0 ||
                       (enemy.bleedTurns ?? 0) > 0 ||
                       (enemy.poisonTurns ?? 0) > 0 ||
                       (enemy.defBreakTurns ?? 0) > 0 ||
@@ -266,6 +324,8 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                       (enemy.markTurns ?? 0) > 0 ||
                       (enemy.stunTurns ?? 0) > 0) && (
                       <span className="enemy-debuff-inline">
+                        {enemy.atkBuffTurns > 0 && <em className="deb-enrage">ATK+</em>}
+                        {(enemy.spdBuffTurns ?? 0) > 0 && <em className="deb-stun">SPD+</em>}
                         {(enemy.stunTurns ?? 0) > 0 && <em className="deb-stun">มึนงง</em>}
                         {(enemy.defBreakTurns ?? 0) > 0 && <em className="deb-def">เกราะแตก</em>}
                         {(enemy.markTurns ?? 0) > 0 && <em className="deb-mark">ตรา+30%</em>}
@@ -389,6 +449,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               )}
             </>
           )}
+          {autoAdvanceStory && battle.mode === 'campaign' && (
+            <div className="outcome-banner outcome-new">
+              โหมดด่านถัดไปอัตโนมัติทำงานอยู่: กำลังลุยเนื้อเรื่องด่านถัดไปให้เอง...
+            </div>
+          )}
           {autoRepeat && (
             <div className="outcome-banner outcome-upgrade">
               ลูปฟาร์มอัตโนมัติกำลังทำงาน: กำลังเริ่มรอบถัดไปให้อัตโนมัติ...
@@ -417,6 +482,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
           <p className="subtle-copy">
             ลองนำน้ำยา EXP ไปอัปเลเวลฮีโร่ เลื่อนขั้น หรือตีบวกอาวุธในโรงตีเหล็กแล้วกลับมาแก้มือ!
           </p>
+          {autoAdvanceStory && battle.mode === 'campaign' && (
+            <div className="outcome-banner outcome-new">
+              โหมดด่านถัดไปอัตโนมัติทำงานอยู่: กำลังลุยเนื้อเรื่องด่านถัดไปให้เอง...
+            </div>
+          )}
           {autoRepeat && (
             <div className="outcome-banner outcome-upgrade">
               ลูปฟาร์มอัตโนมัติกำลังทำงาน: กำลังเริ่มรอบถัดไปให้อัตโนมัติ...

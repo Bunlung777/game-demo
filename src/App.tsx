@@ -18,6 +18,7 @@ import {
   createBattle,
   executeAllySkill,
   executeNextEnemyTurn,
+  getNextCampaignStageCoords,
   pickAutoSkillId,
   sweepDungeonStage,
 } from './engine/battleEngine';
@@ -90,6 +91,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('battle');
   const [autoBattle, setAutoBattle] = useState(false);
   const [autoRepeat, setAutoRepeat] = useState(false);
+  const [autoAdvanceStory, setAutoAdvanceStory] = useState(false);
   const [farmLoopTotals, setFarmLoopTotals] = useState<FarmLoopTotals>({
     runs: 0,
     coins: 0,
@@ -276,6 +278,18 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (activeTab !== 'battle' || activeCutIn) return;
 
+    const lastTier = battle.lastAction?.skillTier;
+    const heavyBonusMs =
+      lastTier === 'ult'
+        ? fastSpeed
+          ? 200
+          : 320
+        : lastTier === 's3'
+          ? fastSpeed
+            ? 140
+            : 220
+          : 0;
+
     if (battle.phase === 'enemy_turn') {
       const id = window.setTimeout(() => {
         setBattle((prev) => {
@@ -285,7 +299,7 @@ export const App: React.FC = () => {
           }
           return next;
         });
-      }, fastSpeed ? 450 : 900);
+      }, (fastSpeed ? 740 : 1050) + heavyBonusMs);
       return () => window.clearTimeout(id);
     }
 
@@ -300,7 +314,7 @@ export const App: React.FC = () => {
           }
           return next;
         });
-      }, fastSpeed ? 520 : 1050);
+      }, (fastSpeed ? 820 : 1180) + heavyBonusMs);
       return () => window.clearTimeout(id);
     }
   }, [battle, autoBattle, fastSpeed, activeTab, activeCutIn]);
@@ -316,7 +330,7 @@ export const App: React.FC = () => {
     setState(nextState);
     setBattle((prev) => ({ ...prev, rewards }));
 
-    if (autoRepeat) {
+    if (autoRepeat || (autoAdvanceStory && battle.mode === 'campaign')) {
       setFarmLoopTotals((prev) => ({
         runs: prev.runs + 1,
         coins: prev.coins + rewards.coins,
@@ -334,7 +348,35 @@ export const App: React.FC = () => {
     } else {
       sound8bit.playMonsterDefeat();
     }
-  }, [battle, state, autoRepeat]);
+  }, [battle, state, autoRepeat, autoAdvanceStory]);
+
+  // Auto-Advance Story: automatically enters the next Campaign stage after Victory, or pauses cleanly on Defeat!
+  useEffect(() => {
+    if (!autoAdvanceStory || battle.mode !== 'campaign') return;
+    if (battle.phase === 'defeat') {
+      setAutoAdvanceStory(false);
+      showToast('หยุดลุยด่านเนื้อเรื่องอัตโนมัติเนื่องจากทีมพ่ายแพ้', 'info');
+      return;
+    }
+    if (activeTab !== 'battle' || activeCutIn || battle.phase !== 'victory' || !battle.rewards) {
+      return;
+    }
+    const delayMs = fastSpeed ? 880 : 1250;
+    const id = window.setTimeout(() => {
+      const diff: CampaignDifficulty = battle.campaignDifficulty ?? 'normal';
+      const nextCoords = getNextCampaignStageCoords(battle.zoneIndex, battle.stageIndex);
+      rewardAppliedSeqRef.current = null;
+      setBattle(
+        createBattle(state, {
+          mode: 'campaign',
+          zoneIndex: nextCoords.zoneIndex,
+          stageIndex: nextCoords.stageIndex,
+          campaignDifficulty: diff,
+        })
+      );
+    }, delayMs);
+    return () => window.clearTimeout(id);
+  }, [autoAdvanceStory, battle, activeTab, activeCutIn, fastSpeed, state]);
 
   // Auto-Repeat Loop Farm: automatically restarts the same stage after Victory, or pauses cleanly on Defeat!
   useEffect(() => {
@@ -347,7 +389,7 @@ export const App: React.FC = () => {
     if (activeTab !== 'battle' || activeCutIn || battle.phase !== 'victory' || !battle.rewards) {
       return;
     }
-    const delayMs = fastSpeed ? 560 : 1050;
+    const delayMs = fastSpeed ? 860 : 1220;
     const id = window.setTimeout(() => {
       rewardAppliedSeqRef.current = null;
       setBattle(
@@ -449,15 +491,11 @@ export const App: React.FC = () => {
       });
     } else {
       const diff: CampaignDifficulty = battle.campaignDifficulty ?? 'normal';
-      const prog = state.campaignProgressByDiff?.[diff] ?? {
-        zone: state.campaignZone,
-        stage: state.campaignStage,
-        highestZoneUnlocked: state.highestZoneUnlocked,
-      };
+      const nextCoords = getNextCampaignStageCoords(battle.zoneIndex, battle.stageIndex);
       startFreshBattle({
         mode: 'campaign',
-        zoneIndex: prog.zone,
-        stageIndex: prog.stage,
+        zoneIndex: nextCoords.zoneIndex,
+        stageIndex: nextCoords.stageIndex,
         campaignDifficulty: diff,
       });
     }
@@ -586,6 +624,7 @@ export const App: React.FC = () => {
                 ownedHeroes={state.ownedHeroes}
                 ownedItems={state.ownedItems}
                 paused={Boolean(activeCutIn)}
+                fastSpeed={fastSpeed}
                 onSelectEnemy={(id) => {
                   sound8bit.playClick();
                   setBattle((prev) => ({ ...prev, selectedEnemyId: id }));
@@ -597,17 +636,44 @@ export const App: React.FC = () => {
                 ownedHeroes={state.ownedHeroes}
                 autoBattle={autoBattle}
                 autoRepeat={autoRepeat}
+                autoAdvanceStory={autoAdvanceStory}
                 farmLoopTotals={farmLoopTotals}
                 fastSpeed={fastSpeed}
                 onToggleAuto={() => {
                   sound8bit.playClick();
                   setAutoBattle((v) => !v);
                 }}
+                onToggleAutoAdvanceStory={() => {
+                  sound8bit.playClick();
+                  setAutoAdvanceStory((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      setAutoRepeat(false);
+                      setAutoBattle(true);
+                      setFarmLoopTotals({
+                        runs: 0,
+                        coins: 0,
+                        gems: 0,
+                        expPotions: 0,
+                        ascensionShards: 0,
+                        forgeStones: 0,
+                        sweepTickets: 0,
+                        runes: 0,
+                      });
+                      showToast(
+                        'เปิดลุยด่านเนื้อเรื่องอัตโนมัติแล้ว! จบด่านเมื่อไหร่ระบบจะไปด่านถัดไปให้เอง',
+                        'success'
+                      );
+                    }
+                    return next;
+                  });
+                }}
                 onToggleAutoRepeat={() => {
                   sound8bit.playClick();
                   setAutoRepeat((prev) => {
                     const next = !prev;
                     if (next) {
+                      setAutoAdvanceStory(false);
                       setAutoBattle(true);
                       setFarmLoopTotals({
                         runs: 0,
