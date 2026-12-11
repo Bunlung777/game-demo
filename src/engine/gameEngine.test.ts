@@ -41,6 +41,7 @@ import {
 import { PITY_MYTHIC_LIMIT } from '../data/banners';
 import { DUNGEONS } from '../data/dungeons';
 import { HERO_MAP, HERO_ROSTER } from '../data/heroes';
+import { getHeroPassive } from '../data/heroPassives';
 import { GEAR_ITEMS, GEAR_MAP, RARITY_ORDER } from '../data/items';
 import { generateFarmedRune } from '../data/runes';
 import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
@@ -330,7 +331,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     evBattle.activeAllyId = evBattle.allies[0].id;
     evBattle = executeAllySkill(evBattle, HERO_MAP.h_selena_eclipse.skills[0].id, () => 0.5);
     expect(evBattle.lastAction?.isSignatureBurst).toBe(true);
-    expect(evBattle.lastAction?.signatureWeaponName).toBe('ดาบจันทราสุริยคราส');
+    expect(evBattle.lastAction?.signatureWeaponName).toBe('คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ');
 
     // Completing Event Stage 0 unlocks Event Mission ev_m1_trial!
     const evWin = applyBattleVictoryRewards(state, evBattle, () => 0.5);
@@ -730,65 +731,86 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(battle.allies.every((a) => (a.invincibleTurns ?? 0) >= 1)).toBe(true);
   });
 
-  it('enforces strict RPG role separation across all 110 heroes (DPS deals damage, Tank shields/taunts, Healer buffs/heals)', () => {
-    const violations: string[] = [];
+  it('gives every hero an irreplaceable Signature Passive, supports self-buff stances, DEF+ team buffers, and live passive combat triggers', () => {
+    // 1. All 110 heroes have a valid Signature Passive; all 25 Secret/Mythic heroes have unique bespoke passives!
+    expect(HERO_ROSTER.every((h) => Boolean(getHeroPassive(h).name && getHeroPassive(h).desc))).toBe(true);
+    const highTier = HERO_ROSTER.filter((h) => h.rarity === 'secret' || h.rarity === 'mythic');
+    expect(highTier).toHaveLength(25);
+    expect(new Set(highTier.map((h) => getHeroPassive(h).kind)).size).toBe(25);
 
-    for (const hero of HERO_ROSTER) {
-      if (hero.role === 'striker' || hero.role === 'assassin' || hero.role === 'mage') {
-        for (let i = 0; i < hero.skills.length; i += 1) {
-          const sk = hero.skills[i];
-          if (
-            sk.targetType === 'all_allies' ||
-            sk.healMultiplier ||
-            sk.shieldMultiplier ||
-            sk.buffAtkTurns ||
-            sk.buffCritTurns ||
-            sk.buffSpdTurns ||
-            sk.reviveAllies ||
-            sk.cleanseDebuffs ||
-            sk.teamMpRestore ||
-            sk.teamGaugeBoost ||
-            sk.grantTeamUlt
-          ) {
-            violations.push(`${hero.id}(${hero.role}):${sk.id}:non_dps_support`);
-          }
-          // Strict targeting scope by damage role!
-          if (hero.role === 'assassin' && sk.targetType !== 'single_enemy') {
-            violations.push(`${hero.id}(assassin):${sk.id}:must_be_single`);
-          }
-          if (hero.role === 'mage' && sk.targetType !== 'all_enemies') {
-            violations.push(`${hero.id}(mage):${sk.id}:must_be_aoe`);
-          }
-          if (hero.role === 'striker') {
-            const expectedTarget = i === 3 ? 'all_enemies' : 'single_enemy';
-            if (sk.targetType !== expectedTarget) {
-              violations.push(`${hero.id}(striker):${sk.id}:expected_${expectedTarget}`);
-            }
-          }
-        }
-      } else if (hero.role === 'tank') {
-        for (const sk of hero.skills) {
-          if (
-            sk.healMultiplier ||
-            sk.reviveAllies ||
-            sk.buffAtkTurns ||
-            sk.buffCritTurns ||
-            sk.buffSpdTurns ||
-            sk.teamMpRestore ||
-            sk.teamGaugeBoost ||
-            sk.grantTeamUlt
-          ) {
-            violations.push(`${hero.id}(tank):${sk.id}`);
-          }
-        }
-      } else if (hero.role === 'healer') {
-        const supportSkills = hero.skills.filter((sk) => sk.targetType === 'all_allies');
-        if (supportSkills.length < 2) {
-          violations.push(`${hero.id}(healer):missing_support_skills`);
-        }
-      }
+    // 2. Verify diverse kit mechanics exist across roster: Self-Buff stances ('self') & Team DEF+ buffers
+    expect(HERO_ROSTER.some((h) => h.skills.some((s) => s.targetType === 'self'))).toBe(true);
+    expect(HERO_ROSTER.some((h) => h.skills.some((s) => Boolean(s.buffDefTurns)))).toBe(true);
+
+    // 3. Test live battle execution of Self-Buff Stance (Escanor S3), Opening Team Buffers (Saber + Aqua),
+    //    Escanor High Noon Ramp, Beerus Hakai Execute, Gojo Limitless Nullify, and Guts 1-HP Immortal Endure!
+    let state = createInitialSave();
+    for (const id of ['h_myth_solarius', 'h_myth_morpheus', 'h_sec_beerus', 'h_myth_valkyria']) {
+      state = grantHeroToRoster(state, HERO_MAP[id]).nextState;
     }
+    state = {
+      ...state,
+      activeTeamIds: ['h_myth_solarius', 'h_myth_morpheus', 'h_sec_beerus', 'h_myth_valkyria'],
+    };
 
-    expect(violations).toEqual([]);
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    // Saber Avalon opening passive grants Shield + DEF+45% (3T) to ALL allies on Turn 1!
+    expect(battle.allies.every((a) => a.shield > 0 && (a.defBuffTurns ?? 0) >= 3)).toBe(true);
+
+    // Escanor uses S3 'self' stance -> buffs ONLY Escanor (ATK+30%, Counter, Extra Turn) + High Noon ramp!
+    const esc = battle.allies.find((a) => a.heroId === 'h_myth_solarius')!;
+    const gutsBefore = battle.allies.find((a) => a.heroId === 'h_myth_morpheus')!;
+    expect(gutsBefore.atkBuffTurns).toBe(0);
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: esc.id,
+      allies: battle.allies.map((a) => (a.id === esc.id ? { ...a, mp: 100 } : a)),
+    };
+    battle = executeAllySkill(battle, HERO_MAP.h_myth_solarius.skills[2].id, () => 0.5);
+    const escAfter = battle.allies.find((a) => a.heroId === 'h_myth_solarius')!;
+    const gutsAfter = battle.allies.find((a) => a.heroId === 'h_myth_morpheus')!;
+    expect(escAfter.atkBuffTurns).toBeGreaterThanOrEqual(3);
+    expect(escAfter.counterTurns).toBeGreaterThanOrEqual(2);
+    expect(escAfter.passiveStacks).toBe(1); // High Noon ramp!
+    expect(gutsAfter.atkBuffTurns).toBe(0); // Self-buff did NOT leak to teammates!
+    expect(battle.activeAllyId).toBe(esc.id); // Extra turn granted!
+
+    // Beerus Hakai Execute: instantly erases non-boss enemy below 22% HP!
+    const beerus = battle.allies.find((a) => a.heroId === 'h_sec_beerus')!;
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: beerus.id,
+      selectedEnemyId: battle.enemies[0].id,
+      enemies: battle.enemies.map((e, i) =>
+        i === 0 ? { ...e, isBoss: false, maxHp: 10000, hp: 1800 } : e
+      ),
+    };
+    battle = executeAllySkill(battle, HERO_MAP.h_sec_beerus.skills[0].id, () => 0.5);
+    expect(battle.enemies[0].hp).toBe(0);
+    expect(battle.lastAction?.popups.some((p) => p.text.includes('ฮาไค'))).toBe(true);
+
+    // Guts Immortal Endure: survives fatal 99999 enemy hit once at HP=1 + Invincible + Full ULT!
+    const guts = battle.allies.find((a) => a.heroId === 'h_myth_morpheus')!;
+    battle = {
+      ...battle,
+      phase: 'enemy_turn',
+      activeEnemyId: battle.enemies[1].id,
+      allies: battle.allies.map((a) =>
+        a.id === guts.id
+          ? { ...a, hp: 10, shield: 0, tauntTurns: 2, invincibleTurns: 0, ult: 0, passiveTriggered: false }
+          : { ...a, tauntTurns: 0 }
+      ),
+      enemies: battle.enemies.map((e, i) =>
+        i === 1 ? { ...e, hp: 5000, atk: 5000, intent: { type: 'single', label: 'ฟาดสังหาร', multiplier: 2.0 } } : e
+      ),
+    };
+    battle = executeNextEnemyTurn(battle, () => 0.5);
+    const gutsEndured = battle.allies.find((a) => a.heroId === 'h_myth_morpheus')!;
+    expect(gutsEndured.hp).toBe(1);
+    expect(gutsEndured.passiveTriggered).toBe(true);
+    expect(gutsEndured.ult).toBe(100);
+    expect(gutsEndured.invincibleTurns).toBeGreaterThanOrEqual(1);
   });
 });

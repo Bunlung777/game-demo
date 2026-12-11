@@ -44,74 +44,74 @@ const TIER_TITLES: Record<DungeonTier, string> = {
 
 const ALL_TIERS: DungeonTier[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-// Escalated high-challenge 10-stage scaling curve: late tiers (6-10) are true endgame walls!
-const TIER_CP_BASE = [900, 2000, 4200, 7800, 14000, 26000, 46000, 80000, 135000, 220000];
-const TIER_HP_SCALE = [1.25, 2.4, 4.4, 8.0, 14.5, 26.0, 46.0, 82.0, 145.0, 250.0];
-const TIER_ATK_SCALE = [1.15, 1.95, 3.1, 4.8, 7.2, 11.0, 17.0, 26.0, 39.0, 58.0];
+// Hardcore Farming & Gear-Hunt 10-stage scaling curve: late tiers (6-10) demand high-ascension teams!
+const TIER_CP_BASE = [1100, 2600, 5600, 10800, 20000, 38000, 70000, 125000, 215000, 360000];
+const TIER_HP_SCALE = [1.55, 3.2, 6.2, 11.8, 22.0, 40.0, 74.0, 135.0, 240.0, 420.0];
+const TIER_ATK_SCALE = [1.35, 2.35, 3.85, 6.1, 9.5, 14.8, 23.0, 35.5, 54.0, 82.0];
 
 function buildPotionTiers(): DungeonTierDef[] {
-  const potions = [8, 14, 24, 38, 56, 80, 112, 155, 215, 300];
+  const potions = [8, 12, 19, 29, 42, 60, 84, 116, 160, 220];
   return ALL_TIERS.map((tier, i) => ({
     tier,
     label: TIER_TITLES[tier],
     recommendedCp: TIER_CP_BASE[i],
     hpScale: TIER_HP_SCALE[i],
     atkScale: TIER_ATK_SCALE[i],
-    rewardCoins: Math.round(60 * Math.pow(1.42, i)),
-    rewardGems: Math.round(25 + i * 16 + (tier >= 8 ? 30 : 0)),
+    rewardCoins: Math.round(52 * Math.pow(1.38, i)),
+    rewardGems: Math.round(20 + i * 12 + (tier >= 9 ? 25 : 0)),
     rewardPotions: potions[i],
-    rewardShards: Math.max(1, Math.round(1 + i * 1.2)),
-    rewardForgeStones: Math.round(2 + i * 2.2),
-    ticketChancePct: Math.min(65, 10 + i * 6),
-    sweepTicketChancePct: Math.min(75, 24 + i * 5),
+    rewardShards: Math.max(1, Math.round(1 + i * 0.9)),
+    rewardForgeStones: Math.round(2 + i * 1.6),
+    ticketChancePct: Math.min(42, 6 + i * 4),
+    sweepTicketChancePct: Math.min(48, 12 + i * 4),
   }));
 }
 
 function buildAscensionTiers(): DungeonTierDef[] {
-  const shards = [6, 11, 18, 28, 42, 60, 84, 116, 160, 225];
+  const shards = [5, 9, 14, 21, 31, 44, 62, 85, 118, 165];
   return ALL_TIERS.map((tier, i) => ({
     tier,
     label: TIER_TITLES[tier],
-    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.12),
-    hpScale: Number((TIER_HP_SCALE[i] * 1.12).toFixed(2)),
-    atkScale: Number((TIER_ATK_SCALE[i] * 1.08).toFixed(2)),
-    rewardCoins: Math.round(70 * Math.pow(1.42, i)),
-    rewardGems: Math.round(30 + i * 18 + (tier >= 8 ? 35 : 0)),
-    rewardPotions: Math.round(3 + i * 2.4),
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.14),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.15).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.1).toFixed(2)),
+    rewardCoins: Math.round(60 * Math.pow(1.38, i)),
+    rewardGems: Math.round(22 + i * 13 + (tier >= 9 ? 30 : 0)),
+    rewardPotions: Math.round(2 + i * 1.8),
     rewardShards: shards[i],
-    rewardForgeStones: Math.round(2 + i * 2.4),
-    ticketChancePct: Math.min(68, 12 + i * 6),
-    sweepTicketChancePct: Math.min(75, 25 + i * 5),
+    rewardForgeStones: Math.round(2 + i * 1.8),
+    ticketChancePct: Math.min(44, 7 + i * 4),
+    sweepTicketChancePct: Math.min(50, 14 + i * 4),
   }));
 }
 
 function buildForgeTiers(): DungeonTierDef[] {
-  const stones = [8, 18, 30, 46, 66, 94, 130, 180, 245, 340];
+  const stones = [8, 18, 25, 36, 52, 74, 102, 140, 190, 260];
   const gearByTier: Array<'rare' | 'epic' | 'legendary' | 'mythic'> = [
     'rare',
     'epic',
     'epic',
     'epic',
+    'epic',
     'legendary',
     'legendary',
     'legendary',
-    'mythic',
     'mythic',
     'mythic',
   ];
   return ALL_TIERS.map((tier, i) => ({
     tier,
     label: `${TIER_TITLES[tier]} · การันตี ${gearByTier[i].toUpperCase()}`,
-    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.18),
-    hpScale: Number((TIER_HP_SCALE[i] * 1.18).toFixed(2)),
-    atkScale: Number((TIER_ATK_SCALE[i] * 1.12).toFixed(2)),
-    rewardCoins: Math.round(160 * Math.pow(1.44, i)),
-    rewardGems: Math.round(30 + i * 19 + (tier >= 8 ? 40 : 0)),
-    rewardPotions: Math.round(2 + i * 2),
-    rewardShards: Math.round(1 + i * 1.5),
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.2),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.22).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.15).toFixed(2)),
+    rewardCoins: Math.round(135 * Math.pow(1.4, i)),
+    rewardGems: Math.round(24 + i * 14 + (tier >= 9 ? 30 : 0)),
+    rewardPotions: Math.round(2 + i * 1.5),
+    rewardShards: Math.round(1 + i * 1.1),
     rewardForgeStones: stones[i],
-    ticketChancePct: Math.min(72, 14 + i * 6),
-    sweepTicketChancePct: Math.min(78, 26 + i * 5),
+    ticketChancePct: Math.min(46, 8 + i * 4),
+    sweepTicketChancePct: Math.min(52, 14 + i * 4),
     gearDropRarity: gearByTier[i],
   }));
 }
@@ -122,47 +122,47 @@ function buildRuneTiers(): DungeonTierDef[] {
     'rare',
     'epic',
     'epic',
+    'epic',
     'legendary',
     'legendary',
     'legendary',
-    'mythic',
     'mythic',
     'mythic',
   ];
-  const runeCounts = [2, 2, 2, 3, 3, 3, 4, 4, 4, 5];
+  const runeCounts = [2, 2, 2, 2, 3, 3, 3, 3, 4, 4];
   return ALL_TIERS.map((tier, i) => ({
     tier,
     label: `${TIER_TITLES[tier]} · รูน ${runeRarity[i].toUpperCase()} x${runeCounts[i]}`,
-    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.15),
-    hpScale: Number((TIER_HP_SCALE[i] * 1.15).toFixed(2)),
-    atkScale: Number((TIER_ATK_SCALE[i] * 1.1).toFixed(2)),
-    rewardCoins: Math.round(85 * Math.pow(1.4, i)),
-    rewardGems: Math.round(25 + i * 17 + (tier >= 8 ? 35 : 0)),
-    rewardPotions: Math.round(2 + i * 1.8),
-    rewardShards: Math.round(1 + i * 1.3),
-    rewardForgeStones: Math.round(4 + i * 3),
-    ticketChancePct: Math.min(65, 10 + i * 6),
-    sweepTicketChancePct: Math.min(75, 25 + i * 5),
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.18),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.18).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.12).toFixed(2)),
+    rewardCoins: Math.round(70 * Math.pow(1.36, i)),
+    rewardGems: Math.round(20 + i * 13 + (tier >= 9 ? 25 : 0)),
+    rewardPotions: Math.round(2 + i * 1.4),
+    rewardShards: Math.round(1 + i * 1.0),
+    rewardForgeStones: Math.round(3 + i * 2.2),
+    ticketChancePct: Math.min(44, 6 + i * 4),
+    sweepTicketChancePct: Math.min(48, 12 + i * 4),
     runeDropCount: runeCounts[i],
     runeDropRarity: runeRarity[i],
   }));
 }
 
 function buildGemTiers(): DungeonTierDef[] {
-  const gems = [110, 175, 255, 350, 465, 600, 760, 950, 1180, 1480];
+  const gems = [85, 130, 185, 255, 340, 440, 560, 700, 870, 1080];
   return ALL_TIERS.map((tier, i) => ({
     tier,
     label: TIER_TITLES[tier],
-    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.08),
-    hpScale: Number((TIER_HP_SCALE[i] * 1.08).toFixed(2)),
-    atkScale: Number((TIER_ATK_SCALE[i] * 1.05).toFixed(2)),
-    rewardCoins: Math.round(55 * Math.pow(1.4, i)),
+    recommendedCp: Math.round(TIER_CP_BASE[i] * 1.12),
+    hpScale: Number((TIER_HP_SCALE[i] * 1.12).toFixed(2)),
+    atkScale: Number((TIER_ATK_SCALE[i] * 1.08).toFixed(2)),
+    rewardCoins: Math.round(48 * Math.pow(1.36, i)),
     rewardGems: gems[i],
-    rewardPotions: Math.round(2 + i * 1.8),
-    rewardShards: Math.round(1 + i * 1.4),
-    rewardForgeStones: Math.round(3 + i * 2.5),
-    ticketChancePct: Math.min(95, 28 + i * 8),
-    sweepTicketChancePct: Math.min(85, 32 + i * 6),
+    rewardPotions: Math.round(2 + i * 1.4),
+    rewardShards: Math.round(1 + i * 1.0),
+    rewardForgeStones: Math.round(2 + i * 1.9),
+    ticketChancePct: Math.min(68, 16 + i * 6),
+    sweepTicketChancePct: Math.min(58, 18 + i * 4),
   }));
 }
 
@@ -201,7 +201,7 @@ export const DUNGEONS: DungeonDef[] = [
     id: 'rune_sanctum',
     name: 'วิหารรูนโบราณ (10 ด่าน)',
     shortName: 'ฟาร์มรูน',
-    subtitle: 'ฟาร์มรูน 6 เซ็ต (มี SPD!) ด่าน 8–10 การันตีรูน MYTHIC สูงสุด 5 ก้อนต่อรอบ!',
+    subtitle: 'ฟาร์มรูน 6 เซ็ต (มี SPD!) ด่าน 9–10 การันตีรูน MYTHIC สูงสุด 4 ก้อนต่อรอบ!',
     accentColor: '#38bdf8',
     rewardTag: 'ฟาร์มรูน 6 เซ็ต (SPD)',
     zoneVisualIndex: 4,

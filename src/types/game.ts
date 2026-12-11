@@ -39,7 +39,7 @@ export type RuneSlot = 1 | 2 | 3 | 4;
 
 export type RuneMainStatType = 'atkFlat' | 'hpFlat' | 'defFlat' | 'spd' | 'crit' | 'atkPct';
 
-export type SkillTargetType = 'single_enemy' | 'all_enemies' | 'all_allies';
+export type SkillTargetType = 'single_enemy' | 'all_enemies' | 'all_allies' | 'self';
 
 export type SkillVfxType =
   | 'slash'
@@ -252,6 +252,7 @@ export interface SkillDef {
   reviveAllies?: boolean;
   teamMpRestore?: number;
   buffAtkTurns?: number;
+  buffDefTurns?: number; // +45% DEF & -20% damage taken
   buffCritTurns?: number;
   buffSpdTurns?: number; // +30% SPD
   buffCounterTurns?: number; // Auto-counterattack when hit by enemy!
@@ -319,11 +320,15 @@ export interface BattleUnit {
   signatureBonus?: SignatureWeaponBonus;
   isTrialGuest?: boolean;
   atkBuffTurns: number;
+  defBuffTurns?: number; // +45% DEF & -20% incoming damage!
   critBuffTurns: number;
   spdBuffTurns?: number;
   counterTurns?: number;
   tauntTurns?: number;
   invincibleTurns?: number;
+  passiveStacks?: number; // Hero-unique ramping stacks (Escanor Noon, Saitama Hit-Charge, Ichigo/Mereo Ramp)
+  passiveHitCounter?: number; // Hit tracker (Gojo Limitless every 2nd hit!)
+  passiveTriggered?: boolean; // One-time trigger flag (Guts 1-HP Immortal Endure!)
   burnTurns?: number;
   burnPower?: number;
   bleedTurns?: number;

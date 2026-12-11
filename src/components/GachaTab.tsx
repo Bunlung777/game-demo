@@ -73,7 +73,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
         <div>
           <span className="pixel-badge limited-badge">กิจกรรมหน้าตู้ตัวใหม่!</span>
           <strong style={{ display: 'block', marginTop: 3 }}>
-            อีเวนต์สุริยคราส: ทดลองเล่นเซเลน่า + รับเพชรและตั๋วสุ่มฟรี!
+            อีเวนต์เซียนหกวิถี: ทดลองเล่นอุจิวะ มาดาระ + รับเพชรและตั๋วสุ่มฟรี!
           </strong>
         </div>
         <span className="event-promo-cta">

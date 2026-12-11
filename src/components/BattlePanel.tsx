@@ -194,7 +194,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                 </span>
               </div>
               {((ally.heroStacks ?? 0) > 0 ||
+                (ally.passiveStacks ?? 0) > 0 ||
                 ally.atkBuffTurns > 0 ||
+                (ally.defBuffTurns ?? 0) > 0 ||
                 ally.critBuffTurns > 0 ||
                 (ally.spdBuffTurns ?? 0) > 0 ||
                 (ally.counterTurns ?? 0) > 0 ||
@@ -206,6 +208,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                       {ally.heroStackLabel ?? 'พลัง'} x{ally.heroStacks}
                     </span>
                   )}
+                  {(ally.passiveStacks ?? 0) > 0 && (
+                    <span className="status-chip status-stack">
+                      พาสซีฟ x{ally.passiveStacks}
+                    </span>
+                  )}
                   {(ally.invincibleTurns ?? 0) > 0 && (
                     <span className="status-chip status-inv">อมตะ {ally.invincibleTurns}T</span>
                   )}
@@ -214,6 +221,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                   )}
                   {(ally.tauntTurns ?? 0) > 0 && (
                     <span className="status-chip status-tnt">ยั่วยุ {ally.tauntTurns}T</span>
+                  )}
+                  {(ally.defBuffTurns ?? 0) > 0 && (
+                    <span className="status-chip status-inv">DEF+</span>
                   )}
                   {(ally.spdBuffTurns ?? 0) > 0 && (
                     <span className="status-chip status-spd">SPD+</span>

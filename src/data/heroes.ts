@@ -11,11 +11,11 @@ export const ELEMENT_META: Record<HeroElement, { label: string; color: string }>
 };
 
 export const ROLE_META: Record<HeroRole, { label: string; scopeTag: string }> = {
-  tank: { label: 'แทงก์', scopeTag: 'โล่/ยั่วยุ' },
-  striker: { label: 'นักรบ', scopeTag: 'ดวลเดี่ยว+กวาดULT' },
-  mage: { label: 'จอมเวท', scopeTag: 'เวทหมู่ 100%' },
-  healer: { label: 'ฮีล/ซัพ', scopeTag: 'ฮีล/บัฟทีม' },
-  assassin: { label: 'นักฆ่า', scopeTag: 'ตีเดี่ยว 100%' },
+  tank: { label: 'แทงก์', scopeTag: 'โล่/เกราะ/ยั่วยุ' },
+  striker: { label: 'นักรบ', scopeTag: 'ดวล/บัฟ/กวาด' },
+  mage: { label: 'จอมเวท', scopeTag: 'เวทหมู่/คุมเกม' },
+  healer: { label: 'ซัพ/บัฟ', scopeTag: 'บัฟทีม/ฮีล' },
+  assassin: { label: 'นักฆ่า', scopeTag: 'ปิดบอส/ความเร็ว' },
 };
 
 const CORE_HEROES: Array<Omit<HeroDef, 'pool'>> = [

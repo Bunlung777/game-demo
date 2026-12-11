@@ -27,18 +27,18 @@ export interface FeaturedEventMissionDef {
   rewardText: string;
 }
 
-export const FEATURED_EVENT_ID = 'event_selena_eclipse_v1';
-export const FEATURED_EVENT_TITLE = 'อีเวนต์หน้าตู้: สุริยคราสแห่งแสงจันทร์';
+export const FEATURED_EVENT_ID = 'event_madara_sixpaths_v2';
+export const FEATURED_EVENT_TITLE = 'อีเวนต์หน้าตู้: เซียนหกวิถี อุจิวะ มาดาระ';
 export const FEATURED_EVENT_HERO_ID = 'h_selena_eclipse';
 export const FEATURED_EVENT_WEAPON_ID = 'w_eclipse_solblade';
 export const FEATURED_EVENT_SUBTITLE =
-  'ทดลองทีมรวมดาราอนิเมะ! "เซเลน่า (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "อุจิวะ อิทาจิ (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
+  'ทดลองทีมรวมดาราอนิเมะ! "อุจิวะ มาดาระ เซียนหกวิถี (Limited)" + "โกโจ ซาโตรุ (ตัวลับ 0.05%)" + "อุจิวะ อิทาจิ (ตัวลับ 0.05%)" พร้อมอาวุธประจำตัวเต็มรูปแบบ!';
 
 export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
   {
     index: 0,
-    name: 'บทที่ 1: ทดลองทีม เซเลน่า + โกโจ + อิทาจิ!',
-    subtitle: 'ทีมฮีโร่อนิเมะ Pixel Art 64x64 พร้อมอาวุธประจำตัวครบทีมให้กดสกิลและชมคัตอิน S3 ฟรี!',
+    name: 'บทที่ 1: ทดลองทีม มาดาระ + โกโจ + อิทาจิ!',
+    subtitle: 'ทีมฮีโร่อนิเมะ 32-bit 128x128 พร้อมอาวุธประจำตัวครบทีมให้กดสกิลและชมคัตอินไม้ตายฟรี!',
     isTrialStage: true,
     zoneVisualIndex: 3,
     recommendedCp: 400,
@@ -51,13 +51,13 @@ export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
   },
   {
     index: 1,
-    name: 'บทที่ 2: ศึกผู้พิทักษ์หอคอยจันทรา',
-    subtitle: 'นำทีมของคุณฝ่ากองทัพเงาจันทรา รับเพชร ตั๋ว และรูนระดับ Epic!',
+    name: 'บทที่ 2: สงครามนินจาโลก ร่างแยกเงาลิมโบ้',
+    subtitle: 'นำทีมของคุณฝ่ากองทัพเงาลิมโบ้ รับเพชร ตั๋ว และรูนระดับ Epic!',
     isTrialStage: false,
     zoneVisualIndex: 1,
-    recommendedCp: 1600,
-    hpScale: 2.2,
-    atkScale: 1.65,
+    recommendedCp: 2200,
+    hpScale: 2.8,
+    atkScale: 1.95,
     firstClearGems: 350,
     firstClearTickets: 2,
     repeatPotions: 5,
@@ -66,13 +66,13 @@ export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
   },
   {
     index: 2,
-    name: 'บทที่ 3: บอสสุริยคราสทมิฬ',
+    name: 'บทที่ 3: จันทรานิรันดร์ ร่างสถิตสิบหาง',
     subtitle: 'ด่านบอสสูงสุดประจำอีเวนต์! ปราบเพื่อรับ 500 เพชร + 3 ตั๋ว + รูน Legendary!',
     isTrialStage: false,
     zoneVisualIndex: 4,
-    recommendedCp: 3200,
-    hpScale: 3.8,
-    atkScale: 2.35,
+    recommendedCp: 4800,
+    hpScale: 4.8,
+    atkScale: 2.75,
     firstClearGems: 500,
     firstClearTickets: 3,
     repeatPotions: 7,
@@ -84,8 +84,8 @@ export const FEATURED_EVENT_STAGES: FeaturedEventStageDef[] = [
 export const FEATURED_EVENT_MISSIONS: FeaturedEventMissionDef[] = [
   {
     id: 'ev_m1_trial',
-    title: 'ทดลองพลังเซเลน่า',
-    description: 'ผ่านด่านกิจกรรม บทที่ 1 (ทดลองเล่นตัวละครใหม่พร้อมอาวุธประจำตัว)',
+    title: 'ทดลองพลังเซียนหกวิถี มาดาระ',
+    description: 'ผ่านด่านกิจกรรม บทที่ 1 (ทดลองเล่นตัวละครลิมิเต็ดพร้อมอาวุธประจำตัว)',
     target: 1,
     getProgress: (s) => (s.featuredEvent.clearedStageIndices.includes(0) ? 1 : 0),
     reward: { gems: 300, tickets: 2 },
@@ -93,7 +93,7 @@ export const FEATURED_EVENT_MISSIONS: FeaturedEventMissionDef[] = [
   },
   {
     id: 'ev_m2_clear_all',
-    title: 'พิชิตอีเวนต์สุริยคราสครบ 3 บท',
+    title: 'พิชิตอีเวนต์เซียนหกวิถีครบ 3 บท',
     description: 'เคลียร์ด่านอีเวนต์หน้าตู้ครบทั้ง 3 บท',
     target: 3,
     getProgress: (s) => s.featuredEvent.clearedStageIndices.length,
@@ -129,7 +129,7 @@ export const FEATURED_EVENT_MISSIONS: FeaturedEventMissionDef[] = [
   },
   {
     id: 'ev_m6_win10',
-    title: 'ชัยชนะแห่งสุริยคราส',
+    title: 'ชัยชนะแห่งเซียนหกวิถี',
     description: 'ชนะการต่อสู้โหมดใดก็ได้ครบ 10 ครั้ง',
     target: 10,
     getProgress: (s) => s.totalBattlesWon,

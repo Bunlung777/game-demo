@@ -32,26 +32,26 @@ function mkSigWeapon(
 
 export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
   // =========================================================
-  // FEATURED LIMITED EVENT SIGNATURE WEAPON (SELENA!)
+  // FEATURED LIMITED EVENT SIGNATURE WEAPON (SIX PATHS MADARA!)
   // =========================================================
   mkSigWeapon(
     'w_eclipse_solblade',
-    'ดาบจันทราสุริยคราส',
+    'คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ',
     'mythic',
     'limited',
     'h_selena_eclipse',
-    'dragonblade',
-    48,
+    'staff',
+    50,
+    22,
     20,
-    18,
-    { primary: '#fff5b8', secondary: '#581c87', accent: '#ff4d8d', glow: '#ffd166' },
+    { primary: '#e2e8f0', secondary: '#18181b', accent: '#a855f7', glow: '#c084fc' },
     {
-      title: 'สุริยคราสซ้อนทับ',
-      desc: 'สกิลแรงขึ้น +35%, SPD +8, CRIT +15% และระเบิดคลื่นสุริยคราสเสริมทุกสกิล!',
-      skillDmgPct: 35,
-      bonusCrit: 15,
+      title: 'สัจจะหกวิถีไร้เทียมทาน',
+      desc: 'สกิลแรงขึ้น +38%, SPD +8, CRIT +16% และระเบิดลูกแก้วแสวงสัจจะเสริมทุกสกิล!',
+      skillDmgPct: 38,
+      bonusCrit: 16,
       bonusSpd: 8,
-      vfxColor: '#ffd166',
+      vfxColor: '#c084fc',
       extraEffect: 'burn_burst',
     }
   ),
@@ -338,10 +338,10 @@ export const SIGNATURE_AND_LIMITED_GEAR: GearItem[] = [
   // =========================================================
   // LIMITED & SECRET NON-WEAPON EQUIPMENT (NO PETS!)
   // =========================================================
-  { id: 'o_lim_eclipse_aegis', name: 'โล่สุริยคราส (LIMITED)', slot: 'offhand', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'โล่คู่กายจักรพรรดินีสุริยคราส เปล่งแสงทองม่วง', atk: 30, luck: 18, crit: 16, shape: 'aegis', palette: { primary: '#ffd166', secondary: '#4c1d95', accent: '#ff4d8d', glow: '#ffd166' } },
-  { id: 'h_lim_eclipse_crown', name: 'มงกุฎจันทราสุริยคราส (LIMITED)', slot: 'hat', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'มงกุฎศักดิ์สิทธิ์ลิมิเต็ด เพิ่มคริติคอลและพลังเวทสูง', atk: 28, luck: 18, crit: 20, shape: 'crown', palette: { primary: '#fff5b8', secondary: '#581c87', accent: '#ff4d8d', glow: '#ffd166' } },
-  { id: 'a_lim_eclipse_gown', name: 'เกราะจักรพรรดินีสุริยคราส (LIMITED)', slot: 'armor', rarity: 'legendary', pool: 'limited', setId: 'celestial', description: 'ชุดเกราะทอจากแสงจันทร์และสุริยัน', atk: 21, luck: 14, crit: 12, shape: 'dragon_plate', palette: { primary: '#4c1d95', secondary: '#1e1b4b', accent: '#ffd166', glow: '#c084fc' } },
-  { id: 'c_lim_eclipse_wings', name: 'ปีกสุริยคราสสองภพ (LIMITED)', slot: 'wings', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'ปีกแสงทองและเงาจันทรา เร่งความเร็ว SPD ขั้นสุด!', atk: 31, luck: 20, crit: 18, shape: 'angel_wings', palette: { primary: '#ffd166', secondary: '#4c1d95', accent: '#ff70a6', glow: '#ffd166' } },
+  { id: 'o_lim_eclipse_aegis', name: 'พัดกุนไบอุจิวะ (LIMITED)', slot: 'offhand', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'พัดศึกในตำนานของมาดาระ สะท้อนแรงปะทะและเสริมเกราะมหาศาล', atk: 30, luck: 18, crit: 16, shape: 'aegis', palette: { primary: '#e2e8f0', secondary: '#4c1d95', accent: '#a855f7', glow: '#c084fc' } },
+  { id: 'h_lim_eclipse_crown', name: 'หน้าผากเนตรสังสาระหกวิถี (LIMITED)', slot: 'hat', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'พลังเนตรสังสาระลิมิเต็ด เพิ่มคริติคอลและพลังจักระขั้นสูงสุด', atk: 28, luck: 18, crit: 20, shape: 'crown', palette: { primary: '#f8fafc', secondary: '#581c87', accent: '#ef4444', glow: '#c084fc' } },
+  { id: 'a_lim_eclipse_gown', name: 'เสื้อคลุมเซียนหกวิถี (LIMITED)', slot: 'armor', rarity: 'legendary', pool: 'limited', setId: 'celestial', description: 'เสื้อคลุมสีขาวประดับมากาทามะของร่างสถิตสิบหาง', atk: 21, luck: 14, crit: 12, shape: 'dragon_plate', palette: { primary: '#f1f5f9', secondary: '#18181b', accent: '#a855f7', glow: '#c084fc' } },
+  { id: 'c_lim_eclipse_wings', name: 'วงแหวนลูกแก้วแสวงสัจจะ (LIMITED)', slot: 'wings', rarity: 'mythic', pool: 'limited', setId: 'celestial', description: 'ลูกแก้วแสวงสัจจะ 6 ลูกหมุนรอบหลัง เร่งความเร็ว SPD ขั้นสุด!', atk: 31, luck: 20, crit: 18, shape: 'angel_wings', palette: { primary: '#18181b', secondary: '#4c1d95', accent: '#c084fc', glow: '#e879f9' } },
 
   { id: 'o_lim_storm_tome', name: 'ตำราอัสนีสวรรค์ (LIMITED)', slot: 'offhand', rarity: 'epic', pool: 'limited', description: 'คัมภีร์สายฟ้าลิมิเต็ด เพิ่มคริติคอลและสปีด', atk: 13, luck: 9, crit: 10, shape: 'tome', palette: { primary: '#38bdf8', secondary: '#1e3a8a', accent: '#ffd166', glow: '#38bdf8' } },
   { id: 'h_lim_sakura_tiara', name: 'รัดเกล้าซากุระ (LIMITED)', slot: 'hat', rarity: 'epic', pool: 'limited', description: 'รัดเกล้าเทศกาลลิมิเต็ด งามสง่าและเสริมคริ', atk: 12, luck: 10, crit: 11, shape: 'tiara', palette: { primary: '#fbcfe8', secondary: '#9d174d', accent: '#ffd166', glow: '#f472b6' } },

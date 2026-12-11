@@ -14,9 +14,9 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     id: 'hero_limited',
     kind: 'hero',
     isLimited: true,
-    name: 'ตู้ลิมิเต็ดหน้าตู้: จักรพรรดินีสุริยคราส',
+    name: 'ตู้ลิมิเต็ดหน้าตู้: เซียนหกวิถี อุจิวะ มาดาระ',
     subtitle:
-      'Rate-Up เซเลน่า (Mythic Limited) + ฮีโร่ Limited พิเศษ + ลุ้นตัวลับ 0.05%! ไม่มีสัตว์เลี้ยง สุ่มได้ตัวละครล้วน!',
+      'Rate-Up อุจิวะ มาดาระ เซียนหกวิถี (Mythic Limited) + ฮีโร่ Limited พิเศษ + ลุ้นตัวลับ 0.05%! ไม่มีสัตว์เลี้ยง สุ่มได้ตัวละครล้วน!',
     tag: 'EVENT LIMITED',
     accentColor: '#ffd166',
     bgGradient: 'linear-gradient(135deg, #4a154b 0%, #1c103b 100%)',
@@ -43,7 +43,7 @@ export const GACHA_BANNERS: GachaBannerDef[] = [
     isLimited: true,
     name: 'ตู้อาวุธประจำตัว & อุปกรณ์ลิมิเต็ด',
     subtitle:
-      'Rate-Up ดาบจันทราสุริยคราส (อาวุธประจำตัวเซเลน่า!) + อุปกรณ์ Limited 5 ช่อง + ลุ้นอุปกรณ์ลับ 0.05% (ไม่มีสัตว์เลี้ยง)',
+      'Rate-Up คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ (อาวุธประจำตัวมาดาระ!) + อุปกรณ์ Limited 5 ช่อง + ลุ้นอุปกรณ์ลับ 0.05% (ไม่มีสัตว์เลี้ยง)',
     tag: 'SIGNATURE LIMITED',
     accentColor: '#00f5d4',
     bgGradient: 'linear-gradient(135deg, #0c3547 0%, #2b1445 100%)',

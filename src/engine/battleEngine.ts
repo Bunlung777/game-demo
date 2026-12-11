@@ -5,6 +5,7 @@ import {
   FEATURED_EVENT_WEAPON_ID,
 } from '../data/featuredEvent';
 import { HERO_MAP, TOWER_DUNGEON_BG_ASSET, ZONE_BG_ASSETS } from '../data/heroes';
+import { getHeroPassive } from '../data/heroPassives';
 import { getAwakenedSkillDef } from '../data/starAwakening';
 import { GEAR_ITEMS, GEAR_MAP } from '../data/items';
 import { MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
@@ -148,10 +149,45 @@ function buildAllyParty(state: SaveState): BattleUnit[] {
     };
   });
 
-  // Apply 4★ Team-Wide Opening Passives (Tank opening team shield, Healer opening team gauge + shield!)
+  // Apply Opening Signature Passives (Team ATK/DEF/SPD Buffers & Tank Retaliators!) + 4★ Passives
   for (const u of units) {
     const def = u.heroId ? HERO_MAP[u.heroId] : null;
-    if (!def || (u.stars ?? 1) < 4) continue;
+    if (!def) continue;
+    const passive = getHeroPassive(def);
+
+    if (
+      passive.kind === 'madoka_miracle' ||
+      passive.kind === 'saber_avalon' ||
+      passive.kind === 'team_def_fortress'
+    ) {
+      const sh = Math.round(u.atk * (passive.kind === 'saber_avalon' ? 1.25 : 1.0));
+      const defT = passive.kind === 'saber_avalon' ? 3 : 2;
+      for (const ally of units) {
+        ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + sh);
+        ally.defBuffTurns = Math.max(ally.defBuffTurns ?? 0, defT);
+      }
+    } else if (
+      passive.kind === 'aqua_war_aura' ||
+      passive.kind === 'selena_eclipse_twin' ||
+      passive.kind === 'team_atk_banner'
+    ) {
+      for (const ally of units) {
+        ally.atkBuffTurns = Math.max(ally.atkBuffTurns, 2);
+        if (passive.kind !== 'team_atk_banner') {
+          ally.critBuffTurns = Math.max(ally.critBuffTurns, 2);
+        }
+      }
+    } else if (passive.kind === 'whis_rewind_aura' || passive.kind === 'team_spd_haste') {
+      const gaugeBoost = passive.kind === 'whis_rewind_aura' ? 200 : 150;
+      for (const ally of units) {
+        ally.spdBuffTurns = Math.max(ally.spdBuffTurns ?? 0, 2);
+        ally.actionGauge = Math.min(ACTION_THRESHOLD * 1.1, ally.actionGauge + gaugeBoost);
+      }
+    } else if (passive.kind === 'iron_retaliator') {
+      u.counterTurns = Math.max(u.counterTurns ?? 0, 2);
+    }
+
+    if ((u.stars ?? 1) < 4) continue;
     if (def.role === 'tank') {
       const sh = Math.round(u.atk * 1.15);
       for (const ally of units) {
@@ -191,7 +227,7 @@ function buildTrialFeaturedHeroUnit(): BattleUnit {
     spd: 44,
     actionGauge: 0,
     signatureActive: true,
-    signatureWeaponName: sigWeapon?.name ?? 'ดาบจันทราสุริยคราส',
+    signatureWeaponName: sigWeapon?.name ?? 'คทาเซียนหกวิถี & ลูกแก้วแสวงสัจจะ',
     signatureBonus: sigWeapon?.signatureBonus,
     isTrialGuest: true,
     atkBuffTurns: 0,
@@ -477,7 +513,7 @@ export function createBattle(
     const zMonsters = ZONES[eStage.zoneVisualIndex % ZONES.length].monsters;
     enemies = [
       buildEnemyUnit(zMonsters[0], 0, 0.85 * eStage.hpScale, 0.85 * eStage.atkScale, spdBonus, '', rng),
-      buildEnemyUnit(zMonsters[3], 1, 1.05 * eStage.hpScale, 1.0 * eStage.atkScale, spdBonus + 2, ' (สุริยคราส)', rng),
+      buildEnemyUnit(zMonsters[3], 1, 1.05 * eStage.hpScale, 1.0 * eStage.atkScale, spdBonus + 2, ' (สิบหาง)', rng),
       buildEnemyUnit(zMonsters[2], 2, 0.85 * eStage.hpScale, 0.85 * eStage.atkScale, spdBonus, '', rng),
     ];
   } else if (opts.mode === 'monthly') {
@@ -557,6 +593,15 @@ export function createBattle(
   }
 
   // Advance Speed Gauge immediately to find the fastest first actor!
+  const hasAinzOpening = allies.some(
+    (a) => a.heroId && HERO_MAP[a.heroId] && getHeroPassive(HERO_MAP[a.heroId]).kind === 'ainz_despair_dot'
+  );
+  if (hasAinzOpening) {
+    for (const e of enemies) {
+      e.defBreakTurns = Math.max(e.defBreakTurns ?? 0, 2);
+    }
+  }
+
   const firstTurn = advanceSpeedQueue(allies, enemies, 0);
   const firstActorName =
     firstTurn.activeAllyId
@@ -604,13 +649,47 @@ function calcDamage(
     shieldScaling?: boolean;
     spdScaling?: number;
     stackMult?: number;
+    isSingleTarget?: boolean;
   }
 ): { damage: number; isCrit: boolean } {
+  const attackerDef = attacker.heroId ? HERO_MAP[attacker.heroId] : undefined;
+  const attackerPassive = attackerDef ? getHeroPassive(attackerDef).kind : undefined;
+  const defenderDef = defender.heroId ? HERO_MAP[defender.heroId] : undefined;
+  const defenderPassive = defenderDef ? getHeroPassive(defenderDef).kind : undefined;
+
+  // Hero-unique Passive ATK/Ramp/Crit/Damage Modifiers!
+  let passiveAtkMult = 1.0;
+  let passiveArmorPierce = 0;
+  let passiveCritDmg = 1.75;
+  let forceCrit = false;
+  const pStacks = attacker.passiveStacks ?? 0;
+
+  if (attackerPassive === 'escanor_high_noon') passiveAtkMult += pStacks * 0.18;
+  else if (attackerPassive === 'tensa_ramp') passiveAtkMult += pStacks * 0.15;
+  else if (attackerPassive === 'mereo_blazing_ramp') passiveAtkMult += pStacks * 0.12;
+  else if (attackerPassive === 'saitama_limiter') passiveAtkMult += pStacks * 0.2;
+  else if (attackerPassive === 'boss_slayer' && (defender.isBoss || extra?.isSingleTarget)) {
+    passiveAtkMult += 0.28;
+    passiveArmorPierce += 0.15;
+  } else if (attackerPassive === 'vampire_duelist' && attacker.hp < attacker.maxHp * 0.55) {
+    passiveAtkMult += 0.25;
+  } else if (attackerPassive === 'selena_eclipse_twin' && (defender.markTurns ?? 0) > 0) {
+    passiveAtkMult += 0.3;
+  } else if (attackerPassive === 'zoro_king_haki') {
+    if ((defender.defBreakTurns ?? 0) > 0) forceCrit = true;
+    passiveCritDmg = 2.1;
+  } else if (attackerPassive === 'crit_assassin') {
+    passiveCritDmg = 2.05;
+  }
+
   const atkMult =
     (attacker.atkBuffTurns > 0 ? 1.3 : 1.0) *
-    ((attacker.atkDownTurns ?? 0) > 0 ? 0.7 : 1.0);
-  const critChance = Math.min(95, attacker.crit + (attacker.critBuffTurns > 0 ? 20 : 0) + bonusCrit);
-  const isCrit = rng() * 100 < critChance;
+    ((attacker.atkDownTurns ?? 0) > 0 ? 0.7 : 1.0) *
+    passiveAtkMult;
+  const critChance = forceCrit
+    ? 100
+    : Math.min(95, attacker.crit + (attacker.critBuffTurns > 0 ? 20 : 0) + bonusCrit);
+  const isCrit = forceCrit || rng() * 100 < critChance;
   const execMult = executeBonus > 0 && defender.hp < defender.maxHp * 0.5 ? 1 + executeBonus : 1.0;
 
   const debuffMult =
@@ -630,15 +709,22 @@ function calcDamage(
 
   const effectiveAtk =
     (attacker.atk + bonusAtkFlat) * atkMult * multiplier * execMult * debuffMult * berserkMult * stackMult;
+  const defBuffMult = (defender.defBuffTurns ?? 0) > 0 ? 1.45 : 1.0;
   const defBreakMult = (defender.defBreakTurns ?? 0) > 0 ? 0.55 : 1.0;
-  const effectiveDef = defender.def * defBreakMult * (1 - armorPierce);
+  const totalPierce = Math.min(0.95, armorPierce + passiveArmorPierce);
+  const effectiveDef = defender.def * defBuffMult * defBreakMult * (1 - totalPierce);
   const mitigation = effectiveAtk / (effectiveAtk + effectiveDef * 0.9 + 12);
   const variance = 0.93 + rng() * 0.14;
   const vulnMult =
     ((defender.markTurns ?? 0) > 0 ? 1.3 : 1.0) *
     ((defender.bleedTurns ?? 0) > 0 ? 1.12 : 1.0);
+  // Damage Reduction from DEF+ Buff (-20%) & Defensive Passives (Saitama -35%, Luffy/Iron -20%)
+  let dmgRedMult = (defender.defBuffTurns ?? 0) > 0 ? 0.8 : 1.0;
+  if (defenderPassive === 'saitama_limiter') dmgRedMult *= 0.65;
+  else if (defenderPassive === 'nika_rubber' || defenderPassive === 'iron_retaliator') dmgRedMult *= 0.8;
+
   const raw =
-    effectiveAtk * (0.55 + mitigation * 0.75) * (isCrit ? 1.75 : 1.0) * vulnMult * variance;
+    effectiveAtk * (0.55 + mitigation * 0.75) * (isCrit ? passiveCritDmg : 1.0) * vulnMult * dmgRedMult * variance;
 
   return { damage: Math.max(4, Math.round(raw)), isCrit };
 }
@@ -769,6 +855,65 @@ export function executeAllySkill(
   let logText = `${actor.name} (SPD ${getEffectiveSpd(actor)}) ใช้ [${skill.name}]${sigBonus ? ` ✦[${sigBonus.title}]` : ''}`;
   let totalDmg = 0;
 
+  const actorPassive = getHeroPassive(heroDef);
+
+  // On-Action Signature Passives (Turn Ramp, Mana Regen, Aura Heals/Batteries!)
+  if (actorPassive.kind === 'escanor_high_noon') {
+    const nextP = Math.min(5, (updatedActor.passiveStacks ?? 0) + 1);
+    updatedActor.passiveStacks = nextP;
+    const noonShield = Math.round(updatedActor.atk * 0.45);
+    updatedActor.shield = Math.min(Math.round(updatedActor.maxHp * 0.85), updatedActor.shield + noonShield);
+    popups.push({ unitId: updatedActor.id, text: `เที่ยงตรง +${nextP * 18}% ATK!`, color: '#fbbf24' });
+  } else if (actorPassive.kind === 'tensa_ramp') {
+    const nextP = Math.min(5, (updatedActor.passiveStacks ?? 0) + 1);
+    updatedActor.passiveStacks = nextP;
+    popups.push({ unitId: updatedActor.id, text: `เท็นสะ +${nextP * 15}% ATK`, color: '#a855f7' });
+  } else if (actorPassive.kind === 'mereo_blazing_ramp') {
+    const nextP = Math.min(6, (updatedActor.passiveStacks ?? 0) + 1);
+    updatedActor.passiveStacks = nextP;
+    popups.push({ unitId: updatedActor.id, text: `เพลิงคลั่ง +${nextP * 12}% ATK`, color: '#f97316' });
+  } else if (actorPassive.kind === 'yuno_mana_beloved') {
+    updatedActor.mp = Math.min(updatedActor.maxMp, updatedActor.mp + 15);
+    popups.push({ unitId: updatedActor.id, text: 'มานา +15', color: '#4ade80' });
+  } else if (actorPassive.kind === 'rimuru_raphael') {
+    updatedActor.mp = Math.min(updatedActor.maxMp, updatedActor.mp + 15);
+    updatedActor.ult = Math.min(100, updatedActor.ult + 12);
+    const sh = Math.round(updatedActor.atk * 0.55);
+    updatedActor.shield = Math.min(Math.round(updatedActor.maxHp * 0.85), updatedActor.shield + sh);
+    popups.push({ unitId: updatedActor.id, text: 'ราฟาเอล +MP/โล่!', color: '#67e8f9' });
+  } else if (actorPassive.kind === 'tanjiro_breath_flow' && updatedActor.hp < updatedActor.maxHp) {
+    const h = Math.round(updatedActor.maxHp * 0.12);
+    updatedActor.hp = Math.min(updatedActor.maxHp, updatedActor.hp + h);
+    popups.push({ unitId: updatedActor.id, text: `ปราณ +${h} HP`, color: '#56e39f' });
+  } else if (actorPassive.kind === 'saber_avalon' && updatedActor.hp < updatedActor.maxHp) {
+    const h = Math.round(updatedActor.maxHp * 0.1);
+    updatedActor.hp = Math.min(updatedActor.maxHp, updatedActor.hp + h);
+    popups.push({ unitId: updatedActor.id, text: `อวาลอน +${h} HP`, color: '#ffd166' });
+  } else if (actorPassive.kind === 'madoka_miracle') {
+    const injured = nextAllies
+      .filter((a) => a.hp > 0 && a.hp < a.maxHp)
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (injured) {
+      const h = Math.round(injured.maxHp * 0.12);
+      injured.hp = Math.min(injured.maxHp, injured.hp + h);
+      popups.push({ unitId: injured.id, text: `พรมาโดกะ +${h}`, color: '#f9a8d4' });
+    }
+  } else if (actorPassive.kind === 'whis_rewind_aura') {
+    for (const a of nextAllies) {
+      if (a.hp > 0) a.ult = Math.min(100, a.ult + 8);
+    }
+    popups.push({ unitId: updatedActor.id, text: 'เวลาวิส +8% ULT ทีม', color: '#7dd3fc' });
+  } else if (actorPassive.kind === 'aqua_war_aura') {
+    for (const a of nextAllies) {
+      if (a.hp > 0) a.mp = Math.min(a.maxMp, a.mp + 10);
+    }
+  } else if (actorPassive.kind === 'team_atk_banner' && skill.ultCost > 0) {
+    for (const a of nextAllies) {
+      if (a.hp > 0) a.atkBuffTurns = Math.max(a.atkBuffTurns, 2);
+    }
+    popups.push({ unitId: updatedActor.id, text: 'ธงรบ ATK+30% ทีม!', color: '#ffd166' });
+  }
+
   // HP Sacrifice mechanic (Berserker / Demon blood / Hollow power)
   if (skill.hpCostRatio && skill.hpCostRatio > 0 && updatedActor.hp > 1) {
     const costHp = Math.min(updatedActor.hp - 1, Math.max(1, Math.round(updatedActor.maxHp * skill.hpCostRatio)));
@@ -838,6 +983,7 @@ export function executeAllySkill(
             shieldScaling: skill.shieldScaling,
             spdScaling: skill.spdScaling,
             stackMult,
+            isSingleTarget: skill.targetType === 'single_enemy',
           }
         );
         const applied = applyDamageToUnit(nextEnemies[idx], damage);
@@ -941,11 +1087,79 @@ export function executeAllySkill(
           isCrit: true,
         });
       }
+
+      // Hero-Specific Offensive Passives (Irreplaceable Tactical Triggers!)
+      if (actorPassive.kind === 'hakai_execute' && nextEnemies[idx].hp > 0) {
+        if (!nextEnemies[idx].isBoss && nextEnemies[idx].hp <= nextEnemies[idx].maxHp * 0.22) {
+          totalDmg += nextEnemies[idx].hp;
+          nextEnemies[idx].hp = 0;
+          popups.push({ unitId: target.id, text: 'ฮาไค! ลบสสาร!', color: '#d946ef', isCrit: true });
+        } else if (nextEnemies[idx].isBoss) {
+          const hakaiBonus = Math.max(10, Math.round(targetSumDmg * 0.25));
+          nextEnemies[idx] = applyDamageToUnit(nextEnemies[idx], hakaiBonus).next;
+          totalDmg += hakaiBonus;
+          popups.push({ unitId: target.id, text: `ฮาไค -${hakaiBonus}!`, color: '#c084fc', isCrit: true });
+        }
+      } else if (
+        actorPassive.kind === 'sukuna_shrine_cut' &&
+        nextEnemies[idx].hp > 0 &&
+        nextEnemies[idx].hp < nextEnemies[idx].maxHp * 0.5
+      ) {
+        const cleave = Math.max(10, Math.round(updatedActor.atk * 0.48));
+        nextEnemies[idx] = applyDamageToUnit(nextEnemies[idx], cleave).next;
+        totalDmg += cleave;
+        popups.push({ unitId: target.id, text: `คลีฟซ้ำ! -${cleave}`, color: '#fb7185', isCrit: true });
+      } else if (
+        actorPassive.kind === 'kirito_dual_followup' &&
+        nextEnemies[idx].hp > 0 &&
+        rng() < 0.5
+      ) {
+        const follow = Math.max(10, Math.round(updatedActor.atk * 0.55));
+        nextEnemies[idx] = applyDamageToUnit(nextEnemies[idx], follow).next;
+        totalDmg += follow;
+        popups.push({ unitId: target.id, text: `ดาบคู่ซ้ำ! -${follow}`, color: '#38bdf8', isCrit: true });
+      } else if (actorPassive.kind === 'asta_antimagic' && nextEnemies[idx].hp > 0) {
+        if (nextEnemies[idx].shield > 0) {
+          nextEnemies[idx].shield = 0;
+          popups.push({ unitId: target.id, text: 'ลบล้างโล่!', color: '#ef4444' });
+        }
+        const antiDmg = Math.max(8, Math.round(targetSumDmg * 0.25));
+        nextEnemies[idx] = applyDamageToUnit(nextEnemies[idx], antiDmg).next;
+        totalDmg += antiDmg;
+        updatedActor.defBuffTurns = Math.max(updatedActor.defBuffTurns ?? 0, 2);
+        popups.push({ unitId: target.id, text: `แอนตี้เมจิก -${antiDmg}`, color: '#ef4444' });
+      } else if (actorPassive.kind === 'baryon_drain' && nextEnemies[idx].hp > 0) {
+        nextEnemies[idx].actionGauge = Math.max(0, nextEnemies[idx].actionGauge - 150);
+        updatedActor.heroStacks = Math.min(5, (updatedActor.heroStacks ?? 0) + 1);
+        popups.push({ unitId: target.id, text: 'บาเรียน -15% เกจ', color: '#fb923c' });
+      } else if (actorPassive.kind === 'yuno_mana_beloved' && nextEnemies[idx].hp > 0) {
+        nextEnemies[idx].actionGauge = Math.max(0, nextEnemies[idx].actionGauge - 120);
+      } else if (actorPassive.kind === 'mereo_blazing_ramp' && nextEnemies[idx].hp > 0) {
+        nextEnemies[idx].burnTurns = Math.max(nextEnemies[idx].burnTurns ?? 0, 1);
+        nextEnemies[idx].burnPower = Math.max(nextEnemies[idx].burnPower ?? 0, Math.round(updatedActor.atk * 0.55));
+      } else if (actorPassive.kind === 'tanjiro_breath_flow' && (nextEnemies[idx].burnTurns ?? 0) > 0) {
+        nextEnemies[idx].burnTurns = (nextEnemies[idx].burnTurns ?? 0) + 1;
+      }
+
+      if (anyCrit) {
+        if (actorPassive.kind === 'adolla_crit_gauge') {
+          updatedActor.actionGauge = Math.min(ACTION_THRESHOLD * 1.2, updatedActor.actionGauge + 250);
+          popups.push({ unitId: updatedActor.id, text: 'อะโดลล่า +25% เกจ!', color: '#fb923c' });
+        } else if (actorPassive.kind === 'sasuke_rinnegan') {
+          updatedActor.actionGauge = Math.min(ACTION_THRESHOLD * 1.2, updatedActor.actionGauge + 200);
+          popups.push({ unitId: updatedActor.id, text: 'เนตรสังสาระ +20% เกจ!', color: '#a855f7' });
+        } else if (actorPassive.kind === 'crit_assassin') {
+          updatedActor.mp = Math.min(updatedActor.maxMp, updatedActor.mp + 12);
+          updatedActor.ult = Math.min(100, updatedActor.ult + 10);
+        }
+      }
     }
     logText += ` ดาเมจ ${totalDmg}!`;
 
     const totalLifesteal =
-      (skill.lifestealRatio ?? 0) + (sigBonus?.extraEffect === 'lifesteal' ? 0.22 : 0);
+      (skill.lifestealRatio ?? 0) +
+      (sigBonus?.extraEffect === 'lifesteal' ? 0.22 : 0) +
+      (actorPassive.kind === 'vampire_duelist' ? 0.18 : 0);
     if (totalLifesteal > 0 && totalDmg > 0) {
       const steal = Math.round(totalDmg * totalLifesteal);
       updatedActor.hp = Math.min(updatedActor.maxHp, updatedActor.hp + steal);
@@ -996,19 +1210,63 @@ export function executeAllySkill(
     }
   }
 
+  // Self-Only Stance / Transformation Skills (targetType === 'self')!
+  if (skill.targetType === 'self') {
+    if (skill.cleanseDebuffs) {
+      updatedActor.burnTurns = 0;
+      updatedActor.bleedTurns = 0;
+      updatedActor.poisonTurns = 0;
+      updatedActor.stunTurns = 0;
+      updatedActor.defBreakTurns = 0;
+      updatedActor.atkDownTurns = 0;
+      updatedActor.markTurns = 0;
+      popups.push({ unitId: updatedActor.id, text: 'ล้างดีบัฟ!', color: '#a5f3fc' });
+    }
+    if (skill.healMultiplier) {
+      const healAmt = Math.round(updatedActor.atk * skill.healMultiplier * sigMult * stackMult);
+      updatedActor.hp = Math.min(updatedActor.maxHp, updatedActor.hp + healAmt);
+      popups.push({ unitId: updatedActor.id, text: `ฮีลตัวเอง +${healAmt}`, color: '#56e39f' });
+    }
+    if (skill.shieldMultiplier) {
+      const shieldAmt = Math.round(updatedActor.atk * skill.shieldMultiplier * sigMult * stackMult);
+      updatedActor.shield = Math.min(Math.round(updatedActor.maxHp * 0.85), updatedActor.shield + shieldAmt);
+      popups.push({ unitId: updatedActor.id, text: `โล่ตัวเอง +${shieldAmt}`, color: '#67e8f9' });
+    }
+    if (skill.buffAtkTurns) {
+      updatedActor.atkBuffTurns = Math.max(updatedActor.atkBuffTurns, skill.buffAtkTurns);
+      popups.push({ unitId: updatedActor.id, text: 'บัฟตัวเอง ATK+30%', color: '#ffd166' });
+    }
+    if (skill.buffDefTurns) {
+      updatedActor.defBuffTurns = Math.max(updatedActor.defBuffTurns ?? 0, skill.buffDefTurns);
+      popups.push({ unitId: updatedActor.id, text: 'เกราะตัวเอง DEF+45%', color: '#67e8f9' });
+    }
+    if (skill.buffCritTurns) {
+      updatedActor.critBuffTurns = Math.max(updatedActor.critBuffTurns, skill.buffCritTurns);
+      popups.push({ unitId: updatedActor.id, text: 'CRIT+20%', color: '#fbbf24' });
+    }
+    if (skill.buffSpdTurns) {
+      updatedActor.spdBuffTurns = Math.max(updatedActor.spdBuffTurns ?? 0, skill.buffSpdTurns);
+      popups.push({ unitId: updatedActor.id, text: 'SPD+30%', color: '#38bdf8' });
+    }
+    if (!targetIds.includes(updatedActor.id)) targetIds.push(updatedActor.id);
+    logText += ' เปิดโหมดเสริมพลังตัวเอง!';
+  }
+
   if (
-    skill.healMultiplier ||
-    skill.shieldMultiplier ||
-    skill.buffAtkTurns ||
-    skill.buffCritTurns ||
-    skill.buffSpdTurns ||
-    (skill.buffCounterTurns && skill.targetType === 'all_allies') ||
-    (skill.buffInvincibleTurns && skill.targetType === 'all_allies') ||
-    skill.cleanseDebuffs ||
-    skill.teamGaugeBoost ||
-    skill.grantTeamUlt ||
-    skill.reviveAllies ||
-    skill.teamMpRestore
+    skill.targetType !== 'self' &&
+    (skill.healMultiplier ||
+      skill.shieldMultiplier ||
+      skill.buffAtkTurns ||
+      skill.buffDefTurns ||
+      skill.buffCritTurns ||
+      skill.buffSpdTurns ||
+      (skill.buffCounterTurns && skill.targetType === 'all_allies') ||
+      (skill.buffInvincibleTurns && skill.targetType === 'all_allies') ||
+      skill.cleanseDebuffs ||
+      skill.teamGaugeBoost ||
+      skill.grantTeamUlt ||
+      skill.reviveAllies ||
+      skill.teamMpRestore)
   ) {
     for (let idx = 0; idx < nextAllies.length; idx += 1) {
       const ally = nextAllies[idx];
@@ -1059,6 +1317,10 @@ export function executeAllySkill(
         ally.atkBuffTurns = Math.max(ally.atkBuffTurns, skill.buffAtkTurns);
         popups.push({ unitId: ally.id, text: 'ATK+30%', color: '#ffd166' });
       }
+      if (skill.buffDefTurns) {
+        ally.defBuffTurns = Math.max(ally.defBuffTurns ?? 0, skill.buffDefTurns);
+        popups.push({ unitId: ally.id, text: 'DEF+45%', color: '#67e8f9' });
+      }
       if (skill.buffCritTurns) {
         ally.critBuffTurns = Math.max(ally.critBuffTurns, skill.buffCritTurns);
       }
@@ -1079,9 +1341,18 @@ export function executeAllySkill(
     if (!skill.dmgMultiplier) logText += ' เสริมพลังทั้งทีม!';
   }
 
-  if (updatedActor.atkBuffTurns > 0) updatedActor.atkBuffTurns -= 1;
-  if (updatedActor.critBuffTurns > 0) updatedActor.critBuffTurns -= 1;
-  if ((updatedActor.spdBuffTurns ?? 0) > 0) updatedActor.spdBuffTurns = (updatedActor.spdBuffTurns ?? 1) - 1;
+  if (updatedActor.atkBuffTurns > 0 && !(skill.targetType === 'self' && skill.buffAtkTurns)) {
+    updatedActor.atkBuffTurns -= 1;
+  }
+  if ((updatedActor.defBuffTurns ?? 0) > 0 && !skill.buffDefTurns) {
+    updatedActor.defBuffTurns = (updatedActor.defBuffTurns ?? 1) - 1;
+  }
+  if (updatedActor.critBuffTurns > 0 && !(skill.targetType === 'self' && skill.buffCritTurns)) {
+    updatedActor.critBuffTurns -= 1;
+  }
+  if ((updatedActor.spdBuffTurns ?? 0) > 0 && !(skill.targetType === 'self' && skill.buffSpdTurns)) {
+    updatedActor.spdBuffTurns = (updatedActor.spdBuffTurns ?? 1) - 1;
+  }
   if ((updatedActor.counterTurns ?? 0) > 0 && !skill.buffCounterTurns) {
     updatedActor.counterTurns = (updatedActor.counterTurns ?? 1) - 1;
   }
@@ -1202,17 +1473,27 @@ export function executeNextEnemyTurn(
   const popups: BattleHitPopup[] = [];
   const targetIds: string[] = [];
 
-  // 1. Start-of-turn DoT Ticks (Burn / Bleed / Poison)!
+  // 1. Start-of-turn DoT Ticks (Burn / Bleed / Poison) — boosted by Ainz (+50%) or DoT Master (+40%)!
+  const dotAmp = nextAllies.some(
+    (a) => a.hp > 0 && a.heroId && HERO_MAP[a.heroId] && getHeroPassive(HERO_MAP[a.heroId]).kind === 'ainz_despair_dot'
+  )
+    ? 1.5
+    : nextAllies.some(
+          (a) => a.hp > 0 && a.heroId && HERO_MAP[a.heroId] && getHeroPassive(HERO_MAP[a.heroId]).kind === 'dot_master'
+        )
+      ? 1.4
+      : 1.0;
+
   let dotDmgTotal = 0;
   if ((enemy.burnTurns ?? 0) > 0) {
-    const dmg = Math.max(8, enemy.burnPower ?? Math.round(enemy.maxHp * 0.06));
+    const dmg = Math.max(8, Math.round((enemy.burnPower ?? Math.round(enemy.maxHp * 0.06)) * dotAmp));
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.burnTurns = (enemy.burnTurns ?? 1) - 1;
     dotDmgTotal += dmg;
     popups.push({ unitId: enemy.id, text: `ไฟไหม้ -${dmg}`, color: '#ff7b3b' });
   }
   if (enemy.hp > 0 && (enemy.bleedTurns ?? 0) > 0) {
-    const dmg = Math.max(8, enemy.bleedPower ?? Math.round(enemy.maxHp * 0.06));
+    const dmg = Math.max(8, Math.round((enemy.bleedPower ?? Math.round(enemy.maxHp * 0.06)) * dotAmp));
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.bleedTurns = (enemy.bleedTurns ?? 1) - 1;
     dotDmgTotal += dmg;
@@ -1324,9 +1605,71 @@ export function executeNextEnemyTurn(
   for (const target of targets) {
     const idx = nextAllies.findIndex((a) => a.id === target.id);
     if (idx < 0) continue;
+    const tHero = nextAllies[idx].heroId ? HERO_MAP[nextAllies[idx].heroId!] : undefined;
+    const tPassive = tHero ? getHeroPassive(tHero).kind : undefined;
+
+    // Gojo Limitless Passive: Every 2nd hit is 100% nullified + reflects pulse!
+    if (tPassive === 'limitless_barrier') {
+      const hitCount = (nextAllies[idx].passiveHitCounter ?? 0) + 1;
+      nextAllies[idx].passiveHitCounter = hitCount;
+      if (hitCount % 2 === 0) {
+        targetIds.push(target.id);
+        popups.push({ unitId: target.id, text: 'มุเก็น! ไร้สัมผัส!', color: '#38bdf8', isCrit: true });
+        if (enemy.hp > 0) {
+          const pulse = Math.max(10, Math.round(nextAllies[idx].atk * 0.6));
+          const cApplied = applyDamageToUnit(enemy, pulse);
+          nextEnemies[enemyIdx] = cApplied.next;
+          Object.assign(enemy, cApplied.next);
+          popups.push({ unitId: enemy.id, text: `สะท้อนมุเก็น -${pulse}`, color: '#38bdf8' });
+        }
+        continue;
+      }
+    }
+
+    // Itachi Mangekyo Evade Passive: 35% evade + Amaterasu Burn!
+    if (tPassive === 'mangekyo_evade' && rng() < 0.35) {
+      targetIds.push(target.id);
+      popups.push({ unitId: target.id, text: 'หลบเนตรหมื่นบุปผา!', color: '#ef4444', isCrit: true });
+      enemy.burnTurns = Math.max(enemy.burnTurns ?? 0, 2);
+      enemy.burnPower = Math.max(enemy.burnPower ?? 0, Math.round(nextAllies[idx].atk * 0.6));
+      popups.push({ unitId: enemy.id, text: 'อามาเทราสึ 2T!', color: '#dc2626' });
+      continue;
+    }
+
     const { damage, isCrit } = calcDamage(enemy, nextAllies[idx], intent.multiplier, 0, 0, 0, rng);
     const applied = applyDamageToUnit(nextAllies[idx], damage);
     nextAllies[idx] = applied.next;
+
+    // Guts Berserker Endure Passive: Survive fatal damage once with 1 HP + Invincible + Full ULT!
+    if (
+      tPassive === 'guts_berserk_endure' &&
+      nextAllies[idx].hp <= 0 &&
+      !nextAllies[idx].passiveTriggered
+    ) {
+      nextAllies[idx].hp = 1;
+      nextAllies[idx].passiveTriggered = true;
+      nextAllies[idx].invincibleTurns = Math.max(nextAllies[idx].invincibleTurns ?? 0, 1);
+      nextAllies[idx].atkBuffTurns = Math.max(nextAllies[idx].atkBuffTurns, 3);
+      nextAllies[idx].ult = 100;
+      popups.push({ unitId: target.id, text: 'เกราะคลั่ง! อมตะรอดตาย + ULT 100%!', color: '#dc2626', isCrit: true });
+    }
+
+    // Saitama Hit-Charge Passive: builds +20% Serious Punch per hit (max 5)!
+    if (tPassive === 'saitama_limiter' && nextAllies[idx].hp > 0 && !applied.invulnerable) {
+      const nextP = Math.min(5, (nextAllies[idx].passiveStacks ?? 0) + 1);
+      nextAllies[idx].passiveStacks = nextP;
+      popups.push({ unitId: target.id, text: `ชาร์จหมัดซีเรียส x${nextP}`, color: '#fde047' });
+    }
+
+    // Luffy Gear 5 Rubber Bounce Passive: reflects 25% damage back!
+    if (tPassive === 'nika_rubber' && nextAllies[idx].hp > 0 && !applied.invulnerable && enemy.hp > 0) {
+      const bounce = Math.max(8, Math.round(damage * 0.25));
+      const bApplied = applyDamageToUnit(enemy, bounce);
+      nextEnemies[enemyIdx] = bApplied.next;
+      Object.assign(enemy, bApplied.next);
+      popups.push({ unitId: enemy.id, text: `ยางสะท้อน -${bounce}`, color: '#fde047' });
+    }
+
     totalDmg += applied.invulnerable ? 0 : damage;
     targetIds.push(target.id);
     popups.push({
@@ -1344,6 +1687,9 @@ export function executeNextEnemyTurn(
 
     // Counterattack Stance!
     if (nextAllies[idx].hp > 0 && (nextAllies[idx].counterTurns ?? 0) > 0 && enemy.hp > 0) {
+      if (tPassive === 'mereo_blazing_ramp') {
+        nextAllies[idx].passiveStacks = Math.min(6, (nextAllies[idx].passiveStacks ?? 0) + 1);
+      }
       const { damage: cDmg, isCrit: cCrit } = calcDamage(nextAllies[idx], enemy, 1.05, 15, 0.25, 0, rng);
       const cApplied = applyDamageToUnit(enemy, cDmg);
       nextEnemies[enemyIdx] = cApplied.next;

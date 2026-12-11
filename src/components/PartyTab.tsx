@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CODEX_CLAIM_GEMS } from '../data/banners';
 import { ELEMENT_META, HERO_MAP, HERO_ROSTER, ROLE_META } from '../data/heroes';
+import { getHeroPassive } from '../data/heroPassives';
 import { getHeroStarAwakeningTiers } from '../data/starAwakening';
 import { getEffectiveHeroSkills, getSkillCooldown } from '../engine/battleEngine';
 import { GEAR_ITEMS, GEAR_MAP, GEAR_SETS, RARITY_META, RARITY_ORDER, SLOT_META } from '../data/items';
@@ -241,7 +242,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     )}
                   </div>
                   <span className="cp-badge">
-                    ขั้น {heroStats.visualTier}/4 · {'★'.repeat(ownedHero.stars)}
+                    ขั้น {ownedHero.ascension}/{MAX_ASCENSION} · {'★'.repeat(ownedHero.stars)}
                   </span>
                 </div>
 
@@ -295,8 +296,32 @@ export const PartyTab: React.FC<PartyTabProps> = ({
               </div>
             )}
 
-            {/* Quick Playstyle & 4-Skill Summary directly on Hero Showcase! */}
+            {/* Quick Playstyle, Signature Passive & 4-Skill Summary directly on Hero Showcase! */}
             <div className="hero-quick-skills-strip">
+              {(() => {
+                const passive = getHeroPassive(heroDef);
+                return (
+                  <div
+                    className="hero-passive-banner"
+                    style={{
+                      borderLeft: `3px solid ${passive.accent}`,
+                      background: 'rgba(18, 16, 36, 0.85)',
+                      padding: '6px 9px',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong style={{ color: passive.accent, fontSize: 11 }}>
+                        พาสซีฟเฉพาะตัว: {passive.name}
+                      </strong>
+                      <span className="playstyle-pill" style={{ borderColor: passive.accent, color: passive.accent }}>
+                        {passive.tag}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#d8def0', marginTop: 2 }}>{passive.desc}</div>
+                  </div>
+                );
+              })()}
               <div className="hero-quick-skills-head">
                 <strong>สไตล์การเล่น:</strong>
                 <span className="playstyle-pill">
@@ -388,8 +413,30 @@ export const PartyTab: React.FC<PartyTabProps> = ({
           {subMode === 'skills' && (() => {
             const liveSkills = getEffectiveHeroSkills(heroDef.id, ownedHero.stars);
             const starTiers = getHeroStarAwakeningTiers(heroDef);
+            const passive = getHeroPassive(heroDef);
+            const targetBadge = (t: string) =>
+              t === 'self'
+                ? 'บัฟตัวเอง'
+                : t === 'all_allies'
+                  ? 'บัฟ/ฮีลทีม'
+                  : t === 'all_enemies'
+                    ? 'โจมตีหมู่'
+                    : 'โจมตีเดี่ยว';
             return (
               <div className="hero-upgrade-stack">
+                <div
+                  className="upgrade-action-box"
+                  style={{ borderColor: passive.accent }}
+                >
+                  <div className="upgrade-action-head">
+                    <strong style={{ color: passive.accent }}>พาสซีฟเฉพาะตัว: {passive.name}</strong>
+                    <span className="playstyle-pill" style={{ borderColor: passive.accent, color: passive.accent }}>
+                      {passive.tag}
+                    </span>
+                  </div>
+                  <p className="subtle-copy" style={{ color: '#e2e8f0' }}>{passive.desc}</p>
+                </div>
+
                 <div className="upgrade-action-box">
                   <div className="upgrade-action-head">
                     <strong>สกิลเฉพาะตัว 4 ท่า (คำนวณพลังปลุกพลัง {ownedHero.stars}★ แล้ว)</strong>
@@ -413,6 +460,9 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                               {tierLabel}
                             </span>
                             <strong>{sk.name}</strong>
+                            <span className="playstyle-pill" style={{ fontSize: 9, padding: '1px 5px' }}>
+                              {targetBadge(sk.targetType)}
+                            </span>
                             <small className="hero-skill-cost-mini">
                               {cd > 0 ? `CD ${cd} · ` : ''}
                               {sk.ultCost > 0 ? 'ULT 100%' : sk.mpCost > 0 ? `${sk.mpCost} MP` : 'ฟรี'}
@@ -561,7 +611,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                   <span className="mat-shard">มีชิ้นส่วน {state.materials.ascensionShards} ชิ้น</span>
                 </div>
                 <p className="subtle-copy">
-                  ปลดล็อกเพดานเลเวล +20, พลังเพิ่ม +24% และ **เปลี่ยนหน้าตาตัวละคร** (เพิ่มผ้าคลุม/มงกุฎ/ปีกธาตุ/วงแหวนรูน!)
+                  ปลดล็อกเพดานเลเวล +20 (สูงสุด LV.200), พลังเพิ่ม +24% และยกระดับวิวัฒนาการตัวละคร!
                 </p>
                 <button
                   type="button"

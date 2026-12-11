@@ -56,8 +56,8 @@ export const SAVE_STORAGE_KEY = 'questbit_save_v4';
 export const LEGACY_V3_KEY = 'questbit_save_v3';
 export const SAVE_VERSION = 4;
 export const MAX_STARS = 5;
-export const MAX_ASCENSION = 4;
-export const MAX_ENHANCE = 15;
+export const MAX_ASCENSION = 9; // Max Level 20 -> 40 -> 60 -> 80 -> 100 -> 120 -> 140 -> 160 -> 180 -> 200!
+export const MAX_ENHANCE = 20;
 export const MAX_CRIT_CHANCE = 95;
 export const ALL_SLOTS: GearSlot[] = ['weapon', 'offhand', 'hat', 'armor', 'wings'];
 export const ALL_RUNE_SLOTS: RuneSlot[] = [1, 2, 3, 4];
@@ -79,20 +79,22 @@ export function expForHeroLevel(level: number): number {
 }
 
 export function getAscensionCost(currentAscension: number): { shards: number; coins: number } {
-  const shardCosts = [5, 12, 22, 36];
-  const coinCosts = [120, 280, 520, 900];
+  const shardCosts = [6, 14, 26, 42, 64, 92, 128, 172, 225];
+  const coinCosts = [140, 320, 620, 1080, 1750, 2650, 3900, 5600, 7800];
   const idx = Math.min(shardCosts.length - 1, Math.max(0, currentAscension));
   return { shards: shardCosts[idx], coins: coinCosts[idx] };
 }
 
 export function getEnhanceCost(currentEnhance: number): { forgeStones: number; coins: number } {
   return {
-    forgeStones: 2 + currentEnhance * 2,
-    coins: 35 + currentEnhance * 40,
+    forgeStones: 3 + Math.round(currentEnhance * 2.5),
+    coins: 50 + currentEnhance * 55,
   };
 }
 
-const ENHANCE_BASE_RATES = [100, 100, 95, 88, 80, 72, 64, 56, 48, 42, 36, 30, 25, 20, 15];
+const ENHANCE_BASE_RATES = [
+  100, 95, 88, 80, 72, 64, 54, 46, 38, 32, 26, 22, 18, 15, 12, 10, 8, 7, 6, 5,
+];
 export const ENHANCE_FAIL_PITY_BONUS_PCT = 10;
 
 export function getEnhanceSuccessRate(
