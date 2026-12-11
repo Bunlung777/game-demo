@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CODEX_CLAIM_GEMS } from '../data/banners';
 import { ELEMENT_META, HERO_MAP, HERO_ROSTER, ROLE_META } from '../data/heroes';
+import { getHeroStarAwakeningTiers } from '../data/starAwakening';
+import { getEffectiveHeroSkills, getSkillCooldown } from '../engine/battleEngine';
 import { GEAR_ITEMS, GEAR_MAP, GEAR_SETS, RARITY_META, RARITY_ORDER, SLOT_META } from '../data/items';
 import {
   getEffectiveRuneMainValue,
@@ -69,7 +71,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
   const [selectedHeroId, setSelectedHeroId] = useState<string>(
     state.activeTeamIds[0] ?? Object.keys(state.ownedHeroes)[0] ?? 'h_kaelos'
   );
-  const [subMode, setSubMode] = useState<'upgrade' | 'equip' | 'runes' | 'codex'>('upgrade');
+  const [subMode, setSubMode] = useState<'skills' | 'upgrade' | 'equip' | 'runes' | 'codex'>('skills');
   const [filterSlot, setFilterSlot] = useState<GearSlot | 'all'>('all');
   const [filterRuneSlot, setFilterRuneSlot] = useState<RuneSlot | 'all'>('all');
   const [codexRarity, setCodexRarity] = useState<Rarity>('mythic');
@@ -266,6 +268,43 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                 )}
               </div>
             )}
+
+            {/* Quick Playstyle & 4-Skill Summary directly on Hero Showcase! */}
+            <div className="hero-quick-skills-strip">
+              <div className="hero-quick-skills-head">
+                <strong>สไตล์การเล่น:</strong>
+                <span className="playstyle-pill">
+                  {heroDef.skills[0]?.playstyleTag ?? ROLE_META[heroDef.role].label}
+                </span>
+                {subMode !== 'skills' && (
+                  <button
+                    type="button"
+                    className="mini-text-btn"
+                    style={{ marginLeft: 'auto' }}
+                    onClick={() => setSubMode('skills')}
+                  >
+                    อ่านสกิล &amp; ดาว
+                  </button>
+                )}
+              </div>
+              <div className="hero-quick-skills-pills">
+                {heroDef.skills.map((sk, idx) => (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    className={`quick-skill-chip ${sk.ultCost > 0 ? 'quick-skill-ult' : ''}`}
+                    style={{ borderColor: sk.accentColor }}
+                    title={sk.shortDesc}
+                    onClick={() => setSubMode('skills')}
+                  >
+                    <span style={{ color: sk.accentColor }}>
+                      {sk.ultCost > 0 ? 'ULT' : `S${idx + 1}`}
+                    </span>{' '}
+                    {sk.name}
+                  </button>
+                ))}
+              </div>
+            </div>
           </section>
         )}
       </div>
@@ -273,8 +312,16 @@ export const PartyTab: React.FC<PartyTabProps> = ({
       {/* Right / Bottom Column: Sub-Tabs + Bounded Scrollable Content */}
       {heroDef && ownedHero && heroStats && (
         <section className="pixel-panel party-right-col">
-          {/* Sub-Tabs: อัปเวล/เลื่อนขั้น | อุปกรณ์ 5 ช่อง | รูน 4 ช่อง | สมุดภาพ */}
-          <div className="banner-tabs-grid-4">
+          {/* Sub-Tabs: สกิล/ดาว | อัปเวล/ขั้น | อุปกรณ์ | รูน | สมุดภาพ */}
+          <div className="banner-tabs-grid-5">
+            <button
+              type="button"
+              className={`banner-tab-btn ${subMode === 'skills' ? 'banner-tab-active' : ''}`}
+              style={subMode === 'skills' ? { borderColor: '#c084fc', color: '#e879f9' } : undefined}
+              onClick={() => setSubMode('skills')}
+            >
+              สกิล/ดาว
+            </button>
             <button
               type="button"
               className={`banner-tab-btn ${subMode === 'upgrade' ? 'banner-tab-active' : ''}`}
@@ -297,7 +344,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
               style={subMode === 'runes' ? { borderColor: '#38bdf8', color: '#38bdf8' } : undefined}
               onClick={() => setSubMode('runes')}
             >
-              รูน 4 ช่อง ({Object.keys(state.ownedRunes ?? {}).length})
+              รูน ({Object.keys(state.ownedRunes ?? {}).length})
             </button>
             <button
               type="button"
@@ -310,6 +357,93 @@ export const PartyTab: React.FC<PartyTabProps> = ({
           </div>
 
           <div className="party-panel-scroll">
+
+          {/* 0. HERO SKILLS & STAR AWAKENING SKILL ABILITIES (2★ - 5★) */}
+          {subMode === 'skills' && (() => {
+            const liveSkills = getEffectiveHeroSkills(heroDef.id, ownedHero.stars);
+            const starTiers = getHeroStarAwakeningTiers(heroDef);
+            return (
+              <div className="hero-upgrade-stack">
+                <div className="upgrade-action-box">
+                  <div className="upgrade-action-head">
+                    <strong>สกิลเฉพาะตัว 4 ท่า (คำนวณพลังปลุกพลัง {ownedHero.stars}★ แล้ว)</strong>
+                    {heroDef.skills[0]?.playstyleTag && (
+                      <span className="playstyle-pill">{heroDef.skills[0].playstyleTag}</span>
+                    )}
+                  </div>
+                  <p className="subtle-copy">{heroDef.description}</p>
+                  <div className="hero-skills-inspect-list">
+                    {liveSkills.map((sk, idx) => {
+                      const tierLabel = sk.ultCost > 0 ? 'ULT' : `S${idx + 1}`;
+                      const cd = getSkillCooldown(sk);
+                      return (
+                        <div
+                          key={sk.id}
+                          className={`hero-skill-inspect-row ${sk.ultCost > 0 ? 'hero-skill-inspect-ult' : ''}`}
+                          style={{ borderLeftColor: sk.accentColor }}
+                        >
+                          <div className="hero-skill-inspect-head">
+                            <span className="hero-skill-tier-tag" style={{ color: sk.accentColor }}>
+                              {tierLabel}
+                            </span>
+                            <strong>{sk.name}</strong>
+                            <small className="hero-skill-cost-mini">
+                              {cd > 0 ? `CD ${cd} · ` : ''}
+                              {sk.ultCost > 0 ? 'ULT 100%' : sk.mpCost > 0 ? `${sk.mpCost} MP` : 'ฟรี'}
+                            </small>
+                          </div>
+                          <p className="hero-skill-inspect-desc">{sk.shortDesc}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Star Awakening Skill Ability Tree (2★ - 5★) */}
+                <div className="upgrade-action-box">
+                  <div className="upgrade-action-head">
+                    <strong>ความสามารถปลดล็อกจากการอัปเศษตัวซ้ำ ({'★'.repeat(ownedHero.stars)}{'☆'.repeat(MAX_STARS - ownedHero.stars)})</strong>
+                    <span className="wallet-ticket">มีเศษซ้ำ {ownedHero.shards} เศษ</span>
+                  </div>
+                  <p className="subtle-copy">
+                    อัปเศษตัวซ้ำแต่ละดาวจะเพิ่มสเตตัสเล็กน้อย (+6%) และปลดล็อก <strong>ความสามารถพิเศษในสกิลจริง</strong> ตามขั้นด้านล่าง!
+                  </p>
+                  <div className="star-unlock-list">
+                    {starTiers.map((tier) => {
+                      const unlocked = ownedHero.stars >= tier.star;
+                      return (
+                        <div
+                          key={tier.star}
+                          className={`star-unlock-row ${unlocked ? 'star-unlock-on' : 'star-unlock-off'}`}
+                        >
+                          <div className="star-unlock-head">
+                            <span className={`star-tier-badge ${unlocked ? 'star-badge-on' : ''}`}>
+                              {tier.badge}
+                            </span>
+                            <strong>{tier.title}</strong>
+                            <span className={`star-status-label ${unlocked ? 'star-status-on' : ''}`}>
+                              {unlocked ? 'ปลดล็อกแล้ว' : `ต้องมี ${tier.star}★`}
+                            </span>
+                          </div>
+                          <p className="star-unlock-desc">{tier.desc}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className={`pixel-btn full-width-btn ${canAwaken ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                    disabled={!canAwaken}
+                    onClick={() => onAwakenHero(heroDef.id)}
+                  >
+                    {ownedHero.stars >= MAX_STARS
+                      ? 'ปลดล็อกความสามารถครบ 5★ แล้ว!'
+                      : `อัปเป็น ${ownedHero.stars + 1}★ ปลดล็อกความสามารถสกิลใหม่! (ใช้ 1 เศษตัวซ้ำ)`}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 1. LEVEL POTIONS + ASCENSION + DUPLICATE AWAKENING */}
           {subMode === 'upgrade' && (
@@ -422,7 +556,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                   <span className="wallet-ticket">มีเศษตัวซ้ำ {ownedHero.shards} เศษ</span>
                 </div>
                 <p className="subtle-copy">
-                  ใช้เศษจากการสุ่มได้ฮีโร่ซ้ำ 1 เศษ เพื่ออัปดาวเพิ่มพลัง +22% และปลดล็อกร่างวิวัฒนาการใหม่ทันที!
+                  ใช้เศษจากการสุ่มได้ฮีโร่ซ้ำ 1 เศษ เพื่อปลดล็อกความสามารถพิเศษของสกิลระดับ 2★–5★ + สเตตัส +6% และเปลี่ยนร่างวิวัฒนาการ!
                 </p>
                 <button
                   type="button"

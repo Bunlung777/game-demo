@@ -299,6 +299,7 @@ export interface BattleUnit {
   slotIndex: number;
   name: string;
   heroId?: string;
+  stars?: number;
   visualTier?: number;
   monsterDef?: MonsterDef;
   isBoss?: boolean;

@@ -9,6 +9,7 @@ import {
 } from '../data/runes';
 import {
   canUseSkill,
+  getEffectiveUnitSkills,
   getRemainingSkillCooldown,
   getSkillCooldown,
 } from '../engine/battleEngine';
@@ -65,7 +66,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
   const activeAlly =
     battle.allies.find((a) => a.id === battle.activeAllyId && a.hp > 0) ?? null;
   const activeHeroDef = activeAlly?.heroId ? HERO_MAP[activeAlly.heroId] : null;
-  const activeSkills = activeHeroDef?.skills ?? [];
+  const activeSkills = activeAlly ? getEffectiveUnitSkills(activeAlly) : [];
 
   return (
     <section className="pixel-panel battle-deck" aria-label="แผงควบคุมการต่อสู้ Turn-Based">

@@ -628,8 +628,9 @@ export const App: React.FC = () => {
               onAwakenHero={(heroId) => {
                 sound8bit.playGachaReveal('legendary');
                 const next = awakenHeroWithShard(state, heroId);
+                const newStars = next.ownedHeroes[heroId]?.stars ?? 2;
                 updateStateAndSyncBattleIfNeeded(next, true);
-                showToast('ปลุกพลังจากเศษตัวซ้ำสำเร็จ! อัปดาวและเปลี่ยนร่างแล้ว!', 'gold');
+                showToast(`ปลุกพลังเป็น ${newStars}★ สำเร็จ! ปลดล็อกความสามารถสกิลระดับ ${newStars}★ แล้ว!`, 'gold');
               }}
               onEquipForHero={(heroId, itemId) => {
                 sound8bit.playClick();

@@ -221,14 +221,15 @@ export function computeHeroStats(state: SaveState, heroId: string): HeroComputed
   const levelCap = getHeroLevelCap(owned.ascension);
   const visualTier = getHeroVisualTier(owned);
   const ascMult = 1 + owned.ascension * 0.24;
-  const starMult = 1 + (owned.stars - 1) * 0.22;
+  // Duplicate-shard stars focus on unlocking real Skill Abilities (2★-5★) with modest +6% stat bonus per star!
+  const starMult = 1 + (owned.stars - 1) * 0.06;
   const growthMult = ascMult * starMult;
 
   let maxHp = Math.round((def.baseHp + (owned.level - 1) * 26) * growthMult);
   let atk = Math.round((def.baseAtk + (owned.level - 1) * 4.5) * growthMult);
   let defStat = Math.round((def.baseDef + (owned.level - 1) * 2.2) * growthMult);
-  let luck = 6 + owned.ascension * 3 + (owned.stars - 1) * 2;
-  let crit = def.baseCrit + owned.ascension * 2 + (owned.stars - 1) * 3;
+  let luck = 6 + owned.ascension * 3 + (owned.stars - 1) * 1;
+  let crit = def.baseCrit + owned.ascension * 2 + (owned.stars - 1) * 1;
   let spd = def.baseSpd + owned.ascension * 2 + Math.floor(owned.level / 5);
 
   let totalAtkPct = 0;

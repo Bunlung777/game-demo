@@ -5,6 +5,7 @@ import {
   createBattle,
   executeAllySkill,
   executeNextEnemyTurn,
+  getEffectiveHeroSkills,
   getRemainingSkillCooldown,
   getSkillCooldown,
   sweepDungeonStage,
@@ -601,17 +602,18 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     battle.enemies[0] = { ...battle.enemies[0], maxHp: 50000, hp: 50000 };
     battle.selectedEnemyId = battle.enemies[0].id;
 
-    // 1. Gojo S1 grants Invincible (1T) + Stack x1
+    // 1. Gojo S1 grants Stack x1 & pushes enemy action gauge back!
     battle = {
       ...battle,
       phase: 'player_turn',
       activeAllyId: 'ally_h_sec_aether',
       allies: battle.allies.map((a) => ({ ...a, mp: 100, ult: 100 })),
+      enemies: battle.enemies.map((e, i) => (i === 0 ? { ...e, actionGauge: 600 } : e)),
     };
     battle = executeAllySkill(battle, HERO_MAP.h_sec_aether.skills[0].id, () => 0.5);
     const gojoAfterS1 = battle.allies.find((a) => a.heroId === 'h_sec_aether')!;
     expect(gojoAfterS1.heroStacks).toBe(1);
-    expect(gojoAfterS1.invincibleTurns).toBe(1);
+    expect(battle.enemies[0].actionGauge).toBeLessThan(600);
 
     // 2. Itachi S2 applies Burn (3T) + DEF Break (2T), then Itachi ULT detonates Burn immediately!
     battle = { ...battle, phase: 'player_turn', activeAllyId: 'ally_h_sec_nyx' };
@@ -653,5 +655,126 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     battle = executeNextEnemyTurn(battle, () => 0.5);
     expect(battle.enemies[0].hp).toBeLessThan(enemyHpBefore);
     expect(battle.lastAction?.popups.some((p) => p.text.includes('เคาน์เตอร์'))).toBe(true);
+  });
+
+  it('reduces raw star stat bloat and unlocks real 2★-5★ Skill Abilities in battle', () => {
+    let state = createInitialSave();
+    state = grantHeroToRoster(state, HERO_MAP.h_chronos).nextState; // Zoro (Striker)
+    state = grantHeroToRoster(state, HERO_MAP.h_sec_aether).nextState; // Gojo (Mage)
+    state = grantHeroToRoster(state, HERO_MAP.h_kaelos).nextState; // Kaelos (Tank)
+
+    // 1. Modest stat gain per star (+6% instead of bloated +22%)
+    const s1Stats = computeHeroStats(state, 'h_chronos')!;
+    const s2State = {
+      ...state,
+      ownedHeroes: {
+        ...state.ownedHeroes,
+        h_chronos: { ...state.ownedHeroes.h_chronos, stars: 2 },
+      },
+    };
+    const s2Stats = computeHeroStats(s2State, 'h_chronos')!;
+    expect(s2Stats.atk).toBeGreaterThan(s1Stats.atk);
+    expect(s2Stats.atk).toBeLessThan(Math.round(s1Stats.atk * 1.12));
+
+    // 2. 3★ reduces S2/S3 MP cost and Cooldown!
+    const zoro1 = getEffectiveHeroSkills('h_chronos', 1);
+    const zoro3 = getEffectiveHeroSkills('h_chronos', 3);
+    expect(zoro3[1].mpCost).toBeLessThan(zoro1[1].mpCost);
+    expect(getSkillCooldown(zoro3[1])).toBeLessThanOrEqual(getSkillCooldown(zoro1[1]));
+
+    // 3. 4★/5★ opening passives & Ultimate Ascension work in real battle!
+    const maxStarState = {
+      ...state,
+      activeTeamIds: ['h_chronos', 'h_sec_aether', 'h_kaelos'],
+      ownedHeroes: {
+        ...state.ownedHeroes,
+        h_chronos: { ...state.ownedHeroes.h_chronos, stars: 5 },
+        h_sec_aether: { ...state.ownedHeroes.h_sec_aether, stars: 5 },
+        h_kaelos: { ...state.ownedHeroes.h_kaelos, stars: 5 },
+      },
+    };
+    let battle = createBattle(maxStarState, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    battle.enemies[0] = { ...battle.enemies[0], maxHp: 50000, hp: 50000 };
+
+    const zoroUnit = battle.allies.find((a) => a.heroId === 'h_chronos')!;
+    const gojoUnit = battle.allies.find((a) => a.heroId === 'h_sec_aether')!;
+    const kaelosUnit = battle.allies.find((a) => a.heroId === 'h_kaelos')!;
+
+    // 2★/4★ Opening bonuses active immediately on Turn 1!
+    expect(zoroUnit.ult).toBe(60); // 35 base + 25 from 2★
+    expect(zoroUnit.atkBuffTurns).toBe(2); // 4★ Striker opening ATK buff
+    expect(zoroUnit.heroStacks).toBe(1); // 4★ Striker opening stack
+    expect(gojoUnit.mp).toBe(100); // 4★ Mage starts at full 100 MP
+    expect(kaelosUnit.counterTurns).toBe(2); // 4★ Tank starts with Counter stance + team shield!
+    expect(zoroUnit.shield).toBeGreaterThan(0);
+
+    // 5★ Striker ULT refunds 35% ULT immediately after firing!
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: zoroUnit.id,
+      allies: battle.allies.map((a) => (a.heroId === 'h_chronos' ? { ...a, ult: 100 } : a)),
+    };
+    battle = executeAllySkill(battle, HERO_MAP.h_chronos.skills[3].id, () => 0.5);
+    const zoroAfterUlt = battle.allies.find((a) => a.heroId === 'h_chronos')!;
+    expect(zoroAfterUlt.ult).toBe(35);
+
+    // 5★ Tank ULT grants team-wide Invincible (1T)!
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: kaelosUnit.id,
+      allies: battle.allies.map((a) => (a.heroId === 'h_kaelos' ? { ...a, ult: 100 } : a)),
+    };
+    battle = executeAllySkill(battle, HERO_MAP.h_kaelos.skills[3].id, () => 0.5);
+    expect(battle.allies.every((a) => (a.invincibleTurns ?? 0) >= 1)).toBe(true);
+  });
+
+  it('enforces strict RPG role separation across all 100 heroes (DPS deals damage, Tank shields/taunts, Healer buffs/heals)', () => {
+    const violations: string[] = [];
+
+    for (const hero of HERO_ROSTER) {
+      if (hero.role === 'striker' || hero.role === 'assassin' || hero.role === 'mage') {
+        for (const sk of hero.skills) {
+          if (
+            sk.targetType === 'all_allies' ||
+            sk.healMultiplier ||
+            sk.shieldMultiplier ||
+            sk.buffAtkTurns ||
+            sk.buffCritTurns ||
+            sk.buffSpdTurns ||
+            sk.reviveAllies ||
+            sk.cleanseDebuffs ||
+            sk.teamMpRestore ||
+            sk.teamGaugeBoost ||
+            sk.grantTeamUlt
+          ) {
+            violations.push(`${hero.id}(${hero.role}):${sk.id}`);
+          }
+        }
+      } else if (hero.role === 'tank') {
+        for (const sk of hero.skills) {
+          if (
+            sk.healMultiplier ||
+            sk.reviveAllies ||
+            sk.buffAtkTurns ||
+            sk.buffCritTurns ||
+            sk.buffSpdTurns ||
+            sk.teamMpRestore ||
+            sk.teamGaugeBoost ||
+            sk.grantTeamUlt
+          ) {
+            violations.push(`${hero.id}(tank):${sk.id}`);
+          }
+        }
+      } else if (hero.role === 'healer') {
+        const supportSkills = hero.skills.filter((sk) => sk.targetType === 'all_allies');
+        if (supportSkills.length < 2) {
+          violations.push(`${hero.id}(healer):missing_support_skills`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

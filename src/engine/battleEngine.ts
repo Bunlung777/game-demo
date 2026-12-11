@@ -5,6 +5,7 @@ import {
   FEATURED_EVENT_WEAPON_ID,
 } from '../data/featuredEvent';
 import { HERO_MAP, TOWER_DUNGEON_BG_ASSET, ZONE_BG_ASSETS } from '../data/heroes';
+import { getAwakenedSkillDef } from '../data/starAwakening';
 import { GEAR_ITEMS, GEAR_MAP } from '../data/items';
 import { MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
 import { generateFarmedRune } from '../data/runes';
@@ -94,22 +95,31 @@ function buildEnemyUnit(
 
 function buildAllyParty(state: SaveState): BattleUnit[] {
   const teamIds = state.activeTeamIds.filter((id) => Boolean(HERO_MAP[id] && state.ownedHeroes[id]));
-  return teamIds.map((heroId, idx) => {
+  const units: BattleUnit[] = teamIds.map((heroId, idx) => {
     const def = HERO_MAP[heroId];
+    const owned = state.ownedHeroes[heroId];
+    const stars = owned?.stars ?? 1;
     const stats = computeHeroStats(state, heroId)!;
+    const stackSkill = def.skills.find((s) => Boolean(s.stackLabel));
+
+    // 2★ Opening Resonance (+25 MP / +25% ULT) & 4★ Role Opening Passive!
+    const startMp = stars >= 4 && def.role === 'mage' ? 100 : Math.min(100, 45 + (stars >= 2 ? 25 : 0));
+    const startUlt = Math.min(100, 35 + (stars >= 2 ? 25 : 0));
+
     return {
       id: `ally_${heroId}`,
       side: 'ally',
       slotIndex: idx,
       name: def.name,
       heroId,
+      stars,
       visualTier: stats.visualTier,
       maxHp: stats.maxHp,
       hp: stats.maxHp,
       shield: 0,
       maxMp: 100,
-      mp: 45,
-      ult: 35,
+      mp: startMp,
+      ult: startUlt,
       atk: stats.atk,
       def: stats.def,
       crit: stats.crit,
@@ -118,11 +128,35 @@ function buildAllyParty(state: SaveState): BattleUnit[] {
       signatureActive: stats.signatureActive,
       signatureWeaponName: stats.signatureWeapon?.name,
       signatureBonus: stats.signatureWeapon?.signatureBonus,
-      atkBuffTurns: 0,
-      critBuffTurns: 0,
+      atkBuffTurns: stars >= 4 && def.role === 'striker' ? 2 : 0,
+      critBuffTurns: stars >= 4 && def.role === 'assassin' ? 2 : 0,
+      spdBuffTurns: stars >= 4 && def.role === 'assassin' ? 2 : 0,
+      counterTurns: stars >= 4 && def.role === 'tank' ? 2 : 0,
+      heroStacks: stars >= 4 && (def.role === 'striker' || def.role === 'mage') && stackSkill ? 1 : 0,
+      heroStackLabel: stackSkill?.stackLabel,
       skillCooldowns: {},
     };
   });
+
+  // Apply 4★ Team-Wide Opening Passives (Tank opening team shield, Healer opening team gauge + shield!)
+  for (const u of units) {
+    const def = u.heroId ? HERO_MAP[u.heroId] : null;
+    if (!def || (u.stars ?? 1) < 4) continue;
+    if (def.role === 'tank') {
+      const sh = Math.round(u.atk * 1.15);
+      for (const ally of units) {
+        ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + sh);
+      }
+    } else if (def.role === 'healer') {
+      const sh = Math.round(u.atk * 0.8);
+      for (const ally of units) {
+        ally.actionGauge = Math.min(ACTION_THRESHOLD * 1.2, ally.actionGauge + 200);
+        ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + sh);
+      }
+    }
+  }
+
+  return units;
 }
 
 function buildTrialFeaturedHeroUnit(): BattleUnit {
@@ -657,6 +691,19 @@ export function getRemainingSkillCooldown(unit: BattleUnit, skillId: string): nu
   return Math.max(0, unit.skillCooldowns?.[skillId] ?? 0);
 }
 
+export function getEffectiveHeroSkills(heroId: string, stars = 1): SkillDef[] {
+  const def = HERO_MAP[heroId];
+  if (!def) return [];
+  return def.skills.map((sk, idx) =>
+    getAwakenedSkillDef(def, sk, stars, idx, getSkillCooldown(sk))
+  );
+}
+
+export function getEffectiveUnitSkills(unit: BattleUnit | null | undefined): SkillDef[] {
+  if (!unit?.heroId) return [];
+  return getEffectiveHeroSkills(unit.heroId, unit.stars ?? 1);
+}
+
 export function canUseSkill(unit: BattleUnit, skill: SkillDef): boolean {
   if (unit.hp <= 0) return false;
   if (getRemainingSkillCooldown(unit, skill.id) > 0) return false;
@@ -678,7 +725,8 @@ export function executeAllySkill(
   const heroDef = HERO_MAP[actor.heroId];
   if (!heroDef) return battle;
 
-  const skill = heroDef.skills.find((s) => s.id === skillId) ?? heroDef.skills[0];
+  const effectiveSkills = getEffectiveHeroSkills(actor.heroId, actor.stars ?? 1);
+  const skill = effectiveSkills.find((s) => s.id === skillId) ?? effectiveSkills[0];
   if (!canUseSkill(actor, skill)) return battle;
 
   const nextAllies = battle.allies.map((a) => ({ ...a }));
@@ -691,7 +739,11 @@ export function executeAllySkill(
     updatedActor.maxMp,
     Math.max(0, updatedActor.mp - skill.mpCost + skill.mpGain)
   );
-  updatedActor.ult = skill.ultCost > 0 ? 0 : Math.min(100, updatedActor.ult + skill.ultGain);
+  // 5★ Striker ULT can refund ULT gauge (skill.ultGain > 0 even on ULT!)
+  updatedActor.ult =
+    skill.ultCost > 0
+      ? Math.min(100, Math.max(0, skill.ultGain))
+      : Math.min(100, updatedActor.ult + skill.ultGain);
 
   const popups: BattleHitPopup[] = [];
   const targetIds: string[] = [];
@@ -900,6 +952,10 @@ export function executeAllySkill(
   }
 
   // Self-only defensive/stance buffs (Taunt, Counter, Invincible on offensive skills)
+  const teamInvincible = Boolean(
+    skill.buffInvincibleTurns &&
+      (skill.targetType === 'all_allies' || (heroDef.role === 'tank' && skill.ultCost > 0))
+  );
   if (skill.buffTauntTurns) {
     updatedActor.tauntTurns = Math.max(updatedActor.tauntTurns ?? 0, skill.buffTauntTurns);
     popups.push({ unitId: updatedActor.id, text: `ยั่วยุ ${skill.buffTauntTurns}T`, color: '#ffd166' });
@@ -908,7 +964,7 @@ export function executeAllySkill(
     updatedActor.counterTurns = Math.max(updatedActor.counterTurns ?? 0, skill.buffCounterTurns);
     popups.push({ unitId: updatedActor.id, text: `เคาน์เตอร์ ${skill.buffCounterTurns}T`, color: '#fb923c' });
   }
-  if (skill.buffInvincibleTurns && skill.targetType !== 'all_allies') {
+  if (skill.buffInvincibleTurns && !teamInvincible) {
     updatedActor.invincibleTurns = Math.max(updatedActor.invincibleTurns ?? 0, skill.buffInvincibleTurns);
     popups.push({ unitId: updatedActor.id, text: `อมตะ ${skill.buffInvincibleTurns}T`, color: '#e0f2fe' });
   }
@@ -997,7 +1053,7 @@ export function executeAllySkill(
         ally.counterTurns = Math.max(ally.counterTurns ?? 0, skill.buffCounterTurns);
         popups.push({ unitId: ally.id, text: 'เคาน์เตอร์!', color: '#fb923c' });
       }
-      if (skill.buffInvincibleTurns && skill.targetType === 'all_allies') {
+      if (skill.buffInvincibleTurns && teamInvincible) {
         ally.invincibleTurns = Math.max(ally.invincibleTurns ?? 0, skill.buffInvincibleTurns);
         popups.push({ unitId: ally.id, text: 'อมตะ!', color: '#e0f2fe' });
       }
@@ -1334,7 +1390,8 @@ export function pickAutoSkillId(battle: BattleState): string | null {
   const heroDef = HERO_MAP[actor.heroId];
   if (!heroDef) return null;
 
-  const skills = heroDef.skills;
+  const skills = getEffectiveUnitSkills(actor);
+  if (skills.length === 0) return null;
   if (canUseSkill(actor, skills[3])) return skills[3].id;
   const needsHeal = battle.allies.some((a) => a.hp <= 0 || a.hp < a.maxHp * 0.65);
   const healSkill = skills.find((s) => (s.healMultiplier || s.reviveAllies) && s.ultCost === 0);
