@@ -38,7 +38,7 @@ import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
 describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', () => {
   it('pulls heroes from Hero Gacha, adds new heroes, and grants shards on duplicates for Awakening', () => {
     let state = createInitialSave();
-    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } };
+    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false } };
 
     // First pull hits Mythic pity (rng 0.01 > 0.0005 secret threshold) -> unlocks Mythic hero!
     const p1 = pullGacha(state, 'hero_standard', 1, () => 0.01);
@@ -54,7 +54,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(state.activeTeamIds).toContain(mythicHero.id);
 
     // Pull same Mythic hero again -> grants duplicate shard -> Awaken to 2★ & visualTier rises!
-    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } };
+    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false } };
     const p2 = pullGacha(state, 'hero_standard', 1, () => 0.01);
     expect(p2!.result.entries[0].isNew).toBe(false);
     expect(p2!.nextState.ownedHeroes[mythicHero.id].shards).toBe(1);
@@ -115,7 +115,7 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
   it('triggers Big Ultimate Cut-In flag for Epic/Legendary/Mythic hero ultimates in Turn-Based battle', () => {
     let state = createInitialSave();
     const mythPull = pullGacha(
-      { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } },
+      { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false } },
       'hero_standard',
       1,
       () => 0.01
@@ -308,5 +308,58 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const claimedEv = claimFeaturedEventMission(evWin.nextState, 'ev_m1_trial');
     expect(claimedEv.featuredEvent.claimedMissionIds).toContain('ev_m1_trial');
     expect(claimedEv.gems).toBeGreaterThan(evWin.nextState.gems);
+  });
+
+  it('enforces exact 1% Mythic rate and 60-pull 50/50 -> next 60-pull 100% Featured guarantee', () => {
+    let state = { ...createInitialSave(), gems: 5000 };
+
+    // 1. Exact 1.00% Mythic rate (0.05%..1.05%): 0.009 -> 0.9% hits Mythic; 0.011 -> 1.1% hits Legendary (NOT Mythic)
+    const hitMythic = pullGacha(state, 'hero_standard', 1, () => 0.009)!;
+    expect(hitMythic.result.entries[0].rarity).toBe('mythic');
+
+    const missMythic = pullGacha(state, 'hero_standard', 1, () => 0.011)!;
+    expect(missMythic.result.entries[0].rarity).toBe('legendary');
+
+    // 2. First 60-pull pity on Limited Banner loses 50/50 (rng 0.8 >= 0.5) -> off-banner Mythic + guaranteedFeatured = true
+    state = {
+      ...state,
+      heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
+    };
+    const lost5050 = pullGacha(state, 'hero_limited', 1, () => 0.8)!;
+    expect(lost5050.result.entries[0].rarity).toBe('mythic');
+    expect(lost5050.result.entries[0].hero?.id).not.toBe('h_selena_eclipse');
+    expect(lost5050.nextState.heroPity.mythic).toBe(0);
+    expect(lost5050.nextState.heroPity.guaranteedFeatured).toBe(true);
+
+    // 3. Next 60-pull pity with guaranteedFeatured = true -> 100% GUARANTEED Featured Selena even when rng = 0.99!
+    const next60State = {
+      ...lost5050.nextState,
+      heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: true },
+    };
+    const won100 = pullGacha(next60State, 'hero_limited', 1, () => 0.99)!;
+    expect(won100.result.entries[0].rarity).toBe('mythic');
+    expect(won100.result.entries[0].hero?.id).toBe('h_selena_eclipse');
+    expect(won100.nextState.heroPity.guaranteedFeatured).toBe(false);
+
+    // 4. Same 50/50 -> 100% guarantee works for Limited Signature Gear Banner!
+    const gearLoseState = {
+      ...state,
+      gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: false },
+    };
+    const gearLost = pullGacha(gearLoseState, 'gear_limited', 1, () => 0.8)!;
+    expect(gearLost.result.entries[0].item?.id).not.toBe('w_eclipse_solblade');
+    expect(gearLost.nextState.gearPity.guaranteedFeatured).toBe(true);
+
+    const gearWon = pullGacha(
+      {
+        ...gearLost.nextState,
+        gearPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1, guaranteedFeatured: true },
+      },
+      'gear_limited',
+      1,
+      () => 0.99
+    )!;
+    expect(gearWon.result.entries[0].item?.id).toBe('w_eclipse_solblade');
+    expect(gearWon.nextState.gearPity.guaranteedFeatured).toBe(false);
   });
 });

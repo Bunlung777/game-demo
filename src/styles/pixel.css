@@ -3125,3 +3125,741 @@ body {
   grid-template-columns: repeat(5, 1fr);
   gap: 5px;
 }
+
+/* =========================================
+   EPIC SEVEN S3 DIAGONAL ANIME CUT-IN STYLES
+   ========================================= */
+.e7-cutin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: rgba(5, 3, 14, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: e7FadeIn 0.16s ease-out;
+}
+
+@keyframes e7FadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.e7-letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 11dvh;
+  background: #04020a;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.e7-letterbox-top {
+  top: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.e7-letterbox-bottom {
+  bottom: 0;
+  border-top: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.e7-diagonal-band {
+  position: relative;
+  width: 112%;
+  max-width: 560px;
+  border-top: 5px solid;
+  border-bottom: 5px solid;
+  transform: skewY(-4.5deg);
+  padding: 16px 26px;
+  overflow: hidden;
+  box-shadow: 0 0 42px rgba(0, 0, 0, 0.85);
+  animation: e7BandSlash 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes e7BandSlash {
+  from {
+    transform: skewY(-4.5deg) translateX(-110%) scaleY(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: skewY(-4.5deg) translateX(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.e7-speedlines-layer {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -12deg,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 4px,
+    transparent 4px,
+    transparent 18px
+  );
+  animation: e7SpeedMove 0.45s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes e7SpeedMove {
+  from { background-position: 0 0; }
+  to { background-position: 96px 0; }
+}
+
+.e7-cutin-inner {
+  position: relative;
+  transform: skewY(4.5deg);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+}
+
+.e7-face-closeup {
+  position: relative;
+  flex-shrink: 0;
+  border: 3px solid;
+  background: #0d091c;
+  box-shadow: 0 0 24px rgba(255, 209, 102, 0.45);
+  animation: e7FaceSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes e7FaceSlide {
+  from { transform: translateX(-48px) scale(1.16); opacity: 0; }
+  to { transform: translateX(0) scale(1); opacity: 1; }
+}
+
+.e7-face-canvas {
+  display: block;
+  width: 112px;
+  height: 112px;
+  image-rendering: pixelated;
+}
+
+.e7-eye-glint {
+  position: absolute;
+  top: 34%;
+  right: 22%;
+  width: 34px;
+  height: 3px;
+  box-shadow: 0 0 12px #ffffff, 0 0 20px currentColor;
+  animation: e7GlintFlash 0.55s ease-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes e7GlintFlash {
+  from { transform: scaleX(0.4) rotate(-14deg); opacity: 0.55; }
+  to { transform: scaleX(1.35) rotate(-14deg); opacity: 1; }
+}
+
+.e7-cutin-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  animation: e7TextPop 0.34s ease-out;
+}
+
+@keyframes e7TextPop {
+  from { transform: translateX(36px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.e7-hero-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.e7-hero-name-row strong {
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.e7-hero-name-row small {
+  font-size: 11px;
+  color: #d6cff2;
+}
+
+.e7-skill-calligraphy {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: 0 3px 0 #090712, 0 0 14px rgba(255, 255, 255, 0.35);
+}
+
+.e7-body-accent {
+  display: none;
+}
+
+@media (min-width: 430px) {
+  .e7-body-accent {
+    display: block;
+    flex-shrink: 0;
+  }
+}
+
+.e7-skip-label {
+  position: fixed;
+  bottom: 3.5dvh;
+  z-index: 4;
+  font-size: 11px;
+  color: #b7aed8;
+  pointer-events: none;
+}
+
+/* =========================================
+   COMPACT SINGLE-SCREEN BATTLE & PARTY ERGONOMICS (MOBILE + DESKTOP 2-COL!)
+   ========================================= */
+.top-hud {
+  padding: 7px 10px;
+}
+
+.main-content {
+  padding: 8px;
+  padding-bottom: 68px;
+}
+
+.tab-stack {
+  gap: 8px;
+}
+
+.pixel-panel {
+  padding: 10px;
+}
+
+.bottom-nav {
+  padding: 5px 6px;
+}
+
+.nav-btn {
+  min-height: 44px;
+  padding: 5px 2px;
+}
+
+/* Compact Battle Layout (Fits 1 Mobile Screen cleanly!) */
+.battle-screen-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.arena-hud {
+  padding: 6px 8px;
+  gap: 3px;
+}
+
+.zone-title {
+  font-size: 12px;
+}
+
+.battle-log-line {
+  font-size: 11px;
+}
+
+.arena-canvas {
+  max-height: 215px;
+  object-fit: cover;
+}
+
+.battle-deck {
+  gap: 6px;
+  padding: 8px;
+}
+
+.turn-order-bar {
+  flex-direction: row;
+  align-items: center;
+  padding: 4px 6px;
+  gap: 6px;
+}
+
+.turn-order-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.turn-order-list {
+  padding-bottom: 0;
+}
+
+.party-hud-grid {
+  gap: 5px;
+}
+
+.ally-hud-card {
+  padding: 4px 5px;
+  gap: 3px;
+}
+
+.hero-portrait-thumb {
+  width: 26px;
+  height: 26px;
+}
+
+.ally-hud-name {
+  font-size: 10px;
+}
+
+.ally-hud-nums {
+  font-size: 8px;
+}
+
+.enemy-target-bar {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.target-bar-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 10px;
+}
+
+.enemy-target-pills {
+  flex: 1;
+  gap: 4px;
+}
+
+.enemy-target-pill {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font-size: 10px;
+  gap: 4px;
+}
+
+.enemy-target-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skills-section {
+  gap: 5px;
+}
+
+.skills-grid {
+  gap: 5px;
+}
+
+.skill-btn {
+  min-height: 46px;
+  padding: 5px 7px;
+  gap: 2px;
+}
+
+.skill-name {
+  font-size: 12px;
+}
+
+.skill-desc {
+  font-size: 10px;
+}
+
+/* Compact Party / Team Setup Layout */
+.party-screen-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-roster-panel {
+  padding: 8px;
+}
+
+.roster-strip-horizontal {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-top: 7px;
+  padding-bottom: 3px;
+}
+
+.roster-tile-compact {
+  min-width: 72px;
+  max-width: 72px;
+  flex-shrink: 0;
+  padding: 4px 3px;
+}
+
+.hero-showcase-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+}
+
+.hero-showcase-compact .hero-showcase-top {
+  gap: 10px;
+}
+
+.hero-showcase-compact h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.hero-stat-grid-5 {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.hero-stat-grid-5 .mini-stat-box {
+  padding: 4px 2px;
+}
+
+.hero-stat-grid-5 .mini-stat-box strong {
+  font-size: 11px;
+}
+
+.party-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+}
+
+.party-panel-scroll {
+  max-height: 44dvh;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+/* Desktop / Wide Viewport: True 2-Column Single-Screen Cockpit (Zero Vertical Ping-Pong!) */
+@media (min-width: 860px) {
+  .app-shell {
+    max-width: 1020px;
+  }
+
+  .bottom-nav {
+    max-width: 1020px;
+  }
+
+  .main-content {
+    padding: 12px 14px 74px;
+  }
+
+  .battle-screen-layout {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .arena-canvas {
+    max-height: 330px;
+  }
+
+  .party-screen-layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .party-left-col {
+    position: sticky;
+    top: 56px;
+  }
+
+  .party-panel-scroll {
+    max-height: calc(100dvh - 185px);
+  }
+}
+
+/* =========================================
+   EXCITING MULTI-STAGE GACHA SUMMON & CARD FLIP STYLES
+   ========================================= */
+.gacha-skip-btn {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 95;
+  background: rgba(15, 11, 29, 0.88);
+  border: 2px solid var(--border-bright);
+  color: #fff;
+  padding: 6px 12px;
+  font-family: var(--font-thai);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gacha-portal-canvas {
+  width: min(82vw, 310px);
+  height: min(82vw, 310px);
+  display: block;
+}
+
+.gacha-stage-banner {
+  border: 3px solid;
+  padding: 8px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.75);
+  animation: gachaBannerPop 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gacha-stage-banner strong {
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+
+.gacha-stage-banner small {
+  font-size: 12px;
+  color: #e4defa;
+}
+
+@keyframes gachaBannerPop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.gacha-upgrade-shake {
+  animation: gachaShake 0.34s ease-out;
+}
+
+@keyframes gachaShake {
+  0% { transform: translate(0, 0) scale(1.06); }
+  20% { transform: translate(-7px, 4px) scale(1.04); }
+  40% { transform: translate(7px, -4px) scale(1.05); }
+  60% { transform: translate(-5px, -3px) scale(1.02); }
+  80% { transform: translate(4px, 3px) scale(1.01); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.gacha-spotlight-pop {
+  animation: spotlightZoom 0.34s cubic-bezier(0.18, 0.89, 0.32, 1.18);
+}
+
+@keyframes spotlightZoom {
+  from { transform: scale(0.76); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.gacha-hero-duo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ten-card-back {
+  min-height: 112px;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  font-family: var(--font-thai);
+  transition: transform 0.14s ease;
+}
+
+.ten-card-back:active {
+  transform: scale(0.95);
+}
+
+.card-back-gem {
+  width: 38px;
+  height: 38px;
+  border: 2px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  background: rgba(10, 7, 22, 0.72);
+  transform: rotate(45deg);
+  margin-bottom: 6px;
+}
+
+.card-pulse-high {
+  animation: highCardPulse 0.75s ease-in-out infinite alternate;
+}
+
+@keyframes highCardPulse {
+  from { box-shadow: 0 0 6px rgba(255, 209, 102, 0.35); transform: translateY(0); }
+  to { box-shadow: 0 0 18px rgba(255, 209, 102, 0.85); transform: translateY(-2px); }
+}
+
+.card-flip-in {
+  animation: cardFlipReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardFlipReveal {
+  0% { transform: rotateY(90deg) scale(0.88); opacity: 0.3; }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+}
+
+/* =========================================
+   FULL-SCREEN RARE GACHA CUTSCENE (LEGENDARY / MYTHIC / SECRET 0.05%)
+   ========================================= */
+.gacha-cutscene-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: #04020c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+}
+
+.gacha-cutscene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.cutscene-top-bar {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cutscene-counter-pill {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  padding: 4px 8px;
+  border: 2px solid;
+  background: rgba(12, 8, 26, 0.85);
+}
+
+.cutscene-stage-center {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  max-width: 390px;
+}
+
+.cutscene-fade-in {
+  animation: cutsceneZoomIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cutsceneZoomIn {
+  from { transform: scale(1.18); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.cutscene-rarity-tag {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  padding: 5px 12px;
+  border: 2px solid;
+  background: rgba(12, 8, 28, 0.85);
+  letter-spacing: 0.6px;
+}
+
+.cutscene-silhouette-wrap {
+  animation: silhouettePulse 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes silhouettePulse {
+  from { transform: scale(0.96); }
+  to { transform: scale(1.04); }
+}
+
+.cutscene-quote-drama {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  font-style: italic;
+  text-shadow: 0 3px 10px #000;
+  line-height: 1.4;
+}
+
+.cutscene-white-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: #ffffff;
+  pointer-events: none;
+  animation: cutsceneFlashFade 0.42s ease-out forwards;
+}
+
+@keyframes cutsceneFlashFade {
+  0% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+.cutscene-slash-sub {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.cutscene-grand-card {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 400px;
+  background: rgba(16, 11, 32, 0.92);
+  border: 4px solid;
+  padding: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 0 42px rgba(0, 0, 0, 0.85);
+  animation: spotlightZoom 0.36s cubic-bezier(0.18, 0.89, 0.32, 1.15);
+}
+
+.cutscene-stars-row {
+  font-size: 20px;
+  letter-spacing: 4px;
+  text-shadow: 0 0 12px currentColor;
+  animation: starBurst 0.45s ease-out;
+}
+
+@keyframes starBurst {
+  from { letter-spacing: 14px; opacity: 0; transform: scale(1.3); }
+  to { letter-spacing: 4px; opacity: 1; transform: scale(1); }
+}
+
+.cutscene-hero-showcase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cutscene-grand-name {
+  margin: 0;
+  font-size: 22px;
+  color: #ffffff;
+  text-shadow: 0 3px 0 #090712;
+}
+
+.cutscene-grand-title {
+  font-size: 13px;
+  font-weight: 800;
+}

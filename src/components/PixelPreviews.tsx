@@ -1,6 +1,42 @@
 import React, { useEffect, useRef } from 'react';
-import { drawGearPreview, drawHeroPaperDoll } from '../data/sprites';
+import { drawGearPreview, drawHeroPaperDoll, drawHeroPortrait } from '../data/sprites';
 import type { GearItem, GearSlot, OwnedItem } from '../types/game';
+
+export const HeroPortraitCanvas: React.FC<{
+  heroId: string;
+  visualTier?: number;
+  equipped?: Record<GearSlot, string | null>;
+  size?: number;
+  className?: string;
+  borderColor?: string;
+}> = ({
+  heroId,
+  visualTier = 0,
+  equipped = { weapon: null, offhand: null, hat: null, armor: null, wings: null },
+  size = 34,
+  className = 'hero-portrait-thumb',
+  borderColor,
+}) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    drawHeroPortrait(ctx, heroId, visualTier, equipped, size);
+  }, [heroId, visualTier, equipped, size]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={size}
+      height={size}
+      className={className}
+      style={borderColor ? { borderColor } : undefined}
+      aria-hidden="true"
+    />
+  );
+};
 
 export const GearIconCanvas: React.FC<{
   item: GearItem;

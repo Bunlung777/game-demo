@@ -8,13 +8,15 @@ import {
   SUBSTAT_LABELS,
 } from '../data/runes';
 import { canUseSkill } from '../engine/battleEngine';
-import type { BattleState, RuneMainStatType } from '../types/game';
-import { GearIconCanvas } from './PixelPreviews';
+import { emptySlotRecord } from '../engine/gameEngine';
+import type { BattleState, OwnedHero, RuneMainStatType } from '../types/game';
+import { GearIconCanvas, HeroPortraitCanvas } from './PixelPreviews';
 
 const isPctMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
 
 interface BattlePanelProps {
   battle: BattleState;
+  ownedHeroes: Record<string, OwnedHero>;
   autoBattle: boolean;
   fastSpeed: boolean;
   onToggleAuto: () => void;
@@ -28,6 +30,7 @@ interface BattlePanelProps {
 
 export const BattlePanel: React.FC<BattlePanelProps> = ({
   battle,
+  ownedHeroes,
   autoBattle,
   fastSpeed,
   onToggleAuto,
@@ -105,12 +108,13 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               className={`ally-hud-card ${isTurn ? 'ally-hud-active' : ''} ${isDead ? 'ally-hud-dead' : ''}`}
             >
               <div className="ally-hud-head">
-                {heroDef && (
-                  <img
-                    src={heroDef.appearance.portraitAsset}
-                    alt={ally.name}
-                    className="hero-portrait-thumb"
-                    style={rarity ? { borderColor: rarity.border } : undefined}
+                {heroDef && ally.heroId && (
+                  <HeroPortraitCanvas
+                    heroId={ally.heroId}
+                    visualTier={ally.visualTier ?? 0}
+                    equipped={ownedHeroes[ally.heroId]?.equipped ?? emptySlotRecord()}
+                    size={26}
+                    borderColor={rarity?.border}
                   />
                 )}
                 <div className="ally-hud-meta">
@@ -118,10 +122,10 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     {ally.name} {ally.signatureActive ? '✦' : ''}
                   </div>
                   <div className="ally-hud-nums">
-                    HP {ally.hp}/{ally.maxHp}
-                    {ally.shield > 0 && <span className="shield-num"> (+{ally.shield})</span>}
+                    {ally.hp}/{ally.maxHp}
+                    {ally.shield > 0 && <span className="shield-num">+{ally.shield}</span>}
+                    <span className="ally-hud-spd"> · S{ally.spd}</span>
                   </div>
-                  <div className="ally-hud-spd">SPD {ally.spd}</div>
                 </div>
               </div>
               <div className="mini-bar-track">
@@ -142,7 +146,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
 
       {battle.phase !== 'victory' && battle.phase !== 'defeat' && (
         <div className="enemy-target-bar">
-          <span className="target-bar-label">เป้าหมายศัตรู:</span>
+          <span className="target-bar-label">เป้า:</span>
           <div className="enemy-target-pills">
             {battle.enemies.map((enemy) => {
               const dead = enemy.hp <= 0;
@@ -155,8 +159,10 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                   className={`enemy-target-pill ${selected ? 'enemy-target-active' : ''} ${dead ? 'enemy-target-dead' : ''}`}
                   onClick={() => onSelectEnemy(enemy.id)}
                 >
-                  <span>{enemy.isBoss ? `★ ${enemy.name}` : enemy.name}</span>
-                  <small>{dead ? 'ล้มแล้ว' : `${enemy.hp}/${enemy.maxHp}`}</small>
+                  <span className="enemy-target-name">
+                    {enemy.isBoss ? `★${enemy.name}` : enemy.name}
+                  </span>
+                  <small>{dead ? 'ล้ม' : `${enemy.hp}`}</small>
                 </button>
               );
             })}

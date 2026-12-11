@@ -297,6 +297,7 @@ export interface BattleActionVisual {
   vfxType: SkillVfxType;
   accentColor: string;
   skillName: string;
+  skillTier?: 's1' | 's2' | 's3' | 'ult';
   isBigUltCutIn?: boolean;
   isSignatureBurst?: boolean;
   signatureWeaponName?: string;
@@ -429,6 +430,7 @@ export interface PityState {
   epic: number;
   legendary: number;
   mythic: number;
+  guaranteedFeatured: boolean; // true after losing 50/50 -> next Mythic (<=60 pulls) is 100% Featured!
 }
 
 export interface MonthlyProgress {

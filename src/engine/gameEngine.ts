@@ -3,6 +3,7 @@ import {
   GACHA_BANNER_MAP,
   GACHA_SINGLE_GEM_COST,
   GACHA_TEN_GEM_COST,
+  MYTHIC_DROP_RATE,
   PITY_EPIC_LIMIT,
   PITY_LEGENDARY_LIMIT,
   PITY_MYTHIC_LIMIT,
@@ -466,8 +467,8 @@ export function createInitialSave(): SaveState {
     campaignStage: 0,
     highestZoneUnlocked: 0,
     highestTowerFloor: 0,
-    heroPity: { epic: 0, legendary: 0, mythic: 0 },
-    gearPity: { epic: 0, legendary: 0, mythic: 0 },
+    heroPity: { epic: 0, legendary: 0, mythic: 0, guaranteedFeatured: false },
+    gearPity: { epic: 0, legendary: 0, mythic: 0, guaranteedFeatured: false },
     totalPulls: 0,
     totalBattlesWon: 0,
     totalBossesDefeated: 0,
@@ -905,17 +906,18 @@ function rollRarityWithPity(
 
   const luckCap = Math.min(60, luck);
   const secretRate = SECRET_DROP_RATE; // Strictly 0.05% for Secret Heroes & Gear!
-  const mythicRate = 1.8 + luckCap * 0.03;
+  const mythicRate = MYTHIC_DROP_RATE; // Strictly 1.00% for Mythic!
   const legRate = 6.0 + luckCap * 0.06;
   const epicRate = 18.0 + luckCap * 0.12;
-  const rareRate = 34.15;
+  const rareRate = 34.95;
   const roll = rng() * 100;
 
   // Ultra-rare 0.05% Secret check runs first on every single roll!
   if (roll < secretRate) return 'secret';
 
+  // Hard Pity at 60 pulls -> guaranteed Mythic!
   if (nextMythic >= PITY_MYTHIC_LIMIT) return 'mythic';
-  if (nextLeg >= PITY_LEGENDARY_LIMIT) return roll < secretRate + mythicRate * 2 ? 'mythic' : 'legendary';
+  if (nextLeg >= PITY_LEGENDARY_LIMIT) return roll < secretRate + mythicRate ? 'mythic' : 'legendary';
   if (nextEpic >= PITY_EPIC_LIMIT) {
     if (roll < secretRate + mythicRate) return 'mythic';
     if (roll < secretRate + mythicRate + legRate) return 'legendary';
@@ -930,74 +932,143 @@ function rollRarityWithPity(
 }
 
 function advancePity(pity: PityState, rolled: Rarity): PityState {
-  if (rolled === 'secret' || rolled === 'mythic') return { epic: 0, legendary: 0, mythic: 0 };
-  if (rolled === 'legendary') return { epic: 0, legendary: 0, mythic: pity.mythic + 1 };
-  if (rolled === 'epic') return { epic: 0, legendary: pity.legendary + 1, mythic: pity.mythic + 1 };
-  return { epic: pity.epic + 1, legendary: pity.legendary + 1, mythic: pity.mythic + 1 };
+  if (rolled === 'secret') {
+    // Ultra-rare Secret resets counters without consuming Limited Featured 100% guarantee!
+    return { ...pity, epic: 0, legendary: 0, mythic: 0 };
+  }
+  if (rolled === 'mythic') return { ...pity, epic: 0, legendary: 0, mythic: 0 };
+  if (rolled === 'legendary') return { ...pity, epic: 0, legendary: 0, mythic: pity.mythic + 1 };
+  if (rolled === 'epic') return { ...pity, epic: 0, legendary: pity.legendary + 1, mythic: pity.mythic + 1 };
+  return {
+    ...pity,
+    epic: pity.epic + 1,
+    legendary: pity.legendary + 1,
+    mythic: pity.mythic + 1,
+  };
 }
 
-function pickHeroForBanner(rarity: Rarity, bannerId: BannerId, rng: () => number): HeroDef {
+function pickHeroForBanner(
+  rarity: Rarity,
+  bannerId: BannerId,
+  guaranteedFeatured: boolean,
+  rng: () => number
+): { hero: HeroDef; nextGuaranteedFeatured: boolean } {
   const banner = GACHA_BANNER_MAP[bannerId];
   if (rarity === 'secret') {
     const secrets = HERO_ROSTER.filter((h) => h.rarity === 'secret');
-    return secrets[Math.floor(rng() * secrets.length)] ?? HERO_ROSTER[0];
+    return {
+      hero: secrets[Math.floor(rng() * secrets.length)] ?? HERO_ROSTER[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
-  // Standard banner NEVER drops Limited heroes!
+  // Standard banner NEVER drops Limited heroes and never modifies Limited 50/50 state!
   if (!banner?.isLimited) {
     const stdPool = HERO_ROSTER.filter((h) => h.rarity === rarity && h.pool === 'standard');
     const fallback = HERO_ROSTER.filter((h) => h.pool === 'standard');
-    return stdPool[Math.floor(rng() * stdPool.length)] ?? fallback[0] ?? HERO_ROSTER[0];
+    return {
+      hero: stdPool[Math.floor(rng() * stdPool.length)] ?? fallback[0] ?? HERO_ROSTER[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
-  // Limited Event Banner: strong Rate-Up for Featured Hero (60% on Mythic) & Limited Pool (55%)!
-  if (rarity === 'mythic' && banner.rateUpHeroOrGearId && rng() < 0.6) {
+  // Limited Event Banner Mythic: 50/50 on first 60 -> if lost, 100% GUARANTEED Featured on next 60!
+  if (rarity === 'mythic' && banner.rateUpHeroOrGearId) {
     const featured = HERO_MAP[banner.rateUpHeroOrGearId];
-    if (featured) return featured;
+    const hitFeatured = guaranteedFeatured || rng() < 0.5;
+    if (hitFeatured && featured) {
+      return { hero: featured, nextGuaranteedFeatured: false };
+    }
+    const offBannerMythics = HERO_ROSTER.filter(
+      (h) =>
+        h.rarity === 'mythic' &&
+        h.id !== banner.rateUpHeroOrGearId &&
+        (h.pool === 'standard' || h.pool === 'limited')
+    );
+    const pickedOff =
+      offBannerMythics[Math.floor(rng() * offBannerMythics.length)] ?? featured ?? HERO_ROSTER[0];
+    return { hero: pickedOff, nextGuaranteedFeatured: true };
   }
 
   const limitedPool = HERO_ROSTER.filter((h) => h.rarity === rarity && h.pool === 'limited');
-  if (limitedPool.length > 0 && rng() < 0.55) {
-    return limitedPool[Math.floor(rng() * limitedPool.length)] ?? limitedPool[0];
+  if (limitedPool.length > 0 && rng() < 0.5) {
+    return {
+      hero: limitedPool[Math.floor(rng() * limitedPool.length)] ?? limitedPool[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
   const combined = HERO_ROSTER.filter(
     (h) => h.rarity === rarity && (h.pool === 'standard' || h.pool === 'limited')
   );
-  return combined[Math.floor(rng() * combined.length)] ?? HERO_ROSTER[0];
+  return {
+    hero: combined[Math.floor(rng() * combined.length)] ?? HERO_ROSTER[0],
+    nextGuaranteedFeatured: guaranteedFeatured,
+  };
 }
 
-function pickWeightedGear(rarity: Rarity, bannerId: BannerId, rng: () => number): GearItem {
+function pickWeightedGear(
+  rarity: Rarity,
+  bannerId: BannerId,
+  guaranteedFeatured: boolean,
+  rng: () => number
+): { item: GearItem; nextGuaranteedFeatured: boolean } {
   const banner = GACHA_BANNER_MAP[bannerId];
   if (rarity === 'secret') {
     const secrets = GEAR_ITEMS.filter((i) => i.rarity === 'secret');
-    return secrets[Math.floor(rng() * secrets.length)] ?? GEAR_ITEMS[0];
+    return {
+      item: secrets[Math.floor(rng() * secrets.length)] ?? GEAR_ITEMS[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
-  // Standard gear banner NEVER drops Limited gear!
+  // Standard gear banner NEVER drops Limited gear and never modifies Limited 50/50 state!
   if (!banner?.isLimited) {
     const stdPool = GEAR_ITEMS.filter((i) => i.rarity === rarity && i.pool === 'standard');
     const fallback = GEAR_ITEMS.filter((i) => i.pool === 'standard');
-    return stdPool[Math.floor(rng() * stdPool.length)] ?? fallback[0] ?? GEAR_ITEMS[0];
+    return {
+      item: stdPool[Math.floor(rng() * stdPool.length)] ?? fallback[0] ?? GEAR_ITEMS[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
-  // Limited Signature Gear Banner: 60% Rate-Up for Featured Signature Weapon on Mythic!
-  if (rarity === 'mythic' && banner.rateUpHeroOrGearId && rng() < 0.6) {
+  // Limited Signature Gear Banner Mythic: 50/50 on first 60 -> if lost, 100% GUARANTEED Featured on next 60!
+  if (rarity === 'mythic' && banner.rateUpHeroOrGearId) {
     const featured = GEAR_MAP[banner.rateUpHeroOrGearId];
-    if (featured) return featured;
+    const hitFeatured = guaranteedFeatured || rng() < 0.5;
+    if (hitFeatured && featured) {
+      return { item: featured, nextGuaranteedFeatured: false };
+    }
+    const offBannerMythics = GEAR_ITEMS.filter(
+      (i) =>
+        i.rarity === 'mythic' &&
+        i.id !== banner.rateUpHeroOrGearId &&
+        (i.pool === 'standard' || i.pool === 'limited')
+    );
+    const pickedOff =
+      offBannerMythics[Math.floor(rng() * offBannerMythics.length)] ?? featured ?? GEAR_ITEMS[0];
+    return { item: pickedOff, nextGuaranteedFeatured: true };
   }
 
   const limitedPool = GEAR_ITEMS.filter((i) => i.rarity === rarity && i.pool === 'limited');
-  if (limitedPool.length > 0 && rng() < 0.55) {
-    return limitedPool[Math.floor(rng() * limitedPool.length)] ?? limitedPool[0];
+  if (limitedPool.length > 0 && rng() < 0.5) {
+    return {
+      item: limitedPool[Math.floor(rng() * limitedPool.length)] ?? limitedPool[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
 
   const candidates = GEAR_ITEMS.filter(
     (i) => i.rarity === rarity && (i.pool === 'standard' || i.pool === 'limited')
   );
-  if (candidates.length === 0) return GEAR_ITEMS[0];
+  if (candidates.length === 0) {
+    return { item: GEAR_ITEMS[0], nextGuaranteedFeatured: guaranteedFeatured };
+  }
   if (banner.rateUpSlots.length === 0) {
-    return candidates[Math.floor(rng() * candidates.length)] ?? candidates[0];
+    return {
+      item: candidates[Math.floor(rng() * candidates.length)] ?? candidates[0],
+      nextGuaranteedFeatured: guaranteedFeatured,
+    };
   }
   const set = new Set(banner.rateUpSlots);
   const weights = candidates.map((i) => (set.has(i.slot) ? 2.2 : 1.0));
@@ -1005,9 +1076,9 @@ function pickWeightedGear(rarity: Rarity, bannerId: BannerId, rng: () => number)
   let cursor = rng() * total;
   for (let i = 0; i < candidates.length; i += 1) {
     cursor -= weights[i];
-    if (cursor <= 0) return candidates[i];
+    if (cursor <= 0) return { item: candidates[i], nextGuaranteedFeatured: guaranteedFeatured };
   }
-  return candidates[candidates.length - 1];
+  return { item: candidates[candidates.length - 1], nextGuaranteedFeatured: guaranteedFeatured };
 }
 
 export function pullGacha(
@@ -1038,13 +1109,17 @@ export function pullGacha(
     const activePity = isHero ? workingState.heroPity : workingState.gearPity;
     const rarity = rollRarityWithPity(activePity, partyLuck, rng);
     const updatedPity = advancePity(activePity, rarity);
-    if (isHero) workingState.heroPity = updatedPity;
-    else workingState.gearPity = updatedPity;
 
     if (RARITY_ORDER[rarity] > RARITY_ORDER[highestRarity]) highestRarity = rarity;
 
     if (isHero) {
-      const picked = pickHeroForBanner(rarity, bannerId, rng);
+      const { hero: picked, nextGuaranteedFeatured } = pickHeroForBanner(
+        rarity,
+        bannerId,
+        updatedPity.guaranteedFeatured,
+        rng
+      );
+      workingState.heroPity = { ...updatedPity, guaranteedFeatured: nextGuaranteedFeatured };
       const granted = grantHeroToRoster(workingState, picked);
       workingState = granted.nextState;
       entries.push({
@@ -1055,7 +1130,13 @@ export function pullGacha(
         shardsOrDupsGained: granted.isNew ? 0 : 1,
       });
     } else {
-      const picked = pickWeightedGear(rarity, bannerId, rng);
+      const { item: picked, nextGuaranteedFeatured } = pickWeightedGear(
+        rarity,
+        bannerId,
+        updatedPity.guaranteedFeatured,
+        rng
+      );
+      workingState.gearPity = { ...updatedPity, guaranteedFeatured: nextGuaranteedFeatured };
       const granted = grantItemToInventory(workingState, picked, rng);
       workingState = granted.nextState;
       entries.push({
@@ -1293,8 +1374,16 @@ export function parseSaveJson(raw: string): SaveState | null {
       ...parsed,
       version: SAVE_VERSION,
       materials: { ...initial.materials, ...(parsed.materials ?? {}) },
-      heroPity: { ...initial.heroPity, ...(parsed.heroPity ?? {}) },
-      gearPity: { ...initial.gearPity, ...(parsed.gearPity ?? {}) },
+      heroPity: {
+        ...initial.heroPity,
+        ...(parsed.heroPity ?? {}),
+        guaranteedFeatured: Boolean(parsed.heroPity?.guaranteedFeatured),
+      },
+      gearPity: {
+        ...initial.gearPity,
+        ...(parsed.gearPity ?? {}),
+        guaranteedFeatured: Boolean(parsed.gearPity?.guaranteedFeatured),
+      },
       questCounters: { ...initial.questCounters, ...(parsed.questCounters ?? {}) },
       monthly: {
         ...initial.monthly,

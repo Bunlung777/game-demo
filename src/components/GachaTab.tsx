@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   GACHA_BANNERS,
+  MYTHIC_DROP_RATE,
   PITY_EPIC_LIMIT,
   PITY_LEGENDARY_LIMIT,
   PITY_MYTHIC_LIMIT,
@@ -43,7 +44,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
   };
 
   const luckCap = Math.min(60, luckStat);
-  const mythicRate = (1.8 + luckCap * 0.03).toFixed(2);
+  const mythicRate = MYTHIC_DROP_RATE.toFixed(2);
   const legRate = (6.0 + luckCap * 0.06).toFixed(2);
   const epicRate = (18.0 + luckCap * 0.12).toFixed(2);
 
@@ -212,7 +213,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
             </div>
             <p className="rates-footnote">
               {banner.isLimited
-                ? 'ตู้ Limited มีโอกาสออกตัว/อุปกรณ์ Limited พิเศษ + Rate-Up 60% เมื่อออก Mythic (ตู้ถาวรจะออกเฉพาะสายถาวร + ตัวลับ 0.05%) · กาชาไม่มีสัตว์เลี้ยง!'
+                ? 'ตู้ Limited: การันตี Mythic ทุก 60 โรล — รอบแรก 50% หน้าตู้ หากหลุดเรท 60 โรลถัดไปการันตี 100% หน้าตู้! (ไม่มีสัตว์เลี้ยง)'
                 : 'ตู้ถาวรออกเฉพาะตัวละคร/อุปกรณ์สายถาวร (ไม่ออก Limited) พร้อมลุ้นระดับตัวลับ 0.05% ทุกโรล · กาชาไม่มีสัตว์เลี้ยง!'}
             </p>
           </div>
@@ -283,7 +284,19 @@ export const GachaTab: React.FC<GachaTabProps> = ({
 
         <div className="pity-bar-row">
           <div className="pity-label-line">
-            <span style={{ color: RARITY_META.mythic.color }}>การันตี เทพเจ้า (Mythic)</span>
+            <span style={{ color: RARITY_META.mythic.color }}>
+              การันตี เทพเจ้า (Mythic)
+              {banner.isLimited && (
+                <strong
+                  style={{
+                    marginLeft: 6,
+                    color: activePity.guaranteedFeatured ? '#67fff0' : '#ffd166',
+                  }}
+                >
+                  {activePity.guaranteedFeatured ? '[100% หน้าตู้!]' : '[50/50 หน้าตู้]'}
+                </strong>
+              )}
+            </span>
             <span>
               {activePity.mythic}/{PITY_MYTHIC_LIMIT} โรล
             </span>
@@ -293,10 +306,19 @@ export const GachaTab: React.FC<GachaTabProps> = ({
               className="pity-fill"
               style={{
                 width: `${(activePity.mythic / PITY_MYTHIC_LIMIT) * 100}%`,
-                background: 'linear-gradient(90deg, #ff2e63, #ffd166)',
+                background: activePity.guaranteedFeatured
+                  ? 'linear-gradient(90deg, #00f5d4, #ffd166)'
+                  : 'linear-gradient(90deg, #ff2e63, #ffd166)',
               }}
             />
           </div>
+          {banner.isLimited && (
+            <small className="subtle-copy" style={{ display: 'block', marginTop: 3 }}>
+              {activePity.guaranteedFeatured
+                ? 'หลุดเรทรอบก่อนแล้ว! Mythic ตัวถัดไป (ภายใน 60 โรล) การันตี 100% หน้าตู้!'
+                : '60 โรลแรกมีโอกาส 50% ออกหน้าตู้ — หากหลุดเรท 60 โรลถัดไปการันตี 100% หน้าตู้'}
+            </small>
+          )}
         </div>
       </section>
     </div>

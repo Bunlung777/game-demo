@@ -156,7 +156,6 @@ export const App: React.FC = () => {
   // Step Enemy Turns & AUTO Battle turns (pauses while Big Ultimate Cut-In plays!)
   useEffect(() => {
     if (activeTab !== 'battle' || activeCutIn) return;
-    const delay = fastSpeed ? 320 : 620;
 
     if (battle.phase === 'enemy_turn') {
       const id = window.setTimeout(() => {
@@ -167,7 +166,7 @@ export const App: React.FC = () => {
           }
           return next;
         });
-      }, delay);
+      }, fastSpeed ? 450 : 900);
       return () => window.clearTimeout(id);
     }
 
@@ -182,7 +181,7 @@ export const App: React.FC = () => {
           }
           return next;
         });
-      }, delay);
+      }, fastSpeed ? 520 : 1050);
       return () => window.clearTimeout(id);
     }
   }, [battle, autoBattle, fastSpeed, activeTab, activeCutIn]);
@@ -290,12 +289,8 @@ export const App: React.FC = () => {
   const handleGachaPull = (bannerId: BannerId, count: 1 | 10) => {
     const pulled = pullGacha(state, bannerId, count);
     if (!pulled) return;
-    sound8bit.playSummonCharge();
     setState(pulled.nextState);
     setSummonResult(pulled.result);
-    window.setTimeout(() => {
-      sound8bit.playGachaReveal(pulled.result.highestRarity);
-    }, 660);
   };
 
   const updateStateAndSyncBattleIfNeeded = (next: SaveState, rebuildBattle = false) => {
@@ -392,11 +387,12 @@ export const App: React.FC = () => {
 
         <main className="main-content">
           {activeTab === 'battle' && (
-            <div className="tab-stack">
+            <div className="battle-screen-layout">
               <ArenaCanvas
                 battle={battle}
                 ownedHeroes={state.ownedHeroes}
                 ownedItems={state.ownedItems}
+                paused={Boolean(activeCutIn)}
                 onSelectEnemy={(id) => {
                   sound8bit.playClick();
                   setBattle((prev) => ({ ...prev, selectedEnemyId: id }));
@@ -405,6 +401,7 @@ export const App: React.FC = () => {
 
               <BattlePanel
                 battle={battle}
+                ownedHeroes={state.ownedHeroes}
                 autoBattle={autoBattle}
                 fastSpeed={fastSpeed}
                 onToggleAuto={() => {

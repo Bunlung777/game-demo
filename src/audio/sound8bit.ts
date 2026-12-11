@@ -94,9 +94,57 @@ class Sound8BitEngine {
   }
 
   public playSummonCharge(): void {
-    const notes = [261, 329, 392, 523, 659, 784];
+    const notes = [220, 277, 330, 440, 554, 659];
     notes.forEach((f, i) => {
-      this.playTone(f, 0.07, 'triangle', 0.07, i * 0.065, f * 1.15);
+      this.playTone(f, 0.09, 'triangle', 0.075, i * 0.08, f * 1.18);
+    });
+  }
+
+  public playGachaUpgradeCrack(rarity: Rarity): void {
+    // Dramatic ascending crack sound when summoning crystal upgrades tier (Fake-Out!)
+    const base =
+      rarity === 'secret'
+        ? 880
+        : rarity === 'mythic'
+          ? 740
+          : rarity === 'legendary'
+            ? 587
+            : 440;
+    this.playTone(base * 0.5, 0.08, 'sawtooth', 0.09, 0, base * 1.4);
+    this.playTone(base, 0.14, 'square', 0.085, 0.06, base * 1.5);
+    this.playTone(base * 1.5, 0.18, 'triangle', 0.08, 0.12);
+  }
+
+  public playCrystalShatter(rarity: Rarity): void {
+    this.playTone(980, 0.09, 'sawtooth', 0.09, 0, 220);
+    this.playTone(1320, 0.12, 'square', 0.08, 0.04, 440);
+    this.playGachaReveal(rarity);
+  }
+
+  public playCardFlip(rarity: Rarity): void {
+    const pitch =
+      rarity === 'secret'
+        ? 1174
+        : rarity === 'mythic'
+          ? 988
+          : rarity === 'legendary'
+            ? 784
+            : rarity === 'epic'
+              ? 659
+              : 523;
+    this.playTone(pitch, 0.07, 'triangle', 0.065, 0, pitch * 1.25);
+  }
+
+  public playCutsceneBuildup(rarity: Rarity): void {
+    // Low dramatic rumble + shimmering harp arpeggio during Silhouette -> Reveal!
+    const chords =
+      rarity === 'secret'
+        ? [261, 329, 392, 523, 659, 784, 1046, 1318, 1568]
+        : rarity === 'mythic'
+          ? [220, 277, 330, 440, 554, 659, 880, 1108]
+          : [196, 247, 294, 392, 494, 587, 784];
+    chords.forEach((f, i) => {
+      this.playTone(f, 0.14, i % 2 === 0 ? 'triangle' : 'square', 0.065, i * 0.09);
     });
   }
 

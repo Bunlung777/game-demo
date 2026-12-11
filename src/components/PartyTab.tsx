@@ -108,148 +108,155 @@ export const PartyTab: React.FC<PartyTabProps> = ({
     Object.keys(state.ownedItems).filter((id) => !claimedSet.has(id)).length;
 
   return (
-    <div className="tab-stack">
-      {/* Active 3-Hero Team Bar */}
-      <section className="pixel-panel">
-        <div className="party-header-row">
-          <div>
-            <h2 className="section-heading">ทีมต่อสู้ ({state.activeTeamIds.length}/3 ตัว)</h2>
-            <span className="cp-badge">พลังรบทีม CP {totalPower.toLocaleString()}</span>
+    <div className="party-screen-layout">
+      {/* Left / Top Column: Compact Team Bar + Horizontal Hero Carousel + Selected Hero Summary */}
+      <div className="party-left-col">
+        <section className="pixel-panel party-roster-panel">
+          <div className="party-header-row">
+            <div>
+              <h2 className="section-heading">ทีมต่อสู้ ({state.activeTeamIds.length}/3)</h2>
+              <span className="cp-badge">CP {totalPower.toLocaleString()}</span>
+            </div>
+            <button
+              type="button"
+              className="pixel-btn pixel-btn-success auto-equip-btn"
+              onClick={onAutoEquipTeam}
+            >
+              จัดชุดแรงสุด
+            </button>
           </div>
-          <button
-            type="button"
-            className="pixel-btn pixel-btn-success auto-equip-btn"
-            onClick={onAutoEquipTeam}
-          >
-            จัดชุดแรงสุดให้ทีม
-          </button>
-        </div>
 
-        {/* Owned Hero Roster Picker */}
-        <div className="roster-scroll-grid">
-          {ownedHeroList.map((h) => {
-            const owned = state.ownedHeroes[h.id];
-            const inSquad = state.activeTeamIds.includes(h.id);
-            const selected = h.id === safeHeroId;
-            const r = RARITY_META[h.rarity];
-            return (
-              <button
-                key={h.id}
-                type="button"
-                className={`roster-tile ${selected ? 'roster-tile-selected' : ''}`}
-                style={{ borderColor: selected ? '#ffd166' : r.border, backgroundColor: r.bg }}
-                onClick={() => setSelectedHeroId(h.id)}
-              >
-                <div className="roster-tile-top">
-                  <span style={{ color: r.color }}>LV.{owned.level}</span>
-                  {inSquad && <span className="in-team-tag">ในทีม</span>}
-                </div>
-                <HeroPreviewCanvas
-                  heroId={h.id}
-                  visualTier={Math.min(4, owned.ascension + (owned.stars - 1))}
-                  equipped={owned.equipped}
-                  ownedItems={state.ownedItems}
-                  size={62}
-                />
-                <span className="roster-tile-name">{h.name}</span>
-                <span className="slot-stars">{'★'.repeat(owned.stars)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+          {/* Single-Row Horizontal Scrollable Hero Carousel (compact height!) */}
+          <div className="roster-strip-horizontal">
+            {ownedHeroList.map((h) => {
+              const owned = state.ownedHeroes[h.id];
+              const inSquad = state.activeTeamIds.includes(h.id);
+              const selected = h.id === safeHeroId;
+              const r = RARITY_META[h.rarity];
+              return (
+                <button
+                  key={h.id}
+                  type="button"
+                  className={`roster-tile roster-tile-compact ${selected ? 'roster-tile-selected' : ''}`}
+                  style={{ borderColor: selected ? '#ffd166' : r.border, backgroundColor: r.bg }}
+                  onClick={() => setSelectedHeroId(h.id)}
+                >
+                  <div className="roster-tile-top">
+                    <span style={{ color: r.color }}>LV.{owned.level}</span>
+                    {inSquad && <span className="in-team-tag">ทีม</span>}
+                  </div>
+                  <HeroPreviewCanvas
+                    heroId={h.id}
+                    visualTier={Math.min(4, owned.ascension + (owned.stars - 1))}
+                    equipped={owned.equipped}
+                    ownedItems={state.ownedItems}
+                    size={44}
+                  />
+                  <span className="roster-tile-name">{h.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-      {/* Selected Hero Full Inspector + Evolution Preview */}
-      {heroDef && ownedHero && heroStats && (
-        <section className="pixel-panel hero-showcase">
-          <div className="hero-showcase-top">
-            <HeroPreviewCanvas
-              heroId={heroDef.id}
-              visualTier={heroStats.visualTier}
-              equipped={ownedHero.equipped}
-              ownedItems={state.ownedItems}
-              size={132}
-            />
-            <div className="hero-showcase-info">
-              <div className="hero-showcase-title">
-                <h2>
-                  {heroDef.name} <small>LV.{ownedHero.level}/{heroStats.levelCap}</small>
-                </h2>
-                <div className="reveal-badges">
-                  <span
-                    className="rarity-pill"
-                    style={{
-                      color: RARITY_META[heroDef.rarity].color,
-                      borderColor: RARITY_META[heroDef.rarity].border,
-                    }}
-                  >
-                    {RARITY_META[heroDef.rarity].label}
-                  </span>
-                  <span className="slot-pill" style={{ color: ELEMENT_META[heroDef.element].color }}>
-                    {ELEMENT_META[heroDef.element].label} · {ROLE_META[heroDef.role].label}
-                  </span>
-                  {heroDef.pool === 'limited' && (
-                    <span className="mini-pool-tag pool-lim">LIMITED</span>
-                  )}
-                  {heroDef.pool === 'secret' && (
-                    <span className="mini-pool-tag pool-sec">ตัวลับ 0.05%</span>
-                  )}
-                </div>
-                <span className="cp-badge">
-                  ร่างวิวัฒนาการ ขั้น {heroStats.visualTier}/4 · {'★'.repeat(ownedHero.stars)}
-                </span>
-                {heroDef.signatureWeaponId && GEAR_MAP[heroDef.signatureWeaponId] && (
-                  <div
-                    className={`signature-status-box ${heroStats.signatureActive ? 'sig-status-on' : 'sig-status-off'}`}
-                  >
-                    {heroStats.signatureActive ? (
-                      <>
-                        ✦ อาวุธประจำตัวทำงาน: {GEAR_MAP[heroDef.signatureWeaponId].name} —{' '}
-                        {GEAR_MAP[heroDef.signatureWeaponId].signatureBonus?.desc}
-                      </>
-                    ) : (
-                      <>
-                        อาวุธประจำตัว: {GEAR_MAP[heroDef.signatureWeaponId].name} (สวมเพื่อปลดล็อกเอฟเฟกต์พิเศษ!)
-                      </>
+        {/* Compact Selected Hero Inspector */}
+        {heroDef && ownedHero && heroStats && (
+          <section className="pixel-panel hero-showcase hero-showcase-compact">
+            <div className="hero-showcase-top">
+              <HeroPreviewCanvas
+                heroId={heroDef.id}
+                visualTier={heroStats.visualTier}
+                equipped={ownedHero.equipped}
+                ownedItems={state.ownedItems}
+                size={88}
+              />
+              <div className="hero-showcase-info">
+                <div className="hero-showcase-title">
+                  <h2>
+                    {heroDef.name} <small>LV.{ownedHero.level}/{heroStats.levelCap}</small>
+                  </h2>
+                  <div className="reveal-badges">
+                    <span
+                      className="rarity-pill"
+                      style={{
+                        color: RARITY_META[heroDef.rarity].color,
+                        borderColor: RARITY_META[heroDef.rarity].border,
+                      }}
+                    >
+                      {RARITY_META[heroDef.rarity].label}
+                    </span>
+                    <span className="slot-pill" style={{ color: ELEMENT_META[heroDef.element].color }}>
+                      {ELEMENT_META[heroDef.element].label} · {ROLE_META[heroDef.role].label}
+                    </span>
+                    {heroDef.pool === 'limited' && (
+                      <span className="mini-pool-tag pool-lim">LIMITED</span>
+                    )}
+                    {heroDef.pool === 'secret' && (
+                      <span className="mini-pool-tag pool-sec">ลับ 0.05%</span>
                     )}
                   </div>
+                  <span className="cp-badge">
+                    ขั้น {heroStats.visualTier}/4 · {'★'.repeat(ownedHero.stars)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className={`pixel-btn auto-equip-btn ${isInTeam ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
+                  onClick={() => onToggleInTeam(heroDef.id)}
+                >
+                  {isInTeam ? 'อยู่ในทีมแล้ว (กดถอด)' : 'ส่งลงทีมต่อสู้!'}
+                </button>
+              </div>
+            </div>
+
+            {/* Single-Row 5-Stat Strip */}
+            <div className="hero-stat-grid-5">
+              <div className="mini-stat-box">
+                <small>HP</small>
+                <strong>{heroStats.maxHp}</strong>
+              </div>
+              <div className="mini-stat-box">
+                <small>ATK</small>
+                <strong>{heroStats.atk}</strong>
+              </div>
+              <div className="mini-stat-box">
+                <small>DEF</small>
+                <strong>{heroStats.def}</strong>
+              </div>
+              <div className="mini-stat-box">
+                <small>CRIT</small>
+                <strong>{heroStats.crit}%</strong>
+              </div>
+              <div className="mini-stat-box stat-box-spd">
+                <small>SPD</small>
+                <strong>{heroStats.spd}</strong>
+              </div>
+            </div>
+
+            {heroDef.signatureWeaponId && GEAR_MAP[heroDef.signatureWeaponId] && (
+              <div
+                className={`signature-status-box ${heroStats.signatureActive ? 'sig-status-on' : 'sig-status-off'}`}
+              >
+                {heroStats.signatureActive ? (
+                  <>
+                    ✦ อาวุธประจำตัวทำงาน: {GEAR_MAP[heroDef.signatureWeaponId].name}
+                  </>
+                ) : (
+                  <>
+                    อาวุธประจำตัว: {GEAR_MAP[heroDef.signatureWeaponId].name} (สวมเพื่อปลดล็อกพลังพิเศษ)
+                  </>
                 )}
               </div>
+            )}
+          </section>
+        )}
+      </div>
 
-              <div className="hero-stat-grid-5">
-                <div className="mini-stat-box">
-                  <small>HP</small>
-                  <strong>{heroStats.maxHp}</strong>
-                </div>
-                <div className="mini-stat-box">
-                  <small>ATK</small>
-                  <strong>{heroStats.atk}</strong>
-                </div>
-                <div className="mini-stat-box">
-                  <small>DEF</small>
-                  <strong>{heroStats.def}</strong>
-                </div>
-                <div className="mini-stat-box">
-                  <small>CRIT</small>
-                  <strong>{heroStats.crit}%</strong>
-                </div>
-                <div className="mini-stat-box stat-box-spd">
-                  <small>SPD</small>
-                  <strong>{heroStats.spd}</strong>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className={`pixel-btn auto-equip-btn ${isInTeam ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
-                onClick={() => onToggleInTeam(heroDef.id)}
-              >
-                {isInTeam ? 'อยู่ในทีมต่อสู้แล้ว (กดเพื่อถอด)' : 'ส่งลงทีมต่อสู้ 3 ตัว!'}
-              </button>
-            </div>
-          </div>
-
-          {/* Sub-Tabs: อัปเวล/เลื่อนขั้น | อุปกรณ์ 6 ช่อง | รูน 4 ช่อง | สมุดภาพ */}
+      {/* Right / Bottom Column: Sub-Tabs + Bounded Scrollable Content */}
+      {heroDef && ownedHero && heroStats && (
+        <section className="pixel-panel party-right-col">
+          {/* Sub-Tabs: อัปเวล/เลื่อนขั้น | อุปกรณ์ 5 ช่อง | รูน 4 ช่อง | สมุดภาพ */}
           <div className="banner-tabs-grid-4">
             <button
               type="button"
@@ -284,6 +291,8 @@ export const PartyTab: React.FC<PartyTabProps> = ({
               สมุดภาพ {unclaimedCount > 0 ? `(${unclaimedCount})` : ''}
             </button>
           </div>
+
+          <div className="party-panel-scroll">
 
           {/* 1. LEVEL POTIONS + ASCENSION + DUPLICATE AWAKENING */}
           {subMode === 'upgrade' && (
@@ -774,6 +783,7 @@ export const PartyTab: React.FC<PartyTabProps> = ({
               </div>
             </div>
           )}
+          </div>
         </section>
       )}
     </div>

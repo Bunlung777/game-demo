@@ -684,7 +684,11 @@ export function executeAllySkill(
   if (updatedActor.critBuffTurns > 0) updatedActor.critBuffTurns -= 1;
 
   actionSeqCounter += 1;
-  const isBigUltCutIn = skill.ultCost > 0 && heroDef.hasBigUltCutIn;
+  const skillIdx = heroDef.skills.findIndex((s) => s.id === skill.id);
+  const skillTier: 's1' | 's2' | 's3' | 'ult' =
+    skill.ultCost > 0 ? 'ult' : skillIdx === 2 ? 's3' : skillIdx === 1 ? 's2' : 's1';
+  // Epic Seven style: Every hero's Ultimate plays an S3 Anime Cut-In (with deluxe aura for Epic+/Secret/Signature!)
+  const isBigUltCutIn = skill.ultCost > 0;
   const lastAction = {
     seq: actionSeqCounter,
     actorId: actor.id,
@@ -695,6 +699,7 @@ export function executeAllySkill(
     vfxType: skill.vfxType,
     accentColor: sigBonus ? sigBonus.vfxColor : skill.accentColor,
     skillName: skill.name,
+    skillTier,
     isBigUltCutIn,
     isSignatureBurst: Boolean(sigBonus),
     signatureWeaponName: updatedActor.signatureWeaponName,
