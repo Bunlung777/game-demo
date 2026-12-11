@@ -192,6 +192,35 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                   ULT {ally.ult}%
                 </span>
               </div>
+              {((ally.heroStacks ?? 0) > 0 ||
+                ally.atkBuffTurns > 0 ||
+                ally.critBuffTurns > 0 ||
+                (ally.spdBuffTurns ?? 0) > 0 ||
+                (ally.counterTurns ?? 0) > 0 ||
+                (ally.tauntTurns ?? 0) > 0 ||
+                (ally.invincibleTurns ?? 0) > 0) && (
+                <div className="unit-status-strip">
+                  {(ally.heroStacks ?? 0) > 0 && (
+                    <span className="status-chip status-stack">
+                      {ally.heroStackLabel ?? 'พลัง'} x{ally.heroStacks}
+                    </span>
+                  )}
+                  {(ally.invincibleTurns ?? 0) > 0 && (
+                    <span className="status-chip status-inv">อมตะ {ally.invincibleTurns}T</span>
+                  )}
+                  {(ally.counterTurns ?? 0) > 0 && (
+                    <span className="status-chip status-cnt">สวนกลับ {ally.counterTurns}T</span>
+                  )}
+                  {(ally.tauntTurns ?? 0) > 0 && (
+                    <span className="status-chip status-tnt">ยั่วยุ {ally.tauntTurns}T</span>
+                  )}
+                  {(ally.spdBuffTurns ?? 0) > 0 && (
+                    <span className="status-chip status-spd">SPD+</span>
+                  )}
+                  {ally.atkBuffTurns > 0 && <span className="status-chip status-atk">ATK+</span>}
+                  {ally.critBuffTurns > 0 && <span className="status-chip status-crit">CRIT+</span>}
+                </div>
+              )}
             </div>
           );
         })}
@@ -216,6 +245,24 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     {enemy.isBoss ? `★${enemy.name}` : enemy.name}
                   </span>
                   <small>{dead ? 'ล้ม' : `${enemy.hp}`}</small>
+                  {!dead &&
+                    ((enemy.burnTurns ?? 0) > 0 ||
+                      (enemy.bleedTurns ?? 0) > 0 ||
+                      (enemy.poisonTurns ?? 0) > 0 ||
+                      (enemy.defBreakTurns ?? 0) > 0 ||
+                      (enemy.atkDownTurns ?? 0) > 0 ||
+                      (enemy.markTurns ?? 0) > 0 ||
+                      (enemy.stunTurns ?? 0) > 0) && (
+                      <span className="enemy-debuff-inline">
+                        {(enemy.stunTurns ?? 0) > 0 && <em className="deb-stun">มึนงง</em>}
+                        {(enemy.defBreakTurns ?? 0) > 0 && <em className="deb-def">เกราะแตก</em>}
+                        {(enemy.markTurns ?? 0) > 0 && <em className="deb-mark">ตรา+30%</em>}
+                        {(enemy.burnTurns ?? 0) > 0 && <em className="deb-burn">ไฟ{enemy.burnTurns}T</em>}
+                        {(enemy.bleedTurns ?? 0) > 0 && <em className="deb-bleed">เลือด{enemy.bleedTurns}T</em>}
+                        {(enemy.poisonTurns ?? 0) > 0 && <em className="deb-psn">พิษ{enemy.poisonTurns}T</em>}
+                        {(enemy.atkDownTurns ?? 0) > 0 && <em className="deb-atk">ATK-</em>}
+                      </span>
+                    )}
                 </button>
               );
             })}
@@ -379,6 +426,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
           <div className="skills-header">
             <span>
               เลือกสกิลให้ <strong>{activeAlly?.name}</strong>{' '}
+              {activeSkills[0]?.playstyleTag && (
+                <span className="playstyle-pill">{activeSkills[0].playstyleTag}</span>
+              )}
               {activeAlly?.signatureActive ? (
                 <small className="sig-active-inline">✦ อาวุธประจำตัวทำงาน!</small>
               ) : (

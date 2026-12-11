@@ -1,8 +1,22 @@
 import React, { useEffect, useRef } from 'react';
 import { FEATURED_EVENT_WEAPON_ID } from '../data/featuredEvent';
+import { HERO_MAP } from '../data/heroes';
 import { drawHeroPaperDoll, drawMonsterSprite } from '../data/sprites';
 import { emptySlotRecord } from '../engine/gameEngine';
 import type { BattleState, OwnedHero, OwnedItem } from '../types/game';
+import {
+  ARENA_H,
+  ARENA_W,
+  computeSkillShaderParams,
+  drawDomainBackdrop,
+  drawGroundCrack,
+  drawUltraParticle,
+  renderUltraSkillVfx,
+  spawnUltraParticles,
+  type GroundCrackDecal,
+  type UltraParticle,
+} from './skillVfxEngine';
+import { WebGLVfxCompositor } from './webglVfxCompositor';
 
 interface FloatingPopup {
   text: string;
@@ -16,17 +30,6 @@ interface FloatingPopup {
   delay: number;
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  life: number;
-  maxLife: number;
-}
-
 interface ArenaCanvasProps {
   battle: BattleState;
   ownedHeroes: Record<string, OwnedHero>;
@@ -35,8 +38,8 @@ interface ArenaCanvasProps {
   onSelectEnemy: (enemyId: string) => void;
 }
 
-const LOGICAL_W = 420;
-const LOGICAL_H = 236;
+const LOGICAL_W = ARENA_W;
+const LOGICAL_H = ARENA_H;
 
 const ALLY_POS = [
   { x: 96, y: 126 },
@@ -100,15 +103,20 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
   paused = false,
   onSelectEnemy,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const displayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const compositorRef = useRef<WebGLVfxCompositor | null>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
   const animRef = useRef({
     lastSeq: 0,
     elapsed: 10,
-    duration: 0.85,
+    duration: 0.9,
+    hitstopLeft: 0,
+    hitstopFired: false,
     actorId: '',
+    actorHeroId: undefined as string | undefined,
     actorSide: 'ally' as 'ally' | 'enemy',
     vfxType: 'slash',
     skillName: '',
@@ -119,7 +127,8 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
     signatureVfxColor: '#ffd166',
     targetIds: [] as string[],
     screenShake: 0,
-    particles: [] as Particle[],
+    particles: [] as UltraParticle[],
+    cracks: [] as GroundCrackDecal[],
     popups: [] as FloatingPopup[],
     burstSpawned: false,
   });
@@ -139,6 +148,25 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
     return { x: 210, y: 120 };
   };
 
+  // Initialize GPU WebGL2 Shader Compositor once on mount
+  useEffect(() => {
+    const displayCanvas = displayCanvasRef.current;
+    if (!displayCanvas) return;
+
+    const off = document.createElement('canvas');
+    off.width = LOGICAL_W * 2;
+    off.height = LOGICAL_H * 2;
+    offscreenCanvasRef.current = off;
+
+    const comp = new WebGLVfxCompositor(displayCanvas);
+    compositorRef.current = comp.ready ? comp : null;
+
+    return () => {
+      comp.dispose();
+      compositorRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     const act = battle.lastAction;
     if (!act || act.seq === animRef.current.lastSeq) return;
@@ -149,13 +177,18 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
     anim.elapsed = 0;
     anim.duration =
       act.actorSide === 'enemy'
-        ? 0.65
+        ? 0.68
         : tier === 'ult'
-          ? 1.38
-          : tier === 's2' || tier === 's3'
-            ? 1.04
-            : 0.78;
+          ? 1.52
+          : tier === 's3'
+            ? 1.18
+            : tier === 's2'
+              ? 1.04
+              : 0.78;
+    anim.hitstopLeft = 0;
+    anim.hitstopFired = false;
     anim.actorId = act.actorId;
+    anim.actorHeroId = act.actorHeroId;
     anim.actorSide = act.actorSide;
     anim.vfxType = act.vfxType;
     anim.skillName = act.skillName;
@@ -170,22 +203,24 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
     const hasCrit = act.popups.some((p) => p.isCrit);
     anim.screenShake =
       tier === 'ult' || act.isSignatureBurst
-        ? 1.45
-        : tier === 's2' || tier === 's3' || hasCrit
-          ? 0.95
-          : 0.45;
+        ? 1.75
+        : tier === 's3' || hasCrit
+          ? 1.2
+          : tier === 's2'
+            ? 0.85
+            : 0.45;
 
-    // Schedule Epic Seven staggered popups so numbers burst right on weapon/spell impact!
-    const impactDelay = act.actorSide === 'enemy' ? 0.18 : tier === 'ult' ? 0.36 : 0.24;
+    // Schedule staggered Anime impact popups right when weapon/spell detonates!
+    const impactDelay = act.actorSide === 'enemy' ? 0.18 : tier === 'ult' ? 0.42 : 0.25;
     act.popups.forEach((pop, pIdx) => {
       const center = getUnitCenter(pop.unitId);
       anim.popups.push({
         text: pop.text,
-        x: center.x + (Math.random() - 0.5) * 18,
-        y: center.y - 22 - (pIdx % 2) * 10,
-        vy: -36,
-        life: 1.05,
-        maxLife: 1.05,
+        x: center.x + (Math.random() - 0.5) * 20,
+        y: center.y - 24 - (pIdx % 2) * 11,
+        vy: -40,
+        life: 1.1,
+        maxLife: 1.1,
         color: pop.color,
         big: pop.isCrit || tier === 'ult',
         delay: impactDelay + pIdx * 0.06,
@@ -194,40 +229,14 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
   }, [battle.lastAction]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const displayCanvas = displayCanvasRef.current;
+    if (!displayCanvas) return;
 
     let rafId = 0;
     let lastTime = performance.now();
 
-    const spawnImpactParticles = (anim: typeof animRef.current) => {
-      const isBig =
-        anim.skillTier === 'ult' ||
-        anim.skillTier === 's3' ||
-        anim.isSignatureBurst;
-      const burstCount = isBig ? 26 : anim.skillTier === 's2' ? 16 : 10;
-      for (const tId of anim.targetIds) {
-        const center = getUnitCenter(tId);
-        for (let i = 0; i < burstCount; i += 1) {
-          const angle = (Math.PI * 2 * i) / burstCount + Math.random() * 0.4;
-          const speed = 48 + Math.random() * (isBig ? 120 : 80);
-          anim.particles.push({
-            x: center.x,
-            y: center.y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - 26,
-            size: Math.random() > 0.4 ? 4 : 3,
-            color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? anim.accentColor : anim.signatureVfxColor,
-            life: 0.42 + Math.random() * 0.42,
-            maxLife: 0.84,
-          });
-        }
-      }
-    };
-
     const drawHpBar = (
+      ctx: CanvasRenderingContext2D,
       x: number,
       y: number,
       w: number,
@@ -248,256 +257,6 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       }
     };
 
-    const drawEpicSevenSkillVfx = (anim: typeof animRef.current, t: number) => {
-      if (t < 0.24 || t > 0.86) return;
-      const vp = Math.max(0, Math.min(1, (t - 0.24) / 0.56));
-      const alpha = vp < 0.72 ? 1 : Math.max(0, 1 - (vp - 0.72) / 0.28);
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-
-      switch (anim.vfxType) {
-        case 'blizzard': {
-          // Swirling frost storm + giant plunging crystal spears + shattering frost rings!
-          ctx.fillStyle = 'rgba(103, 232, 249, 0.24)';
-          ctx.fillRect(170, 0, 250, LOGICAL_H);
-          for (let i = 0; i < 10; i += 1) {
-            const ix = 195 + i * 24;
-            const iy = vp * 215 + (i % 3) * 18 - 45;
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.moveTo(ix, iy);
-            ctx.lineTo(ix + 12, iy);
-            ctx.lineTo(ix + 6, iy + 36);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(ix + 5, iy + 2, 2, 22);
-          }
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            ctx.strokeStyle = '#e0f2fe';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(c.x, c.y, 12 + vp * 42, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          break;
-        }
-
-        case 'thunder': {
-          // Darkened storm sky + multi-branch anime lightning pillars + electrified shockrings!
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            const jitter = Math.sin(vp * 45) * 6;
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 9 * (1 - vp * 0.45);
-            ctx.beginPath();
-            ctx.moveTo(c.x - 14 + jitter, 0);
-            ctx.lineTo(c.x + 16 - jitter, c.y * 0.34);
-            ctx.lineTo(c.x - 18 + jitter, c.y * 0.66);
-            ctx.lineTo(c.x + 5, c.y + 10);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            ctx.strokeStyle = '#7dd3fc';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.ellipse(c.x, c.y + 16, 16 + vp * 38, 6 + vp * 12, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          break;
-        }
-
-        case 'dragon_breath': {
-          // Massive sweeping fire cannon beam + spiralling flame rings!
-          const beamY = 128;
-          const beamW = 295 * easeOutCubic(Math.min(1, vp * 1.9));
-          const beamH = 44 * (1 - vp * 0.42);
-          ctx.fillStyle = '#ff4500';
-          ctx.fillRect(122, beamY - beamH / 2, beamW, beamH);
-          ctx.fillStyle = '#ffd166';
-          ctx.fillRect(122, beamY - beamH * 0.32, beamW, beamH * 0.64);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(122, beamY - 4, beamW * 0.96, 8);
-          for (let i = 0; i < 4; i += 1) {
-            const rx = 160 + i * 62 + vp * 35;
-            ctx.strokeStyle = '#ffe66d';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.ellipse(rx, beamY, 8, beamH * 0.72, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          break;
-        }
-
-        case 'void_hole': {
-          // Swirling gravitational singularity collapsing & exploding in anime crimson-violet rings!
-          const vx = 286;
-          const vy = 124;
-          const r = 46 * Math.sin(vp * Math.PI);
-          ctx.fillStyle = '#0d031c';
-          ctx.beginPath();
-          ctx.arc(vx, vy, Math.max(6, r), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#ff2e63';
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.arc(vx, vy, Math.max(10, r + 9), vp * 10, vp * 10 + Math.PI * 1.5);
-          ctx.stroke();
-          ctx.strokeStyle = '#c084fc';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(vx, vy, Math.max(16, r + 18), -vp * 8, -vp * 8 + Math.PI * 1.3);
-          ctx.stroke();
-          // Gravity pull streaks
-          for (let i = 0; i < 8; i += 1) {
-            const a = (Math.PI * 2 * i) / 8 + vp * 3;
-            const dist = 74 * (1 - vp * 0.6);
-            ctx.strokeStyle = i % 2 === 0 ? '#ff4d8d' : '#c084fc';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(vx + Math.cos(a) * dist, vy + Math.sin(a) * dist);
-            ctx.lineTo(vx + Math.cos(a) * (dist - 20), vy + Math.sin(a) * (dist - 20));
-            ctx.stroke();
-          }
-          break;
-        }
-
-        case 'divine_beam': {
-          // Heavenly celestial halo in sky + colossal blinding beam + horizontal lens flare!
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            const w = 40 * (1 - vp * 0.35);
-            ctx.fillStyle = 'rgba(255, 209, 102, 0.45)';
-            ctx.fillRect(c.x - w * 0.7, 0, w * 1.4, LOGICAL_H);
-            ctx.fillStyle = anim.accentColor;
-            ctx.fillRect(c.x - w / 2, 0, w, LOGICAL_H);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(c.x - w * 0.22, 0, w * 0.44, LOGICAL_H);
-            // Horizontal E7 flare line
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, c.y - 2, LOGICAL_W, 4);
-            // Sky halo
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.ellipse(c.x, 26, 28 + vp * 12, 8, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          break;
-        }
-
-        case 'fire_rain':
-        case 'supernova': {
-          for (let i = 0; i < 9; i += 1) {
-            const mx = 185 + i * 26 - vp * 35;
-            const my = vp * 195 + (i % 3) * 20 - 30;
-            ctx.strokeStyle = anim.accentColor;
-            ctx.lineWidth = 8;
-            ctx.beginPath();
-            ctx.moveTo(mx + 14, my - 20);
-            ctx.lineTo(mx, my + 8);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-          }
-          const domeR = vp * (anim.vfxType === 'supernova' ? 118 : 68);
-          ctx.strokeStyle = '#ffd166';
-          ctx.lineWidth = 6 * (1 - vp * 0.5);
-          ctx.beginPath();
-          ctx.arc(285, 128, domeR, 0, Math.PI * 2);
-          ctx.stroke();
-          break;
-        }
-
-        case 'blade_dance':
-        case 'assassinate':
-        case 'shadow_stab': {
-          // Epic Seven 5-stroke rapid anime omnislash web!
-          const slashes = [
-            [-38, -28, 42, 30],
-            [40, -26, -36, 32],
-            [-46, 4, 48, -6],
-            [-22, -38, 28, 38],
-            [26, -34, -28, 36],
-          ];
-          const visibleCount = anim.vfxType === 'shadow_stab' ? 2 : Math.min(slashes.length, Math.ceil(vp * 6));
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            for (let s = 0; s < visibleCount; s += 1) {
-              const [x1, y1, x2, y2] = slashes[s];
-              ctx.strokeStyle = anim.accentColor;
-              ctx.lineWidth = 7;
-              ctx.beginPath();
-              ctx.moveTo(c.x + x1, c.y + y1);
-              ctx.lineTo(c.x + x2, c.y + y2);
-              ctx.stroke();
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 2.5;
-              ctx.stroke();
-            }
-          }
-          break;
-        }
-
-        case 'heal':
-        case 'shield':
-        case 'buff': {
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            // Rising sacred light pillar
-            ctx.fillStyle = `${anim.accentColor}33`;
-            ctx.fillRect(c.x - 18, c.y - 70, 36, 95);
-            ctx.strokeStyle = anim.accentColor;
-            ctx.lineWidth = 3.5;
-            ctx.beginPath();
-            ctx.arc(c.x, c.y, 20 + vp * 16, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.ellipse(c.x, c.y + 18, 24 + vp * 8, 7, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            if (anim.vfxType === 'heal') {
-              ctx.fillStyle = '#56e39f';
-              ctx.fillRect(c.x - 2, c.y - 12 - vp * 20, 4, 14);
-              ctx.fillRect(c.x - 7, c.y - 7 - vp * 20, 14, 4);
-            }
-          }
-          break;
-        }
-
-        default: {
-          // Epic Seven crescent sword-wave arc + horizontal shock slash!
-          for (const tId of anim.targetIds) {
-            const c = getUnitCenter(tId);
-            const r = 24 + vp * 18;
-            ctx.strokeStyle = anim.accentColor;
-            ctx.lineWidth = 8 * (1 - vp * 0.35);
-            ctx.beginPath();
-            ctx.arc(c.x - 6, c.y, r, -Math.PI * 0.78, Math.PI * 0.42);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(c.x - 4, c.y, r - 4, -Math.PI * 0.7, Math.PI * 0.34);
-            ctx.stroke();
-
-            // Crisp horizontal anime impact gleam
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(c.x - 36 * (1 - vp * 0.3), c.y - 1, 72 * (1 - vp * 0.3), 2);
-          }
-          break;
-        }
-      }
-      ctx.restore();
-    };
-
     const render = (now: number) => {
       const rawDt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -505,56 +264,80 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       const timeSec = now / 1000;
       const anim = animRef.current;
 
-      if (anim.elapsed < anim.duration) {
-        anim.elapsed = Math.min(anim.duration, anim.elapsed + dt);
+      const compositor = compositorRef.current;
+      const drawCanvas = compositor && offscreenCanvasRef.current ? offscreenCanvasRef.current : displayCanvas;
+      const ctx = drawCanvas.getContext('2d');
+      if (!ctx) {
+        rafId = requestAnimationFrame(render);
+        return;
       }
+
+      // Hitstop: brief sakuga freeze-frame right at impact on S3 / ULT!
+      let effectiveDt = dt;
+      if (anim.hitstopLeft > 0) {
+        anim.hitstopLeft = Math.max(0, anim.hitstopLeft - dt);
+        effectiveDt = dt * 0.08;
+      }
+
+      anim.elapsed += effectiveDt;
       const isActionActive = anim.elapsed < anim.duration;
       const t = isActionActive ? anim.elapsed / anim.duration : 1;
 
-      if (isActionActive && !anim.burstSpawned && t >= 0.32) {
+      const actorCenter = getUnitCenter(anim.actorId);
+      const targetCenters = anim.targetIds.map((id) => getUnitCenter(id));
+      const primaryTarget = targetCenters[0] ?? { x: 268, y: 124 };
+      const heroDef = anim.actorHeroId ? HERO_MAP[anim.actorHeroId] ?? null : null;
+
+      // Trigger Hitstop + Ultra Particles + Ground Cracks right on impact!
+      if (isActionActive && !anim.burstSpawned && t >= 0.31) {
         anim.burstSpawned = true;
-        spawnImpactParticles(anim);
+        spawnUltraParticles(anim.particles, anim.cracks, {
+          heroId: anim.actorHeroId,
+          vfxType: anim.vfxType,
+          skillTier: anim.skillTier,
+          accentColor: anim.accentColor,
+          signatureVfxColor: anim.signatureVfxColor,
+          isSignatureBurst: anim.isSignatureBurst,
+          targetCenters,
+        });
+        if (!anim.hitstopFired && anim.actorSide === 'ally' && (anim.skillTier === 'ult' || anim.skillTier === 's3' || anim.isSignatureBurst)) {
+          anim.hitstopFired = true;
+          anim.hitstopLeft = anim.skillTier === 'ult' ? 0.075 : 0.045;
+        }
       }
 
-      anim.screenShake = Math.max(0, anim.screenShake - dt * 2.8);
-
-      // Compute Epic Seven Dynamic Camera Zoom & Pan!
+      // Dynamic Anime Camera Zoom, Pan & Cinema Letterbox!
       let camZoom = 1.0;
       let camFocusX = LOGICAL_W / 2;
       let camFocusY = LOGICAL_H / 2;
       let letterboxH = 0;
 
-      if (isActionActive) {
-        const isCinematicSkill =
-          anim.actorSide === 'ally' && (anim.skillTier === 's2' || anim.skillTier === 's3' || anim.skillTier === 'ult');
+      if (isActionActive && anim.actorSide === 'ally') {
+        const isCinematicSkill = anim.skillTier !== 's1' || anim.isSignatureBurst;
         const maxZoom =
-          anim.actorSide === 'enemy'
-            ? 1.07
-            : anim.skillTier === 'ult'
-              ? 1.28
-              : isCinematicSkill
-                ? 1.2
-                : 1.11;
-
+          anim.skillTier === 'ult' || anim.isSignatureBurst
+            ? 1.24
+            : anim.skillTier === 's3'
+              ? 1.17
+              : anim.skillTier === 's2'
+                ? 1.12
+                : 1.05;
         const zoomEnv =
-          t < 0.25
-            ? easeOutCubic(t / 0.25)
+          t < 0.24
+            ? easeOutCubic(t / 0.24)
             : t < 0.74
               ? 1.0
               : 1 - easeInOutQuad((t - 0.74) / 0.26);
         camZoom = 1 + (maxZoom - 1) * zoomEnv;
 
-        const actorC = getUnitCenter(anim.actorId);
-        const primaryTargetId = anim.targetIds[0];
-        const targetC = primaryTargetId ? getUnitCenter(primaryTargetId) : { x: 270, y: 126 };
         const panBlend = easeInOutQuad(Math.max(0, Math.min(1, (t - 0.14) / 0.24)));
-        const fx = actorC.x * (1 - panBlend) + targetC.x * panBlend;
-        const fy = actorC.y * (1 - panBlend) + targetC.y * panBlend;
-        camFocusX = LOGICAL_W / 2 + (fx - LOGICAL_W / 2) * 0.52 * zoomEnv;
-        camFocusY = LOGICAL_H / 2 + (fy - LOGICAL_H / 2) * 0.42 * zoomEnv;
+        const fx = actorCenter.x * (1 - panBlend) + primaryTarget.x * panBlend;
+        const fy = actorCenter.y * (1 - panBlend) + primaryTarget.y * panBlend;
+        camFocusX = LOGICAL_W / 2 + (fx - LOGICAL_W / 2) * 0.56 * zoomEnv;
+        camFocusY = LOGICAL_H / 2 + (fy - LOGICAL_H / 2) * 0.44 * zoomEnv;
 
         if (isCinematicSkill) {
-          letterboxH = Math.round((anim.skillTier === 'ult' ? 20 : 12) * zoomEnv);
+          letterboxH = Math.round((anim.skillTier === 'ult' ? 22 : 13) * zoomEnv);
         }
       }
 
@@ -562,27 +345,24 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.imageSmoothingEnabled = true;
 
-      // Apply Dynamic E7 Camera Transform + Screen Shake!
-      const shakeActive = isActionActive && t >= 0.28 && t <= 0.72;
-      const shakeX =
-        shakeActive && anim.screenShake > 0
-          ? Math.round((Math.random() - 0.5) * anim.screenShake * 8)
-          : 0;
-      const shakeY =
-        shakeActive && anim.screenShake > 0
-          ? Math.round((Math.random() - 0.5) * anim.screenShake * 8)
-          : 0;
+      // Apply Camera Transform + Impact Directional Screen Shake!
+      const shakeActive = isActionActive && t >= 0.28 && t <= 0.75;
+      const shakeDecay = shakeActive ? 1 - (t - 0.28) / 0.47 : 0;
+      const shakeAmp = shakeActive ? anim.screenShake * 9 * (0.45 + 0.55 * shakeDecay) : 0;
+      const shakeX = shakeAmp > 0 ? Math.round((Math.random() - 0.5) * shakeAmp) : 0;
+      const shakeY = shakeAmp > 0 ? Math.round((Math.random() - 0.5) * shakeAmp) : 0;
 
       ctx.translate(LOGICAL_W / 2 + shakeX, LOGICAL_H / 2 + shakeY);
       ctx.scale(camZoom, camZoom);
       ctx.translate(-camFocusX, -camFocusY);
 
+      // Arena Background
       const bgImg = getBgImage(battle.bgAsset);
       if (bgImg) {
         ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
         const vig = ctx.createLinearGradient(0, LOGICAL_H * 0.45, 0, LOGICAL_H);
         vig.addColorStop(0, 'rgba(10, 8, 20, 0.02)');
-        vig.addColorStop(1, 'rgba(10, 8, 20, 0.45)');
+        vig.addColorStop(1, 'rgba(10, 8, 20, 0.48)');
         ctx.fillStyle = vig;
         ctx.fillRect(0, LOGICAL_H * 0.45, LOGICAL_W, LOGICAL_H * 0.55);
       } else {
@@ -593,34 +373,38 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       }
 
-      // Dramatic Darkened Sky + Diagonal Anime Speedlines during S2 / S3 / ULT!
-      if (isActionActive && anim.actorSide === 'ally' && anim.skillTier !== 's1') {
-        const veilAlpha =
-          (anim.skillTier === 'ult' ? 0.55 : 0.34) *
-          (t < 0.2 ? t / 0.2 : t > 0.78 ? (1 - t) / 0.22 : 1);
-        ctx.fillStyle = `rgba(8, 5, 22, ${veilAlpha})`;
-        ctx.fillRect(-40, -40, LOGICAL_W + 80, LOGICAL_H + 80);
-
-        ctx.save();
-        ctx.globalAlpha = veilAlpha * 0.85;
-        ctx.strokeStyle = anim.accentColor;
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 12; i += 1) {
-          const ly = ((i * 27 + timeSec * 140) % (LOGICAL_H + 60)) - 30;
-          ctx.beginPath();
-          ctx.moveTo(-20, ly + 18);
-          ctx.lineTo(LOGICAL_W + 20, ly - 18);
-          ctx.stroke();
-        }
-        ctx.restore();
+      // STAGE 1: Hero-Specific Domain Expansion Backdrop + Anime Speedlines!
+      if (isActionActive) {
+        drawDomainBackdrop({
+          ctx,
+          heroId: anim.actorHeroId,
+          heroDef,
+          vfxType: anim.vfxType,
+          skillTier: anim.skillTier,
+          accentColor: anim.accentColor,
+          signatureVfxColor: anim.signatureVfxColor,
+          isSignatureBurst: anim.isSignatureBurst,
+          actorSide: anim.actorSide,
+          actorCenter,
+          targetCenters,
+          primaryTarget,
+          t,
+          timeSec,
+        });
       }
 
-      // Compute primary target anchor for melee dashes
-      const primaryTargetCenter = anim.targetIds[0]
-        ? getUnitCenter(anim.targetIds[0])
-        : { x: 268, y: 124 };
+      // Persistent Ground Crack Decals on Battlefield Floor!
+      for (let i = anim.cracks.length - 1; i >= 0; i -= 1) {
+        const c = anim.cracks[i];
+        c.life -= dt;
+        if (c.life <= 0) {
+          anim.cracks.splice(i, 1);
+          continue;
+        }
+        drawGroundCrack(ctx, c);
+      }
 
-      // Draw Active Hero Squad (Left Side — Strict 64x64 Nearest-Neighbor Anime Pixel Art!)
+      // Draw Active Hero Squad (Left Side — Crisp Anime Pixel Art!)
       const heroScale = 2.0;
       battle.allies.forEach((ally, idx) => {
         if (!ally.heroId) return;
@@ -641,18 +425,17 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
 
         if (isActing) {
           if (isMeleeSkill) {
-            // Epic Seven Dash-In -> Strike -> Dash-Back!
-            const dashTargetX = Math.max(pos.x + 65, primaryTargetCenter.x - 72);
-            const dashTargetY = primaryTargetCenter.y - 34;
+            const dashTargetX = Math.max(pos.x + 65, primaryTarget.x - 72);
+            const dashTargetY = primaryTarget.y - 34;
             let dashRatio = 0;
             let jumpArc = 0;
             if (t < 0.28) {
               dashRatio = easeOutCubic(t / 0.28);
-              jumpArc = Math.sin((t / 0.28) * Math.PI) * (anim.skillTier === 's1' ? 10 : 22);
+              jumpArc = Math.sin((t / 0.28) * Math.PI) * (anim.skillTier === 's1' ? 10 : 24);
             } else if (t < 0.72) {
               dashRatio = 1;
               swingProg = Math.min(1, (t - 0.28) / 0.34);
-              jumpArc = anim.skillTier === 'ult' ? Math.sin(((t - 0.28) / 0.44) * Math.PI) * 18 : 0;
+              jumpArc = anim.skillTier === 'ult' ? Math.sin(((t - 0.28) / 0.44) * Math.PI) * 20 : 0;
             } else {
               dashRatio = 1 - easeInOutQuad((t - 0.72) / 0.28);
             }
@@ -660,14 +443,14 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
             drawX = Math.round(pos.x + (dashTargetX - pos.x) * dashRatio);
             drawY = Math.round(pos.y + (dashTargetY - pos.y) * dashRatio - jumpArc);
 
-            // Render 3 Translucent Anime Afterimage Ghost Trails during Dash!
-            if (t < 0.34 || t > 0.72) {
-              for (let g = 1; g <= 3; g += 1) {
-                const ghostRatio = Math.max(0, dashRatio - g * 0.14);
+            // 5 Translucent Luminous Ghost Afterimage Trails during Dash!
+            if (t < 0.38 || t > 0.7) {
+              for (let g = 1; g <= 5; g += 1) {
+                const ghostRatio = Math.max(0, dashRatio - g * 0.11);
                 const gx = Math.round(pos.x + (dashTargetX - pos.x) * ghostRatio);
                 const gy = Math.round(pos.y + (dashTargetY - pos.y) * ghostRatio - jumpArc * 0.6);
                 ctx.save();
-                ctx.globalAlpha = 0.28 - g * 0.07;
+                ctx.globalAlpha = Math.max(0.06, 0.34 - g * 0.06);
                 drawHeroPaperDoll(
                   ctx,
                   ally.heroId,
@@ -679,13 +462,13 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
                   heroScale,
                   'attack',
                   timeSec,
-                  0.3
+                  0.35
                 );
                 ctx.restore();
               }
             }
           } else {
-            // Magic / Support Cast: Hero levitates with spinning elemental rune circle!
+            // Magic / Energy Cast: Hero levitates with blazing elemental aura!
             const castLift =
               t < 0.25
                 ? easeOutCubic(t / 0.25)
@@ -693,21 +476,25 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
                   ? 1
                   : 1 - easeInOutQuad((t - 0.74) / 0.26);
             drawX = pos.x + Math.round(castLift * 18);
-            drawY = pos.y - Math.round(castLift * (anim.skillTier === 'ult' ? 22 : 12));
+            drawY = pos.y - Math.round(castLift * (anim.skillTier === 'ult' ? 24 : 13));
             swingProg = t >= 0.24 && t <= 0.65 ? (t - 0.24) / 0.41 : 0;
 
             ctx.save();
-            ctx.strokeStyle = anim.accentColor;
-            ctx.globalAlpha = 0.75 * castLift;
-            ctx.lineWidth = 2.5;
+            ctx.globalCompositeOperation = 'lighter';
+            const auraGrad = ctx.createRadialGradient(
+              drawX + 30,
+              drawY + 32,
+              4,
+              drawX + 30,
+              drawY + 32,
+              46 * castLift
+            );
+            auraGrad.addColorStop(0, `${anim.accentColor}99`);
+            auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = auraGrad;
             ctx.beginPath();
-            ctx.ellipse(drawX + 30, pos.y + 58, 28 * castLift, 9 * castLift, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.ellipse(drawX + 30, pos.y + 58, 18 * castLift, 5 * castLift, 0, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.arc(drawX + 30, drawY + 32, Math.max(1, 46 * castLift), 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
           }
         }
@@ -746,7 +533,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         ctx.restore();
 
         if (!isDead) {
-          drawHpBar(drawX + 8, drawY + 64, 44, ally.hp, ally.maxHp, ally.shield, true);
+          drawHpBar(ctx, drawX + 8, drawY + 64, 44, ally.hp, ally.maxHp, ally.shield, true);
         }
       });
 
@@ -761,12 +548,14 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         const isHit =
           isActionActive &&
           t >= 0.28 &&
-          t <= 0.72 &&
+          t <= 0.74 &&
           anim.actorSide === 'ally' &&
           anim.targetIds.includes(enemy.id);
 
         const lungeX = isActing ? -Math.round(Math.sin(t * Math.PI) * 62) : 0;
-        const recoilX = isHit ? Math.round(8 * Math.sin(((t - 0.28) / 0.44) * Math.PI) + (Math.random() - 0.5) * 6) : 0;
+        const recoilX = isHit
+          ? Math.round(10 * Math.sin(((t - 0.28) / 0.46) * Math.PI) + (Math.random() - 0.5) * 7)
+          : 0;
 
         const mScale = isBoss ? 1.85 : 1.75;
         const mLogical = isBoss ? 60 : 36;
@@ -812,7 +601,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         const barW = isBoss ? 68 : 48;
         const barX = Math.round(drawX + (mSize - barW) / 2);
         const barY = Math.round(drawY + mSize - 1);
-        drawHpBar(barX, barY, barW, enemy.hp, enemy.maxHp, enemy.shield, false);
+        drawHpBar(ctx, barX, barY, barW, enemy.hp, enemy.maxHp, enemy.shield, false);
 
         if (enemy.intent) {
           ctx.font = 'bold 9px "Noto Sans Thai", sans-serif';
@@ -830,52 +619,66 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         }
       });
 
-      // Epic Seven Multi-Hit Anime Skill VFX!
+      // STAGE 2 & 3: Ultra-Epic Hero-Specific & Procedural Multi-Stage Skill VFX!
       if (isActionActive) {
-        drawEpicSevenSkillVfx(anim, t);
+        renderUltraSkillVfx({
+          ctx,
+          heroId: anim.actorHeroId,
+          heroDef,
+          vfxType: anim.vfxType,
+          skillTier: anim.skillTier,
+          accentColor: anim.accentColor,
+          signatureVfxColor: anim.signatureVfxColor,
+          isSignatureBurst: anim.isSignatureBurst,
+          actorSide: anim.actorSide,
+          actorCenter,
+          targetCenters,
+          primaryTarget,
+          t,
+          timeSec,
+        });
       }
 
-      // Signature Weapon Awakened World-Space Shockwave Rings!
-      if (isActionActive && anim.isSignatureBurst && t >= 0.28 && t <= 0.84) {
-        const sigProg = (t - 0.28) / 0.56;
+      // Signature Weapon Awakened Resonance Cross-Burst!
+      if (isActionActive && anim.isSignatureBurst && t >= 0.28 && t <= 0.86) {
+        const sigProg = (t - 0.28) / 0.58;
         const sigAlpha = Math.max(0, 1 - sigProg);
         const sigCol = anim.signatureVfxColor || '#ffd166';
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = sigAlpha;
-        for (const tId of anim.targetIds) {
-          const c = getUnitCenter(tId);
+        for (const c of targetCenters) {
           ctx.strokeStyle = sigCol;
-          ctx.lineWidth = 3.5;
+          ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.arc(c.x, c.y, 14 + sigProg * 56, 0, Math.PI * 2);
+          ctx.arc(c.x, c.y, 14 + sigProg * 68, 0, Math.PI * 2);
           ctx.stroke();
 
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.moveTo(c.x - 32, c.y - 26);
-          ctx.lineTo(c.x + 32, c.y + 26);
-          ctx.moveTo(c.x + 32, c.y - 26);
-          ctx.lineTo(c.x - 32, c.y + 26);
+          ctx.moveTo(c.x - 42, c.y - 32);
+          ctx.lineTo(c.x + 42, c.y + 32);
+          ctx.moveTo(c.x + 42, c.y - 32);
+          ctx.lineTo(c.x - 42, c.y + 32);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Particles
+      // Luminous Multi-Shape Ultra Particles!
       for (let i = anim.particles.length - 1; i >= 0; i -= 1) {
         const p = anim.particles[i];
-        p.life -= dt;
+        p.life -= effectiveDt;
         if (p.life <= 0) {
           anim.particles.splice(i, 1);
           continue;
         }
-        p.vy += 130 * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+        p.vy += p.gravity * effectiveDt;
+        p.x += p.vx * effectiveDt;
+        p.y += p.vy * effectiveDt;
+        p.angle += p.spin * effectiveDt;
+        drawUltraParticle(ctx, p);
       }
       ctx.globalAlpha = 1;
 
@@ -893,7 +696,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         }
         pop.y += pop.vy * dt;
         ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.45);
-        ctx.font = pop.big ? 'bold 14px Silkscreen, monospace' : 'bold 11px Silkscreen, monospace';
+        ctx.font = pop.big ? 'bold 15px Silkscreen, monospace' : 'bold 11px Silkscreen, monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0e0b1a';
         ctx.fillText(pop.text, Math.round(pop.x) + 1.5, Math.round(pop.y) + 1.5);
@@ -904,36 +707,27 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
 
       ctx.restore(); // End Camera Transform!
 
-      // ===== SCREEN-SPACE EPIC SEVEN CINEMATIC OVERLAYS =====
-      // 1. Anime Impact White-Out Flash Frame (signature E7 punch!)
-      if (isActionActive && anim.actorSide === 'ally') {
-        const flash1 = t >= 0.31 && t <= 0.38;
-        const flash2 = (anim.skillTier === 'ult' || anim.isSignatureBurst) && t >= 0.52 && t <= 0.58;
-        if (flash1 || flash2) {
-          ctx.save();
-          ctx.fillStyle = flash2 ? `${anim.accentColor}44` : 'rgba(255, 255, 255, 0.34)';
-          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-          ctx.restore();
-        }
-      }
-
-      // 2. Cinema Letterbox Bars + Skewed E7 Skill Name Banner on S2/S3/ULT!
+      // ===== SCREEN-SPACE CINEMATIC LETTERBOX & SKILL BANNER =====
       if (letterboxH > 0) {
-        ctx.fillStyle = '#07050f';
+        ctx.save();
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.fillStyle = '#06040d';
         ctx.fillRect(0, 0, LOGICAL_W, letterboxH);
         ctx.fillRect(0, LOGICAL_H - letterboxH, LOGICAL_W, letterboxH);
+        ctx.restore();
       }
 
       if (isActionActive && anim.actorSide === 'ally' && (anim.skillTier !== 's1' || anim.isSignatureBurst)) {
         const slideIn = t < 0.16 ? easeOutCubic(t / 0.16) : t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1;
-        const bx = Math.round(-230 + slideIn * 242);
+        const bx = Math.round(-240 + slideIn * 252);
         const by = Math.max(8, letterboxH + 4);
         ctx.save();
-        ctx.fillStyle = 'rgba(12, 8, 28, 0.88)';
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.fillStyle = 'rgba(10, 6, 24, 0.9)';
         ctx.beginPath();
         ctx.moveTo(bx, by);
-        ctx.lineTo(bx + 220, by);
-        ctx.lineTo(bx + 208, by + 22);
+        ctx.lineTo(bx + 236, by);
+        ctx.lineTo(bx + 222, by + 22);
         ctx.lineTo(bx - 10, by + 22);
         ctx.closePath();
         ctx.fill();
@@ -947,8 +741,24 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         const label = anim.isSignatureBurst
           ? `✦ ${anim.skillName} [${anim.signatureWeaponName}]`
           : `${anim.skillTier.toUpperCase()} · ${anim.skillName}`;
-        ctx.fillText(label.slice(0, 34), bx + 8, by + 15);
+        ctx.fillText(label.slice(0, 36), bx + 8, by + 15);
         ctx.restore();
+      }
+
+      // STAGE 4: TRUE GPU WEBGL2 POST-PROCESSING SHADER PASS!
+      // (Shockwave Displacement + RGB Chromatic Split + 8-Tap Bloom + Radial Blur + Manga Impact Frame!)
+      if (compositor && offscreenCanvasRef.current) {
+        const shaderParams = computeSkillShaderParams({
+          isActionActive,
+          t,
+          skillTier: anim.skillTier,
+          actorSide: anim.actorSide,
+          accentColor: anim.isSignatureBurst ? anim.signatureVfxColor : anim.accentColor,
+          isSignatureBurst: anim.isSignatureBurst,
+          primaryTarget,
+          element: heroDef?.element,
+        });
+        compositor.render(offscreenCanvasRef.current, shaderParams);
       }
 
       rafId = requestAnimationFrame(render);
@@ -960,7 +770,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (battle.phase !== 'player_turn') return;
-    const canvas = canvasRef.current;
+    const canvas = displayCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const clickX = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
@@ -1004,7 +814,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
 
       <div className="arena-canvas-wrap">
         <canvas
-          ref={canvasRef}
+          ref={displayCanvasRef}
           width={LOGICAL_W * 2}
           height={LOGICAL_H * 2}
           className="arena-canvas"

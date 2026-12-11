@@ -193,7 +193,11 @@ export const App: React.FC = () => {
           if (!sk) return prev;
           const next = executeAllySkill(prev, sk);
           if (next.lastAction && !next.lastAction.isBigUltCutIn) {
-            sound8bit.playSlash(next.lastAction.popups.some((p) => p.isCrit));
+            sound8bit.playSkillSfx(
+              next.lastAction.vfxType,
+              next.lastAction.skillTier ?? 's1',
+              next.lastAction.popups.some((p) => p.isCrit)
+            );
           }
           return next;
         });
@@ -274,20 +278,46 @@ export const App: React.FC = () => {
     [state.ownedItems]
   );
 
+  const handleEnhanceItem = (itemId: string) => {
+    const res = attemptEnhanceItem(state, itemId);
+    updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
+    if (res.succeeded) {
+      sound8bit.playUpgrade();
+      showToast(`ตีบวกสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%) พลังพุ่งขึ้นแล้ว!`, 'gold');
+    } else {
+      sound8bit.playClick();
+      showToast(
+        `ตีบวกพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
+        'info'
+      );
+    }
+  };
+
+  const handleEnhanceRune = (runeId: string) => {
+    const res = attemptEnhanceRune(state, runeId);
+    updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
+    if (res.succeeded) {
+      sound8bit.playUpgrade();
+      showToast(`ตีบวกรูนสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%)`, 'gold');
+    } else {
+      sound8bit.playClick();
+      showToast(
+        `ตีบวกรูนพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
+        'info'
+      );
+    }
+  };
+
   const handleUseSkill = (skillId: string) => {
     if (battle.phase !== 'player_turn' || activeCutIn) return;
     const next = executeAllySkill(battle, skillId);
     if (next.lastAction && !next.lastAction.isBigUltCutIn) {
       const hasCrit = next.lastAction.popups.some((p) => p.isCrit);
-      if (
-        next.lastAction.vfxType === 'heal' ||
-        next.lastAction.vfxType === 'shield' ||
-        next.lastAction.vfxType === 'buff'
-      ) {
-        sound8bit.playUpgrade();
-      } else {
-        sound8bit.playSlash(hasCrit);
-      }
+      sound8bit.playSkillSfx(
+        next.lastAction.vfxType,
+        next.lastAction.skillTier ?? 's1',
+        hasCrit
+      );
     }
     setBattle(next);
   };
@@ -640,6 +670,8 @@ export const App: React.FC = () => {
                 updateStateAndSyncBattleIfNeeded(next, true);
                 showToast('จัดเซ็ตรูนที่แรงที่สุดให้ฮีโร่เรียบร้อย!', 'gold');
               }}
+              onEnhanceItem={handleEnhanceItem}
+              onEnhanceRune={handleEnhanceRune}
               onGoToDungeons={() => {
                 sound8bit.playClick();
                 setActiveTab('modes');
@@ -657,20 +689,7 @@ export const App: React.FC = () => {
           {activeTab === 'forge' && (
             <ForgeTab
               state={state}
-              onEnhanceItem={(itemId) => {
-                const res = attemptEnhanceItem(state, itemId);
-                updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
-                if (res.succeeded) {
-                  sound8bit.playUpgrade();
-                  showToast(`ตีบวกสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%) พลังพุ่งขึ้นแล้ว!`, 'gold');
-                } else {
-                  sound8bit.playClick();
-                  showToast(
-                    `ตีบวกพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
-                    'info'
-                  );
-                }
-              }}
+              onEnhanceItem={handleEnhanceItem}
               onRerollSubStats={(itemId) => {
                 sound8bit.playSpin();
                 const next = rerollItemSubStats(state, itemId);
@@ -683,20 +702,7 @@ export const App: React.FC = () => {
                 updateStateAndSyncBattleIfNeeded(next, true);
                 showToast('หลอมใบซ้ำอัปขั้นสำเร็จ! อาวุธเปลี่ยนหน้าตาและแรงขึ้นแล้ว!', 'gold');
               }}
-              onEnhanceRune={(runeId) => {
-                const res = attemptEnhanceRune(state, runeId);
-                updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
-                if (res.succeeded) {
-                  sound8bit.playUpgrade();
-                  showToast(`ตีบวกรูนสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%)`, 'gold');
-                } else {
-                  sound8bit.playClick();
-                  showToast(
-                    `ตีบวกรูนพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
-                    'info'
-                  );
-                }
-              }}
+              onEnhanceRune={handleEnhanceRune}
               onRerollRuneSubStats={(runeId) => {
                 sound8bit.playSpin();
                 const next = rerollRuneSubStats(state, runeId);
@@ -742,7 +748,14 @@ export const App: React.FC = () => {
             action={activeCutIn}
             ownedHero={activeCutIn.actorHeroId ? state.ownedHeroes[activeCutIn.actorHeroId] : undefined}
             ownedItems={state.ownedItems}
-            onFinish={() => setActiveCutIn(null)}
+            onFinish={() => {
+              sound8bit.playSkillSfx(
+                activeCutIn.vfxType,
+                'ult',
+                activeCutIn.popups.some((p) => p.isCrit)
+              );
+              setActiveCutIn(null);
+            }}
           />
         )}
 

@@ -159,6 +159,22 @@ function buildTrialFeaturedHeroUnit(): BattleUnit {
 // ============================================================================
 // TRUE SPEED-BASED TURN ORDER SIMULATION (Action Gauge 0..1000!)
 // ============================================================================
+function getEffectiveSpd(u: BattleUnit): number {
+  return Math.max(1, Math.round(u.spd * ((u.spdBuffTurns ?? 0) > 0 ? 1.3 : 1.0)));
+}
+
+function countActiveDebuffs(u: BattleUnit): number {
+  let count = 0;
+  if ((u.burnTurns ?? 0) > 0) count += 1;
+  if ((u.bleedTurns ?? 0) > 0) count += 1;
+  if ((u.poisonTurns ?? 0) > 0) count += 1;
+  if ((u.stunTurns ?? 0) > 0) count += 1;
+  if ((u.defBreakTurns ?? 0) > 0) count += 1;
+  if ((u.atkDownTurns ?? 0) > 0) count += 1;
+  if ((u.markTurns ?? 0) > 0) count += 1;
+  return count;
+}
+
 function pickNextActingUnit(units: BattleUnit[]): { actor: BattleUnit; ticks: number } | null {
   const alive = units.filter((u) => u.hp > 0);
   if (alive.length === 0) return null;
@@ -166,20 +182,21 @@ function pickNextActingUnit(units: BattleUnit[]): { actor: BattleUnit; ticks: nu
   let minTicks = Infinity;
   for (const u of alive) {
     const remaining = Math.max(0, ACTION_THRESHOLD - u.actionGauge);
-    const ticks = remaining / Math.max(1, u.spd);
+    const ticks = remaining / getEffectiveSpd(u);
     if (ticks < minTicks) minTicks = ticks;
   }
 
   for (const u of alive) {
-    u.actionGauge += u.spd * minTicks;
+    u.actionGauge += getEffectiveSpd(u) * minTicks;
   }
 
-  // Tie-break: highest actionGauge -> highest SPD -> allies before enemies
+  // Tie-break: highest actionGauge -> highest effective SPD -> allies before enemies
   const ready = alive
     .filter((u) => u.actionGauge >= ACTION_THRESHOLD - 0.001)
     .sort((a, b) => {
       if (Math.abs(b.actionGauge - a.actionGauge) > 0.01) return b.actionGauge - a.actionGauge;
-      if (b.spd !== a.spd) return b.spd - a.spd;
+      const spdDiff = getEffectiveSpd(b) - getEffectiveSpd(a);
+      if (spdDiff !== 0) return spdDiff;
       if (a.side !== b.side) return a.side === 'ally' ? -1 : 1;
       return a.slotIndex - b.slotIndex;
     });
@@ -529,23 +546,63 @@ function calcDamage(
   bonusCrit: number,
   armorPierce: number,
   executeBonus: number,
-  rng: () => number
+  rng: () => number,
+  extra?: {
+    bonusPerDebuff?: number;
+    berserkScaling?: number;
+    shieldScaling?: boolean;
+    spdScaling?: number;
+    stackMult?: number;
+  }
 ): { damage: number; isCrit: boolean } {
-  const atkMult = attacker.atkBuffTurns > 0 ? 1.3 : 1.0;
+  const atkMult =
+    (attacker.atkBuffTurns > 0 ? 1.3 : 1.0) *
+    ((attacker.atkDownTurns ?? 0) > 0 ? 0.7 : 1.0);
   const critChance = Math.min(95, attacker.crit + (attacker.critBuffTurns > 0 ? 20 : 0) + bonusCrit);
   const isCrit = rng() * 100 < critChance;
   const execMult = executeBonus > 0 && defender.hp < defender.maxHp * 0.5 ? 1 + executeBonus : 1.0;
 
-  const effectiveAtk = attacker.atk * atkMult * multiplier * execMult;
-  const effectiveDef = defender.def * (1 - armorPierce);
+  const debuffMult =
+    extra?.bonusPerDebuff && extra.bonusPerDebuff > 0
+      ? 1 + countActiveDebuffs(defender) * extra.bonusPerDebuff
+      : 1.0;
+  const missingHpRatio = Math.max(0, Math.min(1, 1 - attacker.hp / Math.max(1, attacker.maxHp)));
+  const berserkMult =
+    extra?.berserkScaling && extra.berserkScaling > 0
+      ? 1 + missingHpRatio * extra.berserkScaling
+      : 1.0;
+  const stackMult = extra?.stackMult ?? 1.0;
+
+  const bonusAtkFlat =
+    (extra?.shieldScaling ? attacker.shield * 0.65 : 0) +
+    (extra?.spdScaling ? getEffectiveSpd(attacker) * extra.spdScaling : 0);
+
+  const effectiveAtk =
+    (attacker.atk + bonusAtkFlat) * atkMult * multiplier * execMult * debuffMult * berserkMult * stackMult;
+  const defBreakMult = (defender.defBreakTurns ?? 0) > 0 ? 0.55 : 1.0;
+  const effectiveDef = defender.def * defBreakMult * (1 - armorPierce);
   const mitigation = effectiveAtk / (effectiveAtk + effectiveDef * 0.9 + 12);
   const variance = 0.93 + rng() * 0.14;
-  const raw = effectiveAtk * (0.55 + mitigation * 0.75) * (isCrit ? 1.75 : 1.0) * variance;
+  const vulnMult =
+    ((defender.markTurns ?? 0) > 0 ? 1.3 : 1.0) *
+    ((defender.bleedTurns ?? 0) > 0 ? 1.12 : 1.0);
+  const raw =
+    effectiveAtk * (0.55 + mitigation * 0.75) * (isCrit ? 1.75 : 1.0) * vulnMult * variance;
 
   return { damage: Math.max(4, Math.round(raw)), isCrit };
 }
 
-function applyDamageToUnit(unit: BattleUnit, dmg: number): { next: BattleUnit; absorbed: number } {
+function applyDamageToUnit(
+  unit: BattleUnit,
+  dmg: number
+): { next: BattleUnit; absorbed: number; invulnerable?: boolean } {
+  if ((unit.invincibleTurns ?? 0) > 0) {
+    return {
+      next: { ...unit },
+      absorbed: dmg,
+      invulnerable: true,
+    };
+  }
   const absorbed = Math.min(unit.shield, dmg);
   const remaining = dmg - absorbed;
   return {
@@ -640,8 +697,39 @@ export function executeAllySkill(
   const targetIds: string[] = [];
   const sigBonus = updatedActor.signatureActive ? updatedActor.signatureBonus : undefined;
   const sigMult = sigBonus ? 1 + sigBonus.skillDmgPct / 100 : 1.0;
-  let logText = `${actor.name} (SPD ${actor.spd}) ใช้ [${skill.name}]${sigBonus ? ` ✦[${sigBonus.title}]` : ''}`;
+  let logText = `${actor.name} (SPD ${getEffectiveSpd(actor)}) ใช้ [${skill.name}]${sigBonus ? ` ✦[${sigBonus.title}]` : ''}`;
   let totalDmg = 0;
+
+  // HP Sacrifice mechanic (Berserker / Demon blood / Hollow power)
+  if (skill.hpCostRatio && skill.hpCostRatio > 0 && updatedActor.hp > 1) {
+    const costHp = Math.min(updatedActor.hp - 1, Math.max(1, Math.round(updatedActor.maxHp * skill.hpCostRatio)));
+    updatedActor.hp -= costHp;
+    popups.push({ unitId: updatedActor.id, text: `-${costHp} สละเลือด`, color: '#ff4d6d' });
+  }
+
+  // Hero-specific Resonance Stacks (Consume for mega burst, or Gain!)
+  let stackMult = 1.0;
+  if (skill.consumeStacks && (updatedActor.heroStacks ?? 0) > 0) {
+    const consumed = updatedActor.heroStacks ?? 0;
+    stackMult = 1 + consumed * 0.28;
+    updatedActor.heroStacks = 0;
+    popups.push({
+      unitId: updatedActor.id,
+      text: `ปลดปล่อย ${updatedActor.heroStackLabel ?? 'สแต็ก'} x${consumed}!`,
+      color: '#ffd166',
+      isCrit: true,
+    });
+  }
+  if (skill.gainStack && skill.gainStack > 0) {
+    const nextStacks = Math.min(5, (updatedActor.heroStacks ?? 0) + skill.gainStack);
+    updatedActor.heroStacks = nextStacks;
+    if (skill.stackLabel) updatedActor.heroStackLabel = skill.stackLabel;
+    popups.push({
+      unitId: updatedActor.id,
+      text: `${skill.stackLabel ?? updatedActor.heroStackLabel ?? 'พลัง'} x${nextStacks}`,
+      color: skill.accentColor,
+    });
+  }
 
   if (
     skill.dmgMultiplier &&
@@ -655,33 +743,125 @@ export function executeAllySkill(
             Boolean
           );
 
+    const hits = Math.max(1, skill.hitCount ?? 1);
+    const perHitMult = hits > 1 ? (skill.dmgMultiplier * 1.04) / hits : skill.dmgMultiplier;
+
     for (const target of targets) {
       const idx = nextEnemies.findIndex((e) => e.id === target.id);
       if (idx < 0) continue;
       const extraExec = sigBonus?.extraEffect === 'execute_nova' ? 0.35 : 0;
-      const { damage, isCrit } = calcDamage(
-        updatedActor,
-        nextEnemies[idx],
-        skill.dmgMultiplier * sigMult,
-        (skill.bonusCrit ?? 0) + (sigBonus?.extraEffect === 'execute_nova' ? 15 : 0),
-        skill.armorPierce ?? 0,
-        (skill.executeBonus ?? 0) + extraExec,
-        rng
-      );
-      const applied = applyDamageToUnit(nextEnemies[idx], damage);
-      nextEnemies[idx] = applied.next;
-      totalDmg += damage;
+      let targetSumDmg = 0;
+      let anyCrit = false;
+
+      for (let h = 0; h < hits; h += 1) {
+        if (nextEnemies[idx].hp <= 0) break;
+        const { damage, isCrit } = calcDamage(
+          updatedActor,
+          nextEnemies[idx],
+          perHitMult * sigMult,
+          (skill.bonusCrit ?? 0) + (sigBonus?.extraEffect === 'execute_nova' ? 15 : 0),
+          skill.armorPierce ?? 0,
+          (skill.executeBonus ?? 0) + extraExec,
+          rng,
+          {
+            bonusPerDebuff: skill.bonusPerDebuff,
+            berserkScaling: skill.berserkScaling,
+            shieldScaling: skill.shieldScaling,
+            spdScaling: skill.spdScaling,
+            stackMult,
+          }
+        );
+        const applied = applyDamageToUnit(nextEnemies[idx], damage);
+        nextEnemies[idx] = applied.next;
+        totalDmg += damage;
+        targetSumDmg += damage;
+        if (isCrit) anyCrit = true;
+
+        // Show up to 3 individual popups for multi-hit feel
+        if (hits <= 3 || h < 3) {
+          popups.push({
+            unitId: target.id,
+            text: isCrit ? `CRIT -${damage}!` : `-${damage}`,
+            color: isCrit ? '#ffd166' : '#ffffff',
+            isCrit,
+          });
+        }
+      }
+      if (hits > 3 && targetSumDmg > 0) {
+        popups.push({
+          unitId: target.id,
+          text: `${hits} ฮิต รวม -${targetSumDmg}!`,
+          color: skill.accentColor,
+          isCrit: anyCrit,
+        });
+      }
       targetIds.push(target.id);
-      popups.push({
-        unitId: target.id,
-        text: isCrit ? `CRIT -${damage}!` : `-${damage}`,
-        color: isCrit ? '#ffd166' : '#ffffff',
-        isCrit,
-      });
+
+      // Apply Tactical Debuffs & Control Effects to living target!
+      const tgt = nextEnemies[idx];
+      if (tgt.hp > 0) {
+        if (skill.applyBurnTurns) {
+          tgt.burnTurns = Math.max(tgt.burnTurns ?? 0, skill.applyBurnTurns);
+          tgt.burnPower = Math.max(tgt.burnPower ?? 0, Math.round(updatedActor.atk * 0.55));
+          popups.push({ unitId: target.id, text: `เผาไหม้ ${skill.applyBurnTurns}T`, color: '#ff7b3b' });
+        }
+        if (skill.applyBleedTurns) {
+          tgt.bleedTurns = Math.max(tgt.bleedTurns ?? 0, skill.applyBleedTurns);
+          tgt.bleedPower = Math.max(tgt.bleedPower ?? 0, Math.round(updatedActor.atk * 0.58));
+          popups.push({ unitId: target.id, text: `เลือดไหล ${skill.applyBleedTurns}T`, color: '#ff4d6d' });
+        }
+        if (skill.applyPoisonTurns) {
+          tgt.poisonTurns = Math.max(tgt.poisonTurns ?? 0, skill.applyPoisonTurns);
+          popups.push({ unitId: target.id, text: `ติดพิษ ${skill.applyPoisonTurns}T`, color: '#a855f7' });
+        }
+        if (skill.applyDefBreakTurns) {
+          tgt.defBreakTurns = Math.max(tgt.defBreakTurns ?? 0, skill.applyDefBreakTurns);
+          popups.push({ unitId: target.id, text: 'เกราะแตก!', color: '#f97316' });
+        }
+        if (skill.applyAtkDownTurns) {
+          tgt.atkDownTurns = Math.max(tgt.atkDownTurns ?? 0, skill.applyAtkDownTurns);
+          popups.push({ unitId: target.id, text: 'ATK-30%', color: '#94a3b8' });
+        }
+        if (skill.applyMarkTurns) {
+          tgt.markTurns = Math.max(tgt.markTurns ?? 0, skill.applyMarkTurns);
+          popups.push({ unitId: target.id, text: 'ประทับตรา +30%', color: '#f43f5e' });
+        }
+        if (skill.applyStunChance && rng() < skill.applyStunChance) {
+          tgt.stunTurns = Math.max(tgt.stunTurns ?? 0, 1);
+          popups.push({ unitId: target.id, text: 'มึนงง! ข้ามเทิร์น', color: '#67e8f9', isCrit: true });
+        }
+        if (skill.gaugeReduce && skill.gaugeReduce > 0) {
+          tgt.actionGauge = Math.max(0, tgt.actionGauge - skill.gaugeReduce * 10);
+          popups.push({ unitId: target.id, text: `-${skill.gaugeReduce}% เกจ`, color: '#38bdf8' });
+        }
+        // Detonate all active DoTs on target for instant explosive damage!
+        if (skill.detonateDots) {
+          const burnBurst = (tgt.burnTurns ?? 0) * (tgt.burnPower ?? Math.round(updatedActor.atk * 0.5));
+          const bleedBurst = (tgt.bleedTurns ?? 0) * (tgt.bleedPower ?? Math.round(updatedActor.atk * 0.55));
+          const poisonBurst = (tgt.poisonTurns ?? 0) * Math.round(tgt.maxHp * 0.07);
+          const detDmg = Math.round((burnBurst + bleedBurst + poisonBurst) * 1.15);
+          if (detDmg > 0) {
+            const detApplied = applyDamageToUnit(tgt, detDmg);
+            nextEnemies[idx] = {
+              ...detApplied.next,
+              burnTurns: 0,
+              bleedTurns: 0,
+              poisonTurns: 0,
+            };
+            totalDmg += detDmg;
+            popups.push({
+              unitId: target.id,
+              text: `ระเบิดสถานะ -${detDmg}!`,
+              color: '#ff5733',
+              isCrit: true,
+            });
+          }
+        }
+      }
 
       // Signature Extra Effect: Burn Burst true bonus hit!
       if (sigBonus?.extraEffect === 'burn_burst' && nextEnemies[idx].hp > 0) {
-        const burnDmg = Math.max(8, Math.round(damage * 0.25));
+        const burnDmg = Math.max(8, Math.round(targetSumDmg * 0.25));
         const burnApplied = applyDamageToUnit(nextEnemies[idx], burnDmg);
         nextEnemies[idx] = burnApplied.next;
         totalDmg += burnDmg;
@@ -719,6 +899,20 @@ export function executeAllySkill(
     }
   }
 
+  // Self-only defensive/stance buffs (Taunt, Counter, Invincible on offensive skills)
+  if (skill.buffTauntTurns) {
+    updatedActor.tauntTurns = Math.max(updatedActor.tauntTurns ?? 0, skill.buffTauntTurns);
+    popups.push({ unitId: updatedActor.id, text: `ยั่วยุ ${skill.buffTauntTurns}T`, color: '#ffd166' });
+  }
+  if (skill.buffCounterTurns && skill.targetType !== 'all_allies') {
+    updatedActor.counterTurns = Math.max(updatedActor.counterTurns ?? 0, skill.buffCounterTurns);
+    popups.push({ unitId: updatedActor.id, text: `เคาน์เตอร์ ${skill.buffCounterTurns}T`, color: '#fb923c' });
+  }
+  if (skill.buffInvincibleTurns && skill.targetType !== 'all_allies') {
+    updatedActor.invincibleTurns = Math.max(updatedActor.invincibleTurns ?? 0, skill.buffInvincibleTurns);
+    popups.push({ unitId: updatedActor.id, text: `อมตะ ${skill.buffInvincibleTurns}T`, color: '#e0f2fe' });
+  }
+
   // Signature Extra Effect: Shield Wave grants protective aura shield to all allies!
   if (sigBonus?.extraEffect === 'shield_wave') {
     const waveShield = Math.max(15, Math.round(updatedActor.atk * 0.55));
@@ -734,6 +928,12 @@ export function executeAllySkill(
     skill.shieldMultiplier ||
     skill.buffAtkTurns ||
     skill.buffCritTurns ||
+    skill.buffSpdTurns ||
+    (skill.buffCounterTurns && skill.targetType === 'all_allies') ||
+    (skill.buffInvincibleTurns && skill.targetType === 'all_allies') ||
+    skill.cleanseDebuffs ||
+    skill.teamGaugeBoost ||
+    skill.grantTeamUlt ||
     skill.reviveAllies ||
     skill.teamMpRestore
   ) {
@@ -750,19 +950,37 @@ export function executeAllySkill(
           continue;
         }
       }
+      if (skill.cleanseDebuffs) {
+        ally.burnTurns = 0;
+        ally.bleedTurns = 0;
+        ally.poisonTurns = 0;
+        ally.stunTurns = 0;
+        ally.defBreakTurns = 0;
+        ally.atkDownTurns = 0;
+        ally.markTurns = 0;
+        popups.push({ unitId: ally.id, text: 'ล้างดีบัฟ!', color: '#a5f3fc' });
+      }
       if (skill.healMultiplier) {
-        const healAmt = Math.round(updatedActor.atk * skill.healMultiplier * sigMult);
+        const healAmt = Math.round(updatedActor.atk * skill.healMultiplier * sigMult * stackMult);
         ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
         popups.push({ unitId: ally.id, text: `+${healAmt} HP`, color: '#56e39f' });
       }
       if (skill.shieldMultiplier) {
-        const shieldAmt = Math.round(updatedActor.atk * skill.shieldMultiplier * sigMult);
+        const shieldAmt = Math.round(updatedActor.atk * skill.shieldMultiplier * sigMult * stackMult);
         ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + shieldAmt);
         popups.push({ unitId: ally.id, text: `+${shieldAmt} โล่`, color: '#67e8f9' });
       }
       if (skill.teamMpRestore) {
         ally.mp = Math.min(ally.maxMp, ally.mp + skill.teamMpRestore);
         popups.push({ unitId: ally.id, text: `+${skill.teamMpRestore} MP`, color: '#38bdf8' });
+      }
+      if (skill.grantTeamUlt) {
+        ally.ult = Math.min(100, ally.ult + skill.grantTeamUlt);
+        popups.push({ unitId: ally.id, text: `+${skill.grantTeamUlt}% ULT`, color: '#ffd166' });
+      }
+      if (skill.teamGaugeBoost && skill.teamGaugeBoost > 0) {
+        ally.actionGauge = Math.min(ACTION_THRESHOLD * 1.5, ally.actionGauge + skill.teamGaugeBoost * 10);
+        popups.push({ unitId: ally.id, text: `+${skill.teamGaugeBoost}% เกจ`, color: '#38bdf8' });
       }
       if (skill.buffAtkTurns) {
         ally.atkBuffTurns = Math.max(ally.atkBuffTurns, skill.buffAtkTurns);
@@ -771,6 +989,18 @@ export function executeAllySkill(
       if (skill.buffCritTurns) {
         ally.critBuffTurns = Math.max(ally.critBuffTurns, skill.buffCritTurns);
       }
+      if (skill.buffSpdTurns) {
+        ally.spdBuffTurns = Math.max(ally.spdBuffTurns ?? 0, skill.buffSpdTurns);
+        popups.push({ unitId: ally.id, text: 'SPD+30%', color: '#38bdf8' });
+      }
+      if (skill.buffCounterTurns && skill.targetType === 'all_allies') {
+        ally.counterTurns = Math.max(ally.counterTurns ?? 0, skill.buffCounterTurns);
+        popups.push({ unitId: ally.id, text: 'เคาน์เตอร์!', color: '#fb923c' });
+      }
+      if (skill.buffInvincibleTurns && skill.targetType === 'all_allies') {
+        ally.invincibleTurns = Math.max(ally.invincibleTurns ?? 0, skill.buffInvincibleTurns);
+        popups.push({ unitId: ally.id, text: 'อมตะ!', color: '#e0f2fe' });
+      }
       if (!targetIds.includes(ally.id)) targetIds.push(ally.id);
     }
     if (!skill.dmgMultiplier) logText += ' เสริมพลังทั้งทีม!';
@@ -778,6 +1008,16 @@ export function executeAllySkill(
 
   if (updatedActor.atkBuffTurns > 0) updatedActor.atkBuffTurns -= 1;
   if (updatedActor.critBuffTurns > 0) updatedActor.critBuffTurns -= 1;
+  if ((updatedActor.spdBuffTurns ?? 0) > 0) updatedActor.spdBuffTurns = (updatedActor.spdBuffTurns ?? 1) - 1;
+  if ((updatedActor.counterTurns ?? 0) > 0 && !skill.buffCounterTurns) {
+    updatedActor.counterTurns = (updatedActor.counterTurns ?? 1) - 1;
+  }
+  if ((updatedActor.tauntTurns ?? 0) > 0 && !skill.buffTauntTurns) {
+    updatedActor.tauntTurns = (updatedActor.tauntTurns ?? 1) - 1;
+  }
+  if ((updatedActor.invincibleTurns ?? 0) > 0 && !skill.buffInvincibleTurns) {
+    updatedActor.invincibleTurns = (updatedActor.invincibleTurns ?? 1) - 1;
+  }
 
   // Tick existing skill cooldowns down by 1 turn for this hero, then apply the used skill's cooldown!
   const nextCooldowns: Record<string, number> = {};
@@ -821,6 +1061,24 @@ export function executeAllySkill(
     remainingEnemies[0]?.id ??
     null;
 
+  // Extra Turn mechanic: actor immediately gets another turn if enemies still live!
+  if (skill.extraTurn && remainingEnemies.length > 0 && updatedActor.hp > 0) {
+    popups.push({ unitId: updatedActor.id, text: 'เทิร์นเสริม!', color: '#ffd166', isCrit: true });
+    return {
+      ...battle,
+      allies: nextAllies,
+      enemies: nextEnemies,
+      turnNumber: battle.turnNumber,
+      phase: 'player_turn',
+      activeAllyId: updatedActor.id,
+      activeEnemyId: null,
+      turnOrderPreview: computeTurnOrderPreview(nextAllies, nextEnemies, updatedActor.id),
+      selectedEnemyId: nextSelectedEnemy,
+      logs: [`${logText} + ได้เทิร์นเสริมทันที!`, ...battle.logs].slice(0, 6),
+      lastAction,
+    };
+  }
+
   // Advance Speed Queue to the next fastest unit (ally OR enemy!)
   const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
 
@@ -851,7 +1109,8 @@ export function executeNextEnemyTurn(
   const nextAllies = battle.allies.map((a) => ({ ...a }));
   const nextEnemies = battle.enemies.map((e) => ({ ...e }));
 
-  const enemy = nextEnemies.find((e) => e.id === battle.activeEnemyId && e.hp > 0);
+  const enemyIdx = nextEnemies.findIndex((e) => e.id === battle.activeEnemyId && e.hp > 0);
+  const enemy = enemyIdx >= 0 ? nextEnemies[enemyIdx] : undefined;
   if (!enemy) {
     const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
     return {
@@ -866,6 +1125,93 @@ export function executeNextEnemyTurn(
     };
   }
 
+  const popups: BattleHitPopup[] = [];
+  const targetIds: string[] = [];
+
+  // 1. Start-of-turn DoT Ticks (Burn / Bleed / Poison)!
+  let dotDmgTotal = 0;
+  if ((enemy.burnTurns ?? 0) > 0) {
+    const dmg = Math.max(8, enemy.burnPower ?? Math.round(enemy.maxHp * 0.06));
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    enemy.burnTurns = (enemy.burnTurns ?? 1) - 1;
+    dotDmgTotal += dmg;
+    popups.push({ unitId: enemy.id, text: `ไฟไหม้ -${dmg}`, color: '#ff7b3b' });
+  }
+  if (enemy.hp > 0 && (enemy.bleedTurns ?? 0) > 0) {
+    const dmg = Math.max(8, enemy.bleedPower ?? Math.round(enemy.maxHp * 0.06));
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    enemy.bleedTurns = (enemy.bleedTurns ?? 1) - 1;
+    dotDmgTotal += dmg;
+    popups.push({ unitId: enemy.id, text: `เลือดไหล -${dmg}`, color: '#ff4d6d' });
+  }
+  if (enemy.hp > 0 && (enemy.poisonTurns ?? 0) > 0) {
+    const dmg = Math.max(10, Math.round(enemy.maxHp * 0.07));
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    enemy.poisonTurns = (enemy.poisonTurns ?? 1) - 1;
+    dotDmgTotal += dmg;
+    popups.push({ unitId: enemy.id, text: `พิษ -${dmg}`, color: '#a855f7' });
+  }
+
+  // If DoT finished the enemy off, skip their attack!
+  if (enemy.hp <= 0) {
+    actionSeqCounter += 1;
+    const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
+    return {
+      ...battle,
+      allies: nextAllies,
+      enemies: nextEnemies,
+      turnNumber: nextQ.nextTurnNumber,
+      phase: nextQ.phase,
+      activeAllyId: nextQ.activeAllyId,
+      activeEnemyId: nextQ.activeEnemyId,
+      turnOrderPreview: nextQ.turnOrderPreview,
+      selectedEnemyId: nextEnemies.find((e) => e.hp > 0)?.id ?? null,
+      logs: [`${enemy.name} ล้มลงจากความเสียหายต่อเนื่อง (-${dotDmgTotal})!`, ...battle.logs].slice(0, 6),
+      lastAction: {
+        seq: actionSeqCounter,
+        actorId: enemy.id,
+        actorSide: 'enemy',
+        targetIds: [enemy.id],
+        vfxType: 'fire_rain',
+        accentColor: '#ff7b3b',
+        skillName: 'ความเสียหายต่อเนื่อง',
+        popups,
+      },
+    };
+  }
+
+  // 2. Stun / Freeze check -> skips turn cleanly!
+  if ((enemy.stunTurns ?? 0) > 0) {
+    enemy.stunTurns = (enemy.stunTurns ?? 1) - 1;
+    if ((enemy.defBreakTurns ?? 0) > 0) enemy.defBreakTurns = (enemy.defBreakTurns ?? 1) - 1;
+    if ((enemy.atkDownTurns ?? 0) > 0) enemy.atkDownTurns = (enemy.atkDownTurns ?? 1) - 1;
+    if ((enemy.markTurns ?? 0) > 0) enemy.markTurns = (enemy.markTurns ?? 1) - 1;
+    actionSeqCounter += 1;
+    popups.push({ unitId: enemy.id, text: 'มึนงง! ข้ามเทิร์น', color: '#67e8f9', isCrit: true });
+    const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
+    return {
+      ...battle,
+      allies: nextAllies,
+      enemies: nextEnemies,
+      turnNumber: nextQ.nextTurnNumber,
+      phase: nextQ.phase,
+      activeAllyId: nextQ.activeAllyId,
+      activeEnemyId: nextQ.activeEnemyId,
+      turnOrderPreview: nextQ.turnOrderPreview,
+      logs: [`${enemy.name} ติดสถานะมึนงง/แช่แข็ง ไม่สามารถออกท่าได้!`, ...battle.logs].slice(0, 6),
+      lastAction: {
+        seq: actionSeqCounter,
+        actorId: enemy.id,
+        actorSide: 'enemy',
+        targetIds: [enemy.id],
+        vfxType: 'blizzard',
+        accentColor: '#67e8f9',
+        skillName: 'ติดสถานะข้ามเทิร์น',
+        popups,
+      },
+    };
+  }
+
   const intent = enemy.intent ?? { type: 'single', label: 'โจมตี', multiplier: 1.0 };
   const aliveAllies = nextAllies.filter((a) => a.hp > 0);
   if (aliveAllies.length === 0) {
@@ -876,26 +1222,30 @@ export function executeNextEnemyTurn(
   if (intent.type === 'aoe') {
     targets = aliveAllies;
   } else {
-    const weights = aliveAllies.map((a) => {
-      const role = a.heroId ? HERO_MAP[a.heroId]?.role : undefined;
-      return role === 'tank' ? 2.4 : 1.0;
-    });
-    const totalW = weights.reduce((s, w) => s + w, 0);
-    let cursor = rng() * totalW;
-    let picked = aliveAllies[0];
-    for (let i = 0; i < aliveAllies.length; i += 1) {
-      cursor -= weights[i];
-      if (cursor <= 0) {
-        picked = aliveAllies[i];
-        break;
+    const taunters = aliveAllies.filter((a) => (a.tauntTurns ?? 0) > 0);
+    if (taunters.length > 0) {
+      targets = [taunters[0]];
+    } else {
+      const weights = aliveAllies.map((a) => {
+        const role = a.heroId ? HERO_MAP[a.heroId]?.role : undefined;
+        return role === 'tank' ? 2.4 : 1.0;
+      });
+      const totalW = weights.reduce((s, w) => s + w, 0);
+      let cursor = rng() * totalW;
+      let picked = aliveAllies[0];
+      for (let i = 0; i < aliveAllies.length; i += 1) {
+        cursor -= weights[i];
+        if (cursor <= 0) {
+          picked = aliveAllies[i];
+          break;
+        }
       }
+      targets = [picked];
     }
-    targets = [picked];
   }
 
-  const popups: BattleHitPopup[] = [];
-  const targetIds: string[] = [];
   let totalDmg = 0;
+  let counterLog = '';
 
   for (const target of targets) {
     const idx = nextAllies.findIndex((a) => a.id === target.id);
@@ -903,20 +1253,41 @@ export function executeNextEnemyTurn(
     const { damage, isCrit } = calcDamage(enemy, nextAllies[idx], intent.multiplier, 0, 0, 0, rng);
     const applied = applyDamageToUnit(nextAllies[idx], damage);
     nextAllies[idx] = applied.next;
-    totalDmg += damage;
+    totalDmg += applied.invulnerable ? 0 : damage;
     targetIds.push(target.id);
     popups.push({
       unitId: target.id,
-      text:
-        applied.absorbed >= damage
+      text: applied.invulnerable
+        ? 'อมตะ! ไร้ผล'
+        : applied.absorbed >= damage
           ? `ป้องกัน! (${damage})`
           : isCrit
             ? `CRIT -${damage}!`
             : `-${damage}`,
-      color: applied.absorbed >= damage ? '#67e8f9' : '#ff6b81',
+      color: applied.invulnerable ? '#e0f2fe' : applied.absorbed >= damage ? '#67e8f9' : '#ff6b81',
       isCrit,
     });
+
+    // Counterattack Stance!
+    if (nextAllies[idx].hp > 0 && (nextAllies[idx].counterTurns ?? 0) > 0 && enemy.hp > 0) {
+      const { damage: cDmg, isCrit: cCrit } = calcDamage(nextAllies[idx], enemy, 1.05, 15, 0.25, 0, rng);
+      const cApplied = applyDamageToUnit(enemy, cDmg);
+      nextEnemies[enemyIdx] = cApplied.next;
+      Object.assign(enemy, cApplied.next);
+      popups.push({
+        unitId: enemy.id,
+        text: cCrit ? `เคาน์เตอร์ CRIT -${cDmg}!` : `เคาน์เตอร์ -${cDmg}!`,
+        color: '#fb923c',
+        isCrit: cCrit,
+      });
+      counterLog += ` · ${nextAllies[idx].name} สวนกลับ -${cDmg}!`;
+    }
   }
+
+  // Tick enemy debuffs after acting
+  if ((enemy.defBreakTurns ?? 0) > 0) enemy.defBreakTurns = (enemy.defBreakTurns ?? 1) - 1;
+  if ((enemy.atkDownTurns ?? 0) > 0) enemy.atkDownTurns = (enemy.atkDownTurns ?? 1) - 1;
+  if ((enemy.markTurns ?? 0) > 0) enemy.markTurns = (enemy.markTurns ?? 1) - 1;
 
   // Pick next intent for this enemy
   enemy.intent = pickEnemyIntent(enemy, battle.turnNumber + 1, rng);
@@ -933,7 +1304,7 @@ export function executeNextEnemyTurn(
     popups,
   };
 
-  const logText = `${enemy.name} (SPD ${enemy.spd}) ${intent.label} (${totalDmg} ดาเมจ)!`;
+  const logText = `${enemy.name} (SPD ${enemy.spd}) ${intent.label} (${totalDmg} ดาเมจ)!${counterLog}`;
   const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
 
   return {

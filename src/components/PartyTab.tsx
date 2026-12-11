@@ -19,10 +19,13 @@ import {
   findItemWearer,
   findRuneWearer,
   getAscensionCost,
+  getEnhanceCost,
+  getEnhanceSuccessRate,
   getGearMainStatLabel,
   getGearVisualTier,
   getLevelUpPotionPreview,
   MAX_ASCENSION,
+  MAX_ENHANCE,
   MAX_STARS,
 } from '../engine/gameEngine';
 import type { GearSlot, Rarity, RuneMainStatType, RuneSlot, SaveState } from '../types/game';
@@ -41,6 +44,8 @@ interface PartyTabProps {
   onEquipRune: (heroId: string, runeId: string) => void;
   onUnequipRune: (heroId: string, slot: RuneSlot) => void;
   onAutoEquipRunes: (heroId: string) => void;
+  onEnhanceItem: (itemId: string) => void;
+  onEnhanceRune: (runeId: string) => void;
   onGoToDungeons: () => void;
   onClaimCodex: (targetId?: string) => void;
 }
@@ -56,6 +61,8 @@ export const PartyTab: React.FC<PartyTabProps> = ({
   onEquipRune,
   onUnequipRune,
   onAutoEquipRunes,
+  onEnhanceItem,
+  onEnhanceRune,
   onGoToDungeons,
   onClaimCodex,
 }) => {
@@ -428,18 +435,67 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                     : `ปลุกพลังอัปเป็น ${ownedHero.stars + 1}★ (ใช้ 1 เศษตัวซ้ำ)`}
                 </button>
               </div>
+
+              {/* Hero Unique 4-Skill Kit & Playstyle Breakdown */}
+              <div className="upgrade-action-box">
+                <div className="upgrade-action-head">
+                  <strong>4. สกิลเฉพาะตัว 4 ท่า &amp; สไตล์การเล่น</strong>
+                  {heroDef.skills[0]?.playstyleTag && (
+                    <span className="playstyle-pill">{heroDef.skills[0].playstyleTag}</span>
+                  )}
+                </div>
+                <div className="hero-skills-inspect-list">
+                  {heroDef.skills.map((sk, idx) => {
+                    const tierLabel = sk.ultCost > 0 ? 'ULT' : `S${idx + 1}`;
+                    return (
+                      <div
+                        key={sk.id}
+                        className={`hero-skill-inspect-row ${sk.ultCost > 0 ? 'hero-skill-inspect-ult' : ''}`}
+                        style={{ borderLeftColor: sk.accentColor }}
+                      >
+                        <div className="hero-skill-inspect-head">
+                          <span className="hero-skill-tier-tag" style={{ color: sk.accentColor }}>
+                            {tierLabel}
+                          </span>
+                          <strong>{sk.name}</strong>
+                          <small className="hero-skill-cost-mini">
+                            {sk.ultCost > 0 ? 'ULT 100%' : sk.mpCost > 0 ? `${sk.mpCost} MP` : 'ฟรี'}
+                          </small>
+                        </div>
+                        <p className="hero-skill-inspect-desc">{sk.shortDesc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 
           {/* 2. EQUIP 5 SLOTS (NO PETS!) */}
           {subMode === 'equip' && (
             <div className="tab-stack">
+              <div className="party-forge-mini-bar">
+                <span>ตีบวกอุปกรณ์ที่สวมใส่อยู่ได้ทันทีจากช่องด้านล่าง</span>
+                <div className="party-forge-mini-mats">
+                  <strong className="mat-forge">หินตีบวก {state.materials.forgeStones}</strong>
+                  <strong className="coin-color">{state.coins}G</strong>
+                </div>
+              </div>
               <div className="equipped-slots-grid-5">
                 {ALL_SLOTS.map((slot) => {
                   const eqId = ownedHero.equipped[slot];
                   const item = eqId ? GEAR_MAP[eqId] : null;
                   const oItem = eqId ? state.ownedItems[eqId] : null;
                   const rarity = item ? RARITY_META[item.rarity] : null;
+                  const enhCost = oItem ? getEnhanceCost(oItem.enhanceLevel) : null;
+                  const enhRate = oItem
+                    ? getEnhanceSuccessRate(oItem.enhanceLevel, oItem.enhanceFailStacks ?? 0)
+                    : null;
+                  const canEnh =
+                    Boolean(oItem && enhCost) &&
+                    oItem!.enhanceLevel < MAX_ENHANCE &&
+                    state.materials.forgeStones >= enhCost!.forgeStones &&
+                    state.coins >= enhCost!.coins;
                   return (
                     <div
                       key={slot}
@@ -458,6 +514,22 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                             {item.name} {oItem.enhanceLevel > 0 ? `+${oItem.enhanceLevel}` : ''}
                           </span>
                           <span className="slot-stars">{'★'.repeat(oItem.stars)}</span>
+                          {oItem.enhanceLevel >= MAX_ENHANCE ? (
+                            <span className="slot-enhance-max">เต็ม +15</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`slot-enhance-btn ${canEnh ? 'slot-enhance-ready' : ''}`}
+                              disabled={!canEnh}
+                              title={`ตีบวกเป็น +${oItem.enhanceLevel + 1} · โอกาส ${enhRate?.totalRatePct}% · ใช้ ${enhCost?.forgeStones} หิน + ${enhCost?.coins}G`}
+                              onClick={() => onEnhanceItem(item.id)}
+                            >
+                              <span>ตีบวก +{oItem.enhanceLevel + 1} ({enhRate?.totalRatePct}%)</span>
+                              <small>
+                                {enhCost?.forgeStones}หิน·{enhCost?.coins}G
+                              </small>
+                            </button>
+                          )}
                         </>
                       ) : (
                         <div className="slot-empty">ยังว่าง</div>
@@ -548,18 +620,41 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                           ))}
                         </div>
                       )}
-                      <button
-                        type="button"
-                        className={`pixel-btn gear-equip-btn ${isHere ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
-                        disabled={isHere}
-                        onClick={() => onEquipForHero(heroDef.id, item.id)}
-                      >
-                        {isHere
-                          ? 'ใส่อยู่แล้ว'
-                          : wearerId && HERO_MAP[wearerId]
+                      {isHere ? (
+                        (() => {
+                          const enhCost = getEnhanceCost(oItem.enhanceLevel);
+                          const enhRate = getEnhanceSuccessRate(
+                            oItem.enhanceLevel,
+                            oItem.enhanceFailStacks ?? 0
+                          );
+                          const canEnh =
+                            oItem.enhanceLevel < MAX_ENHANCE &&
+                            state.materials.forgeStones >= enhCost.forgeStones &&
+                            state.coins >= enhCost.coins;
+                          return (
+                            <button
+                              type="button"
+                              className={`pixel-btn gear-equip-btn ${canEnh ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                              disabled={!canEnh}
+                              onClick={() => onEnhanceItem(item.id)}
+                            >
+                              {oItem.enhanceLevel >= MAX_ENHANCE
+                                ? 'ใส่อยู่แล้ว · เต็ม +15'
+                                : `ตีบวก +${oItem.enhanceLevel + 1} (${enhRate.totalRatePct}% · ${enhCost.forgeStones}หิน/${enhCost.coins}G)`}
+                            </button>
+                          );
+                        })()
+                      ) : (
+                        <button
+                          type="button"
+                          className="pixel-btn gear-equip-btn pixel-btn-primary"
+                          onClick={() => onEquipForHero(heroDef.id, item.id)}
+                        >
+                          {wearerId && HERO_MAP[wearerId]
                             ? `ย้ายจาก ${HERO_MAP[wearerId].name}`
                             : `ใส่ให้ ${heroDef.name}`}
-                      </button>
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -587,12 +682,29 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                 </button>
               </div>
 
+              <div className="party-forge-mini-bar">
+                <span>ตีบวกรูนที่สวมใส่อยู่ได้ทันทีจากช่องด้านล่าง</span>
+                <div className="party-forge-mini-mats">
+                  <strong className="mat-forge">หินตีบวก {state.materials.forgeStones}</strong>
+                  <strong className="coin-color">{state.coins}G</strong>
+                </div>
+              </div>
+
               <div className="rune-slots-grid-4">
                 {ALL_RUNE_SLOTS.map((slot) => {
                   const rId = ownedHero.equippedRunes?.[slot] ?? null;
                   const rune = rId ? state.ownedRunes?.[rId] ?? null : null;
                   const setDef = rune ? RUNE_SETS[rune.setId] : null;
                   const rMeta = rune ? RARITY_META[rune.rarity] : null;
+                  const rCost = rune ? getEnhanceCost(rune.enhanceLevel) : null;
+                  const rRate = rune
+                    ? getEnhanceSuccessRate(rune.enhanceLevel, rune.enhanceFailStacks ?? 0)
+                    : null;
+                  const canEnhR =
+                    Boolean(rune && rCost) &&
+                    rune!.enhanceLevel < MAX_ENHANCE &&
+                    state.materials.forgeStones >= rCost!.forgeStones &&
+                    state.coins >= rCost!.coins;
                   return (
                     <div
                       key={slot}
@@ -614,6 +726,22 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                             {getEffectiveRuneMainValue(rune)}
                             {isPctRuneMain(rune.mainStat.type) ? '%' : ''}
                           </span>
+                          {rune.enhanceLevel >= MAX_ENHANCE ? (
+                            <span className="slot-enhance-max">เต็ม +15</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`slot-enhance-btn ${canEnhR ? 'slot-enhance-ready' : ''}`}
+                              disabled={!canEnhR}
+                              title={`ตีบวกรูนเป็น +${rune.enhanceLevel + 1} · โอกาส ${rRate?.totalRatePct}% · ใช้ ${rCost?.forgeStones} หิน + ${rCost?.coins}G`}
+                              onClick={() => onEnhanceRune(rune.id)}
+                            >
+                              <span>ตีบวก +{rune.enhanceLevel + 1} ({rRate?.totalRatePct}%)</span>
+                              <small>
+                                {rCost?.forgeStones}หิน·{rCost?.coins}G
+                              </small>
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="mini-text-btn"
@@ -721,18 +849,41 @@ export const PartyTab: React.FC<PartyTabProps> = ({
                             </span>
                           ))}
                         </div>
-                        <button
-                          type="button"
-                          className={`pixel-btn gear-equip-btn ${isHere ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
-                          disabled={isHere}
-                          onClick={() => onEquipRune(heroDef.id, rune.id)}
-                        >
-                          {isHere
-                            ? 'ใส่อยู่แล้ว'
-                            : wearerId && HERO_MAP[wearerId]
+                        {isHere ? (
+                          (() => {
+                            const rCost = getEnhanceCost(rune.enhanceLevel);
+                            const rRate = getEnhanceSuccessRate(
+                              rune.enhanceLevel,
+                              rune.enhanceFailStacks ?? 0
+                            );
+                            const canEnhR =
+                              rune.enhanceLevel < MAX_ENHANCE &&
+                              state.materials.forgeStones >= rCost.forgeStones &&
+                              state.coins >= rCost.coins;
+                            return (
+                              <button
+                                type="button"
+                                className={`pixel-btn gear-equip-btn ${canEnhR ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                                disabled={!canEnhR}
+                                onClick={() => onEnhanceRune(rune.id)}
+                              >
+                                {rune.enhanceLevel >= MAX_ENHANCE
+                                  ? 'ใส่อยู่แล้ว · เต็ม +15'
+                                  : `ตีบวก +${rune.enhanceLevel + 1} (${rRate.totalRatePct}% · ${rCost.forgeStones}หิน/${rCost.coins}G)`}
+                              </button>
+                            );
+                          })()
+                        ) : (
+                          <button
+                            type="button"
+                            className="pixel-btn gear-equip-btn pixel-btn-primary"
+                            onClick={() => onEquipRune(heroDef.id, rune.id)}
+                          >
+                            {wearerId && HERO_MAP[wearerId]
                               ? `ย้ายจาก ${HERO_MAP[wearerId].name}`
                               : `ใส่ช่อง ${rune.slot}`}
-                        </button>
+                          </button>
+                        )}
                       </div>
                     );
                   })}

@@ -78,6 +78,101 @@ class Sound8BitEngine {
     }
   }
 
+  private playNoiseBurst(
+    duration: number,
+    volume = 0.09,
+    delay = 0,
+    filterType: BiquadFilterType = 'bandpass',
+    freq = 900,
+    endFreq?: number
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const now = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, now);
+    if (endFreq !== undefined) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + duration + 0.03);
+  }
+
+  public playSkillSfx(
+    vfxType: string,
+    skillTier: 's1' | 's2' | 's3' | 'ult',
+    isCrit: boolean
+  ): void {
+    const isUlt = skillTier === 'ult';
+    const isHeavy = isUlt || skillTier === 's3';
+
+    if (vfxType === 'heal' || vfxType === 'shield' || vfxType === 'buff') {
+      const notes = isUlt ? [523, 659, 784, 1046, 1318] : [440, 554, 659, 880];
+      notes.forEach((f, i) => {
+        this.playTone(f, isUlt ? 0.24 : 0.14, 'triangle', 0.07, i * 0.055, f * 1.06);
+      });
+      return;
+    }
+
+    // Sub-bass anime impact drop on S3 & Ultimate!
+    if (isHeavy) {
+      this.playTone(isUlt ? 165 : 130, isUlt ? 0.42 : 0.26, 'sine', isUlt ? 0.15 : 0.11, 0.08, 36);
+      this.playNoiseBurst(isUlt ? 0.36 : 0.2, isUlt ? 0.11 : 0.07, 0.09, 'lowpass', 1400, 180);
+    }
+
+    if (vfxType === 'thunder') {
+      this.playNoiseBurst(0.22, 0.1, 0.04, 'highpass', 2200, 500);
+      this.playTone(1240, 0.12, 'sawtooth', 0.08, 0.03, 210);
+      if (isHeavy) this.playTone(880, 0.18, 'square', 0.08, 0.11, 140);
+    } else if (vfxType === 'divine_beam' || vfxType === 'dragon_breath' || vfxType === 'supernova') {
+      // Energy charge + roaring plasma beam!
+      this.playTone(220, 0.16, 'triangle', 0.075, 0, 720);
+      this.playTone(480, isUlt ? 0.48 : 0.3, 'sawtooth', 0.09, 0.1, 140);
+      this.playNoiseBurst(isUlt ? 0.42 : 0.24, 0.095, 0.1, 'bandpass', 1100, 320);
+    } else if (vfxType === 'void_hole') {
+      this.playTone(320, 0.26, 'sawtooth', 0.085, 0, 65);
+      this.playTone(110, 0.38, 'sine', 0.12, 0.1, 42);
+      this.playNoiseBurst(0.28, 0.08, 0.12, 'bandpass', 600, 1600);
+    } else if (vfxType === 'blizzard') {
+      this.playNoiseBurst(0.3, 0.08, 0.02, 'bandpass', 3200, 900);
+      [1174, 1396, 1568].forEach((f, i) => this.playTone(f, 0.1, 'triangle', 0.06, i * 0.045, f * 0.8));
+    } else if (vfxType === 'blade_dance' || vfxType === 'assassinate') {
+      // Rapid multi-katana anime slash flurry!
+      const count = isUlt ? 5 : 3;
+      for (let i = 0; i < count; i += 1) {
+        this.playTone(980 + i * 110, 0.065, 'sawtooth', 0.075, i * 0.055, 190);
+        this.playNoiseBurst(0.05, 0.05, i * 0.055, 'highpass', 2600);
+      }
+    } else {
+      this.playSlash(isCrit);
+    }
+
+    if (isCrit) {
+      this.playTone(1046, 0.1, 'square', 0.075, 0.14, 1568);
+    }
+  }
+
   public playMonsterDefeat(): void {
     this.playTone(523, 0.08, 'square', 0.07, 0);
     this.playTone(659, 0.08, 'square', 0.07, 0.08);

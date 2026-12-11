@@ -11,6 +11,8 @@ import {
 import {
   ALL_RUNE_SLOTS,
   ALL_SLOTS,
+  findItemWearer,
+  findRuneWearer,
   getEffectiveItemStats,
   getEnhanceCost,
   getEnhanceSuccessRate,
@@ -104,6 +106,10 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
   const currentVisualTier = getGearVisualTier(owned);
   const nextVisualTier = Math.min(4, currentVisualTier + 1);
   const effStats = item && owned ? getEffectiveItemStats(item, owned) : null;
+  const selectedItemWearerId = item ? findItemWearer(state, item.id) : null;
+  const selectedItemWearer = selectedItemWearerId ? HERO_MAP[selectedItemWearerId] ?? null : null;
+  const selectedRuneWearerId = selectedRune ? findRuneWearer(state, selectedRune.id) : null;
+  const selectedRuneWearer = selectedRuneWearerId ? HERO_MAP[selectedRuneWearerId] ?? null : null;
 
   return (
     <div className="tab-stack">
@@ -185,6 +191,11 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
               <h2 className="forge-item-name">
                 {item.name} {owned.enhanceLevel > 0 ? `+${owned.enhanceLevel}` : ''}
               </h2>
+              <div className={`forge-wearer-pill ${selectedItemWearer ? 'forge-wearer-active' : 'forge-wearer-idle'}`}>
+                {selectedItemWearer
+                  ? `กำลังสวมใส่โดย: ${selectedItemWearer.name}`
+                  : 'สถานะ: ยังไม่มีฮีโร่สวมใส่'}
+              </div>
               {item.signatureHeroId && item.signatureBonus && (
                 <div className="signature-passive-pill">
                   ✦ อาวุธประจำตัว {HERO_MAP[item.signatureHeroId]?.name}: {item.signatureBonus.title} ({item.signatureBonus.desc})
@@ -316,6 +327,8 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
               const o = state.ownedItems[g.id];
               const r = RARITY_META[g.rarity];
               const isSelected = g.id === safeId;
+              const wearerId = findItemWearer(state, g.id);
+              const wearer = wearerId ? HERO_MAP[wearerId] ?? null : null;
               return (
                 <button
                   key={g.id}
@@ -335,6 +348,9 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
                     <div className="gear-card-meta">
                       <div className="gear-name">{g.name}</div>
                       <small className="main-stat-mini">{getGearMainStatLabel(g, o)}</small>
+                      {wearer && (
+                        <span className="gear-wearer-tag">ใส่: {wearer.name}</span>
+                      )}
                       {o.duplicates > 0 && (
                         <span className="badge-up">มีใบซ้ำ {o.duplicates} ใบ!</span>
                       )}
@@ -377,6 +393,11 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
                   {RUNE_SETS[selectedRune.setId].name} ช่อง {selectedRune.slot}{' '}
                   {selectedRune.enhanceLevel > 0 ? `+${selectedRune.enhanceLevel}` : ''}
                 </h2>
+                <div className={`forge-wearer-pill ${selectedRuneWearer ? 'forge-wearer-active' : 'forge-wearer-idle'}`}>
+                  {selectedRuneWearer
+                    ? `กำลังสวมใส่โดย: ${selectedRuneWearer.name}`
+                    : 'สถานะ: ยังไม่มีฮีโร่สวมใส่'}
+                </div>
                 <div className="main-stat-line">
                   ค่าหลัก: {RUNE_MAIN_LABELS[selectedRune.mainStat.type]} +
                   {getEffectiveRuneMainValue(selectedRune)}
@@ -482,6 +503,8 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
                   const setDef = RUNE_SETS[r.setId];
                   const rMeta = RARITY_META[r.rarity];
                   const isSel = r.id === safeRuneId;
+                  const wearerId = findRuneWearer(state, r.id);
+                  const wearer = wearerId ? HERO_MAP[wearerId] ?? null : null;
                   return (
                     <button
                       key={r.id}
@@ -503,6 +526,9 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
                         {RUNE_MAIN_LABELS[r.mainStat.type]} +{getEffectiveRuneMainValue(r)}
                         {isPctRuneMain(r.mainStat.type) ? '%' : ''}
                       </div>
+                      {wearer && (
+                        <span className="gear-wearer-tag">ใส่: {wearer.name}</span>
+                      )}
                     </button>
                   );
                 })}

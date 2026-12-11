@@ -4238,3 +4238,207 @@ body {
   overflow-y: auto;
   padding-right: 4px;
 }
+
+/* ===== INLINE HERO ENHANCE & FORGE WEARER BADGES ===== */
+.party-forge-mini-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: rgba(20, 17, 38, 0.9);
+  border: 1px solid var(--border-pixel);
+  padding: 5px 9px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.party-forge-mini-mats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.slot-enhance-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 3px;
+  border: 1px solid var(--border-pixel);
+  background: #1b1732;
+  color: #8c86a8;
+  font-family: var(--font-thai);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  cursor: not-allowed;
+}
+
+.slot-enhance-btn small {
+  font-size: 9px;
+  opacity: 0.9;
+}
+
+.slot-enhance-btn.slot-enhance-ready {
+  border-color: #ffd166;
+  background: linear-gradient(180deg, #4f3a12 0%, #2d1f0a 100%);
+  color: #ffe58f;
+  cursor: pointer;
+}
+
+.slot-enhance-btn.slot-enhance-ready:hover {
+  filter: brightness(1.14);
+}
+
+.slot-enhance-max {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #56e39f;
+  border: 1px solid #2b8a5b;
+  background: rgba(20, 62, 42, 0.55);
+}
+
+.forge-wearer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin: 2px 0 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid;
+}
+
+.forge-wearer-active {
+  color: #56e39f;
+  border-color: #2f9e66;
+  background: rgba(22, 74, 48, 0.55);
+}
+
+.forge-wearer-idle {
+  color: var(--text-muted);
+  border-color: var(--border-pixel);
+  background: rgba(20, 17, 38, 0.65);
+}
+
+.gear-wearer-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #56e39f;
+  background: rgba(22, 74, 48, 0.6);
+  border: 1px solid #2f9e66;
+  width: fit-content;
+}
+
+/* ===== TACTICAL STATUS CHIPS & PLAYSTYLE SKILL INSPECTOR ===== */
+.unit-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.status-chip {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border: 1px solid;
+  line-height: 1.2;
+}
+
+.status-stack { color: #ffd166; border-color: #eab308; background: rgba(113, 63, 18, 0.55); }
+.status-inv { color: #e0f2fe; border-color: #7dd3fc; background: rgba(14, 116, 144, 0.6); }
+.status-cnt { color: #fdba74; border-color: #f97316; background: rgba(124, 45, 18, 0.6); }
+.status-tnt { color: #fde047; border-color: #ca8a04; background: rgba(82, 58, 12, 0.6); }
+.status-spd { color: #7dd3fc; border-color: #0284c7; background: rgba(12, 74, 110, 0.55); }
+.status-atk { color: #fca5a5; border-color: #dc2626; background: rgba(99, 21, 21, 0.55); }
+.status-crit { color: #f0abfc; border-color: #c026d3; background: rgba(88, 28, 135, 0.55); }
+
+.enemy-debuff-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.enemy-debuff-inline em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+.deb-stun { background: #0e7490; color: #e0f2fe; }
+.deb-def { background: #9a3412; color: #fed7aa; }
+.deb-mark { background: #9f1239; color: #fecdd3; }
+.deb-burn { background: #b45309; color: #fef08a; }
+.deb-bleed { background: #881337; color: #fda4af; }
+.deb-psn { background: #581c87; color: #e9d5ff; }
+.deb-atk { background: #334155; color: #cbd5e1; }
+
+.playstyle-pill {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  color: #67e8f9;
+  background: rgba(14, 116, 144, 0.35);
+  border: 1px solid #22d3ee;
+  padding: 1px 6px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.hero-skills-inspect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hero-skill-inspect-row {
+  background: rgba(12, 9, 26, 0.85);
+  border: 1px solid var(--border-pixel);
+  border-left-width: 3px;
+  padding: 6px 8px;
+}
+
+.hero-skill-inspect-ult {
+  background: linear-gradient(90deg, rgba(46, 20, 74, 0.7) 0%, rgba(16, 12, 34, 0.9) 100%);
+}
+
+.hero-skill-inspect-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.hero-skill-tier-tag {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  min-width: 26px;
+}
+
+.hero-skill-cost-mini {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.hero-skill-inspect-desc {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}

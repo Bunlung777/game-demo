@@ -253,6 +253,35 @@ export interface SkillDef {
   teamMpRestore?: number;
   buffAtkTurns?: number;
   buffCritTurns?: number;
+  buffSpdTurns?: number; // +30% SPD
+  buffCounterTurns?: number; // Auto-counterattack when hit by enemy!
+  buffTauntTurns?: number; // Forces single-target enemies to hit this unit!
+  buffInvincibleTurns?: number; // Blocks 100% incoming damage!
+  cleanseDebuffs?: boolean; // Cleanses Burn/Bleed/Poison/DEF Break/ATK Down/Stun on allies
+  teamGaugeBoost?: number; // Pushes all allies' speed gauge forward (0..100%)
+  grantTeamUlt?: number; // Grants ULT gauge to all allies
+  extraTurn?: boolean; // Grants an immediate extra turn to the caster!
+  // Offensive debuffs & tactical control
+  applyBurnTurns?: number; // DoT fire damage each turn
+  applyBleedTurns?: number; // DoT bleed + target takes +12% more damage
+  applyPoisonTurns?: number; // % MaxHP poison DoT each turn
+  applyStunChance?: number; // 0..1 chance to stun/freeze enemy (skip next turn!)
+  applyDefBreakTurns?: number; // -45% DEF on enemy
+  applyAtkDownTurns?: number; // -30% ATK on enemy
+  applyMarkTurns?: number; // Enemy takes +30% damage from all hits
+  gaugeReduce?: number; // Pulls enemy speed gauge back (0..100%)
+  detonateDots?: boolean; // Immediately detonates all remaining Burn/Bleed/Poison damage!
+  // Unique scaling & combo mechanics
+  hitCount?: number; // Multi-hit strike (e.g., 3..6 hits with individual crit rolls)
+  bonusPerDebuff?: number; // +X% damage per active debuff on target (e.g. 0.2 = +20%)
+  berserkScaling?: number; // Bonus dmg up to +X% as caster's missing HP grows
+  hpCostRatio?: number; // Sacrifices X% of current/max HP to unleash power
+  shieldScaling?: boolean; // Adds caster's active shield value into skill damage
+  spdScaling?: number; // Bonus damage scaled by caster's SPD
+  gainStack?: number; // Gains hero-specific resonance stacks (max 5)
+  consumeStacks?: boolean; // Consumes all hero stacks for +28% bonus dmg/heal per stack!
+  stackLabel?: string; // Display name of this hero's stack mechanic
+  playstyleTag?: string; // Short tactical role/combo hint
   cooldown?: number; // Optional explicit cooldown override in turns (otherwise computed by skill power!)
   vfxType: SkillVfxType;
   accentColor: string;
@@ -290,6 +319,21 @@ export interface BattleUnit {
   isTrialGuest?: boolean;
   atkBuffTurns: number;
   critBuffTurns: number;
+  spdBuffTurns?: number;
+  counterTurns?: number;
+  tauntTurns?: number;
+  invincibleTurns?: number;
+  burnTurns?: number;
+  burnPower?: number;
+  bleedTurns?: number;
+  bleedPower?: number;
+  poisonTurns?: number;
+  stunTurns?: number;
+  defBreakTurns?: number;
+  atkDownTurns?: number;
+  markTurns?: number;
+  heroStacks?: number;
+  heroStackLabel?: string;
   skillCooldowns?: Record<string, number>; // Remaining turn cooldowns per skillId
   intent?: EnemyIntent;
 }

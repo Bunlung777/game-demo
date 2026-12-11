@@ -585,5 +585,73 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(HERO_MAP.h_chronos.skills[3].name).toContain('อาชูร่า');
     expect(HERO_MAP.h_phoenixia.skills[3].name).toContain('ฮิโนคามิ');
     expect(HERO_MAP.h_sec_glacia.skills[3].name).toContain('บาจแรงกัน');
+    // Every hero has a playstyle tag explaining their unique combat identity
+    expect(HERO_ROSTER.every((h) => Boolean(h.skills[0]?.playstyleTag))).toBe(true);
+  });
+
+  it('executes unique tactical skill mechanics: Stacks, Invincible, Burn Detonation, Extra Turn, Stun, and Counterattack', () => {
+    let state = createInitialSave();
+    state = grantHeroToRoster(state, HERO_MAP.h_sec_aether).nextState; // Gojo
+    state = grantHeroToRoster(state, HERO_MAP.h_sec_nyx).nextState; // Itachi
+    state = grantHeroToRoster(state, HERO_MAP.h_obsidian).nextState; // Sasuke
+    state = { ...state, activeTeamIds: ['h_sec_aether', 'h_sec_nyx', 'h_obsidian'] };
+
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    // Give enemy massive HP so we can test all combos cleanly
+    battle.enemies[0] = { ...battle.enemies[0], maxHp: 50000, hp: 50000 };
+    battle.selectedEnemyId = battle.enemies[0].id;
+
+    // 1. Gojo S1 grants Invincible (1T) + Stack x1
+    battle = {
+      ...battle,
+      phase: 'player_turn',
+      activeAllyId: 'ally_h_sec_aether',
+      allies: battle.allies.map((a) => ({ ...a, mp: 100, ult: 100 })),
+    };
+    battle = executeAllySkill(battle, HERO_MAP.h_sec_aether.skills[0].id, () => 0.5);
+    const gojoAfterS1 = battle.allies.find((a) => a.heroId === 'h_sec_aether')!;
+    expect(gojoAfterS1.heroStacks).toBe(1);
+    expect(gojoAfterS1.invincibleTurns).toBe(1);
+
+    // 2. Itachi S2 applies Burn (3T) + DEF Break (2T), then Itachi ULT detonates Burn immediately!
+    battle = { ...battle, phase: 'player_turn', activeAllyId: 'ally_h_sec_nyx' };
+    battle = executeAllySkill(battle, HERO_MAP.h_sec_nyx.skills[1].id, () => 0.5);
+    expect(battle.enemies[0].burnTurns).toBe(3);
+    expect(battle.enemies[0].defBreakTurns).toBe(2);
+
+    battle = { ...battle, phase: 'player_turn', activeAllyId: 'ally_h_sec_nyx' };
+    battle = executeAllySkill(battle, HERO_MAP.h_sec_nyx.skills[3].id, () => 0.5);
+    expect(battle.enemies[0].burnTurns).toBe(0); // Detonated!
+    expect(battle.lastAction?.popups.some((p) => p.text.includes('ระเบิดสถานะ'))).toBe(true);
+
+    // 3. Sasuke S3 grants Extra Turn immediately (stays on Sasuke's turn!)
+    battle = { ...battle, phase: 'player_turn', activeAllyId: 'ally_h_obsidian' };
+    battle = executeAllySkill(battle, HERO_MAP.h_obsidian.skills[2].id, () => 0.5);
+    expect(battle.phase).toBe('player_turn');
+    expect(battle.activeAllyId).toBe('ally_h_obsidian');
+
+    // 4. Stun skips enemy turn cleanly!
+    battle = {
+      ...battle,
+      phase: 'enemy_turn',
+      activeEnemyId: battle.enemies[0].id,
+      enemies: battle.enemies.map((e, i) => (i === 0 ? { ...e, stunTurns: 1 } : e)),
+    };
+    const hpBeforeStun = battle.allies.map((a) => a.hp);
+    battle = executeNextEnemyTurn(battle, () => 0.5);
+    expect(battle.allies.map((a) => a.hp)).toEqual(hpBeforeStun);
+    expect(battle.enemies[0].stunTurns).toBe(0);
+
+    // 5. Counterattack stance retaliates when enemy hits!
+    battle = {
+      ...battle,
+      phase: 'enemy_turn',
+      activeEnemyId: battle.enemies[0].id,
+      allies: battle.allies.map((a) => ({ ...a, counterTurns: 2, invincibleTurns: 0, tauntTurns: a.heroId === 'h_sec_aether' ? 2 : 0 })),
+    };
+    const enemyHpBefore = battle.enemies[0].hp;
+    battle = executeNextEnemyTurn(battle, () => 0.5);
+    expect(battle.enemies[0].hp).toBeLessThan(enemyHpBefore);
+    expect(battle.lastAction?.popups.some((p) => p.text.includes('เคาน์เตอร์'))).toBe(true);
   });
 });

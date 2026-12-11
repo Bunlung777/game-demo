@@ -2,7 +2,7 @@ import type { HeroElement, HeroRole, Rarity, SkillDef, SkillVfxType } from '../t
 
 interface SkillSeed {
   name: string;
-  targetType: SkillDef['targetType'];
+  targetType: 'single_enemy' | 'all_enemies' | 'all_allies';
   dmg?: number;
   heal?: number;
   shield?: number;
@@ -14,36 +14,92 @@ interface SkillSeed {
   teamMp?: number;
   buffAtk?: number;
   buffCrit?: number;
+  buffSpd?: number;
+  buffCounter?: number;
+  buffTaunt?: number;
+  buffInvincible?: number;
+  cleanse?: boolean;
+  teamGauge?: number;
+  teamUlt?: number;
+  extraTurn?: boolean;
+  burn?: number;
+  bleed?: number;
+  poison?: number;
+  stun?: number;
+  defBreak?: number;
+  atkDown?: number;
+  mark?: number;
+  gaugeReduce?: number;
+  detonate?: boolean;
+  hits?: number;
+  perDebuff?: number;
+  berserk?: number;
+  hpCost?: number;
+  shieldScale?: boolean;
+  spdScale?: number;
+  gainStack?: number;
+  consumeStacks?: boolean;
+  stackLabel?: string;
+  playstyleTag?: string;
   mpCost: number;
   mpGain: number;
   ultCost: number;
   ultGain: number;
   vfx: SkillVfxType;
   color: string;
+  desc?: string;
 }
 
-function toSkillDef(id: string, s: SkillSeed): SkillDef {
+function buildAutoDesc(s: SkillSeed): string {
   const parts: string[] = [];
   if (s.dmg) {
     const scope = s.targetType === 'all_enemies' ? 'หมู่' : 'เดี่ยว';
-    parts.push(`${scope} ${Math.round(s.dmg * 100)}%`);
+    const hitStr = s.hits && s.hits > 1 ? ` ${s.hits}ฮิต` : '';
+    parts.push(`${scope}${hitStr} ${Math.round(s.dmg * 100)}%`);
   }
+  if (s.hpCost) parts.push(`สละเลือด ${Math.round(s.hpCost * 100)}%`);
+  if (s.consumeStacks) parts.push(`ผลาญสแต็ก (+28%/ชั้น)`);
+  if (s.gainStack) parts.push(`+${s.gainStack} ${s.stackLabel ?? 'สแต็ก'}`);
+  if (s.detonate) parts.push('จุดระเบิด DoT ทันที');
+  if (s.berserk) parts.push(`ยิ่งเลือดน้อยยิ่งแรง +${Math.round(s.berserk * 100)}%`);
+  if (s.perDebuff) parts.push(`+${Math.round(s.perDebuff * 100)}%/ดีบัฟ`);
+  if (s.shieldScale) parts.push('แรงตามค่าโล่');
+  if (s.spdScale) parts.push('แรงตาม SPD');
+  if (s.armorPierce) parts.push(`เจาะเกราะ ${Math.round(s.armorPierce * 100)}%`);
+  if (s.bonusCrit) parts.push(`คริ+${s.bonusCrit}%`);
+  if (s.executeBonus) parts.push('แรงเพิ่มเมื่อศัตรูเลือดต่ำ');
+  if (s.lifesteal) parts.push(`ดูดเลือด ${Math.round(s.lifesteal * 100)}%`);
+  if (s.burn) parts.push(`เผาไหม้ ${s.burn}T`);
+  if (s.bleed) parts.push(`เลือดไหล ${s.bleed}T`);
+  if (s.poison) parts.push(`พิษ ${s.poison}T`);
+  if (s.defBreak) parts.push(`เกราะแตก ${s.defBreak}T`);
+  if (s.atkDown) parts.push(`ลดATK ${s.atkDown}T`);
+  if (s.mark) parts.push(`ประทับตรา +30% (${s.mark}T)`);
+  if (s.stun) parts.push(`มึนงง ${Math.round(s.stun * 100)}%`);
+  if (s.gaugeReduce) parts.push(`ผลักเกจ -${s.gaugeReduce}%`);
+  if (s.revive) parts.push('ชุบชีวิตเพื่อน');
+  if (s.cleanse) parts.push('ล้างดีบัฟทีม');
   if (s.heal) parts.push(`ฮีล ${Math.round(s.heal * 100)}%`);
   if (s.shield) parts.push(`โล่ ${Math.round(s.shield * 100)}%`);
-  if (s.revive) parts.push('ชุบเพื่อน');
-  if (s.bonusCrit) parts.push(`คริ+${s.bonusCrit}%`);
-  if (s.armorPierce) parts.push(`เจาะเกราะ ${Math.round(s.armorPierce * 100)}%`);
-  if (s.executeBonus) parts.push('ปลิดชีพ');
-  if (s.lifesteal) parts.push(`ดูดเลือด ${Math.round(s.lifesteal * 100)}%`);
-  if (s.teamMp) parts.push(`ฟื้น ${s.teamMp} MP`);
-  if (s.buffAtk) parts.push('ATK+30%');
-  if (s.buffCrit) parts.push('CRIT+20%');
-  const tail = s.ultCost > 0 ? '(ULT)' : s.mpCost > 0 ? `(${s.mpCost} MP)` : `· +${s.mpGain} MP`;
+  if (s.teamGauge) parts.push(`ดึงเกจทีม +${s.teamGauge}%`);
+  if (s.teamUlt) parts.push(`ULTทีม +${s.teamUlt}%`);
+  if (s.teamMp) parts.push(`MPทีม +${s.teamMp}`);
+  if (s.buffInvincible) parts.push(`อมตะ ${s.buffInvincible}T`);
+  if (s.buffCounter) parts.push(`เคาน์เตอร์ ${s.buffCounter}T`);
+  if (s.buffTaunt) parts.push(`ยั่วยุ ${s.buffTaunt}T`);
+  if (s.buffSpd) parts.push(`SPD+30%`);
+  if (s.buffAtk) parts.push(`ATK+30%`);
+  if (s.buffCrit) parts.push(`CRIT+20%`);
+  if (s.extraTurn) parts.push('ได้เทิร์นเสริมทันที!');
+  if (s.mpCost === 0 && s.ultCost === 0 && s.mpGain > 0) parts.push(`+${s.mpGain} MP`);
+  return parts.join(' · ');
+}
 
+function toSkillDef(id: string, s: SkillSeed): SkillDef {
   return {
     id,
     name: s.name,
-    shortDesc: `${parts.join(' + ')} ${tail}`.trim(),
+    shortDesc: s.desc ?? buildAutoDesc(s),
     mpCost: s.mpCost,
     ultCost: s.ultCost,
     mpGain: s.mpGain,
@@ -60,6 +116,33 @@ function toSkillDef(id: string, s: SkillSeed): SkillDef {
     teamMpRestore: s.teamMp,
     buffAtkTurns: s.buffAtk,
     buffCritTurns: s.buffCrit,
+    buffSpdTurns: s.buffSpd,
+    buffCounterTurns: s.buffCounter,
+    buffTauntTurns: s.buffTaunt,
+    buffInvincibleTurns: s.buffInvincible,
+    cleanseDebuffs: s.cleanse,
+    teamGaugeBoost: s.teamGauge,
+    grantTeamUlt: s.teamUlt,
+    extraTurn: s.extraTurn,
+    applyBurnTurns: s.burn,
+    applyBleedTurns: s.bleed,
+    applyPoisonTurns: s.poison,
+    applyStunChance: s.stun,
+    applyDefBreakTurns: s.defBreak,
+    applyAtkDownTurns: s.atkDown,
+    applyMarkTurns: s.mark,
+    gaugeReduce: s.gaugeReduce,
+    detonateDots: s.detonate,
+    hitCount: s.hits,
+    bonusPerDebuff: s.perDebuff,
+    berserkScaling: s.berserk,
+    hpCostRatio: s.hpCost,
+    shieldScaling: s.shieldScale,
+    spdScaling: s.spdScale,
+    gainStack: s.gainStack,
+    consumeStacks: s.consumeStacks,
+    stackLabel: s.stackLabel,
+    playstyleTag: s.playstyleTag,
     vfxType: s.vfx,
     accentColor: s.color,
   };
@@ -75,191 +158,244 @@ function makeKit(prefix: string, seeds: [SkillSeed, SkillSeed, SkillSeed, SkillS
 }
 
 // ============================================================================
-// 1. BESPOKE 4-SKILL KITS FOR ALL 30 ICONIC ANIME HEROES!
+// 1. BESPOKE 4-SKILL KITS WITH DISTINCT PLAYSTYLES FOR ALL 30 ICONIC ANIME HEROES!
 // ============================================================================
 export const BESPOKE_HERO_SKILLS: Record<string, SkillDef[]> = {
   // ---- 5 SECRET (0.05% UR+) ----
+  // GOJO: สายคุมอาณาเขต + มุเก็นอมตะ + สะสมสแต็กไสยเวทระเบิด Hollow Purple
   h_sec_aether: makeKit('gojo', [
-    { name: 'มุเก็น: แรงผลักไร้ขีดจำกัด', targetType: 'single_enemy', dmg: 1.45, armorPierce: 0.35, mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 30, vfx: 'arcane_bolt', color: '#38bdf8' },
-    { name: 'ไสยเวทหมุนตาม: อาโอะ (Blue)', targetType: 'all_enemies', dmg: 2.35, armorPierce: 0.5, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'void_hole', color: '#38bdf8' },
-    { name: 'ไสยเวทย้อนกลับ: อากะ (Red)', targetType: 'all_enemies', dmg: 2.75, bonusCrit: 30, shield: 1.25, mpCost: 38, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'supernova', color: '#ef4444' },
-    { name: 'ไม้ตายลับ: ม่วงกลวง ฮอลโลว์เพอร์เพิล', targetType: 'all_enemies', dmg: 5.85, bonusCrit: 40, armorPierce: 0.75, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#a855f7' },
+    { name: 'มุเก็น: แรงผลักไร้ขีดจำกัด', targetType: 'single_enemy', dmg: 1.4, armorPierce: 0.35, buffInvincible: 1, gainStack: 1, stackLabel: 'ไสยเวท', playstyleTag: 'คุมสนาม + อมตะ + สแต็กนุ๊ก', mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 30, vfx: 'arcane_bolt', color: '#38bdf8' },
+    { name: 'ไสยเวทหมุนตาม: อาโอะ (Blue)', targetType: 'all_enemies', dmg: 2.25, defBreak: 2, gaugeReduce: 35, gainStack: 1, stackLabel: 'ไสยเวท', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'void_hole', color: '#38bdf8' },
+    { name: 'ไสยเวทย้อนกลับ: อากะ (Red)', targetType: 'all_enemies', dmg: 2.65, stun: 0.65, shield: 1.2, gainStack: 2, stackLabel: 'ไสยเวท', mpCost: 38, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'supernova', color: '#ef4444' },
+    { name: 'ไม้ตายลับ: ม่วงกลวง ฮอลโลว์เพอร์เพิล', targetType: 'all_enemies', dmg: 5.5, consumeStacks: true, perDebuff: 0.25, armorPierce: 0.75, bonusCrit: 40, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#a855f7' },
   ]),
+
+  // ITACHI: สายวางเพลิงทมิฬอามาเทราสึ + ประทับตรา -> จุดระเบิดด้วยดาบโทสึกะ
   h_sec_nyx: makeKit('itachi', [
-    { name: 'คาถาดาวกระจายอีกาเงา', targetType: 'single_enemy', dmg: 1.45, bonusCrit: 25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'shadow_stab', color: '#ef4444' },
-    { name: 'เพลิงทมิฬ อามาเทราสึ', targetType: 'single_enemy', dmg: 3.1, bonusCrit: 35, armorPierce: 0.65, executeBonus: 0.5, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'fire_rain', color: '#dc2626' },
-    { name: 'อ่านจันทรา ซึคุโยมิ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, shield: 1.3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#c084fc' },
-    { name: 'ไม้ตายลับ: ดาบโทสึกะ สุซาโนะโอ', targetType: 'single_enemy', dmg: 7.2, bonusCrit: 50, armorPierce: 0.75, lifesteal: 0.35, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ff4d4d' },
+    { name: 'คาถาดาวกระจายอีกาเงา', targetType: 'single_enemy', dmg: 1.4, hits: 3, mark: 2, bonusCrit: 20, playstyleTag: 'วางไฟอามาเทราสึ + จุดระเบิด', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'shadow_stab', color: '#ef4444' },
+    { name: 'เพลิงทมิฬ อามาเทราสึ', targetType: 'single_enemy', dmg: 2.85, burn: 3, defBreak: 2, armorPierce: 0.6, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'fire_rain', color: '#dc2626' },
+    { name: 'อ่านจันทรา ซึคุโยมิ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, cleanse: true, buffInvincible: 1, shield: 1.25, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#c084fc' },
+    { name: 'ไม้ตายลับ: ดาบโทสึกะ สุซาโนะโอ', targetType: 'single_enemy', dmg: 6.4, detonate: true, perDebuff: 0.3, armorPierce: 0.75, lifesteal: 0.35, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ff4d4d' },
   ]),
+
+  // NARUTO: สายรัวร่างแยก + แบตเตอรี่เติมเกจ/ULT ทีม + ผลาญจักระเก้าหาง
   h_sec_ignis: makeKit('naruto', [
-    { name: 'กระสุนวงจักร (Rasengan)', targetType: 'single_enemy', dmg: 1.45, armorPierce: 0.3, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'pierce', color: '#38bdf8' },
-    { name: 'แยกเงาพันร่างรุมทะลวง', targetType: 'all_enemies', dmg: 2.35, bonusCrit: 25, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'slash', color: '#f97316' },
-    { name: 'ดาวกระจายวงจักรเก้าหาง', targetType: 'all_enemies', dmg: 2.75, armorPierce: 0.55, lifesteal: 0.25, mpCost: 38, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'dragon_breath', color: '#fb923c' },
-    { name: 'ไม้ตายลับ: บาเรียน ราเซ็นชูริเคน', targetType: 'all_enemies', dmg: 5.9, bonusCrit: 40, armorPierce: 0.7, lifesteal: 0.3, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ff6b1a' },
+    { name: 'กระสุนวงจักร (Rasengan)', targetType: 'single_enemy', dmg: 1.4, defBreak: 2, gainStack: 1, stackLabel: 'จักระเก้าหาง', playstyleTag: 'รัวฮิต + เร่งเกจทีม + สแต็ก', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'pierce', color: '#38bdf8' },
+    { name: 'แยกเงาพันร่างรุมทะลวง', targetType: 'all_enemies', dmg: 2.25, hits: 4, teamGauge: 20, gainStack: 1, stackLabel: 'จักระเก้าหาง', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'slash', color: '#f97316' },
+    { name: 'ดาวกระจายวงจักรเก้าหาง', targetType: 'all_enemies', dmg: 2.6, armorPierce: 0.55, teamUlt: 18, lifesteal: 0.25, gainStack: 2, stackLabel: 'จักระเก้าหาง', mpCost: 38, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'dragon_breath', color: '#fb923c' },
+    { name: 'ไม้ตายลับ: บาเรียน ราเซ็นชูริเคน', targetType: 'all_enemies', dmg: 5.5, consumeStacks: true, gaugeReduce: 40, atkDown: 2, armorPierce: 0.7, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ff6b1a' },
   ]),
+
+  // LUFFY GEAR 5: สายป่วนเทิร์น + สตันสายฟ้า + กลองนิกะดึงเกจทั้งทีม
   h_sec_glacia: makeKit('luffy', [
-    { name: 'หมัดยางยืด เจ็ตพิสทอล', targetType: 'single_enemy', dmg: 1.45, bonusCrit: 20, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ffd166' },
-    { name: 'เกียร์ 5: จับสายฟ้าฟาดพิภพ', targetType: 'all_enemies', dmg: 2.45, bonusCrit: 30, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'thunder', color: '#fde047' },
-    { name: 'กลองแห่งการปลดปล่อย นิกะ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, heal: 1.45, teamMp: 22, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'buff', color: '#ffffff' },
-    { name: 'ไม้ตายลับ: บาจแรงกัน หมัดเทพสุริยัน', targetType: 'all_enemies', dmg: 6.0, bonusCrit: 45, armorPierce: 0.72, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
+    { name: 'หมัดยางยืด เจ็ตพิสทอล', targetType: 'single_enemy', dmg: 1.4, hits: 3, gainStack: 1, stackLabel: 'จังหวะนิกะ', playstyleTag: 'ป่วนเทิร์น + สตัน + เร่งทีม', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ffd166' },
+    { name: 'เกียร์ 5: จับสายฟ้าฟาดพิภพ', targetType: 'all_enemies', dmg: 2.35, stun: 0.7, gaugeReduce: 30, gainStack: 2, stackLabel: 'จังหวะนิกะ', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'thunder', color: '#fde047' },
+    { name: 'กลองแห่งการปลดปล่อย นิกะ', targetType: 'all_allies', teamGauge: 35, cleanse: true, buffSpd: 3, buffAtk: 3, buffCrit: 3, heal: 1.35, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'buff', color: '#ffffff' },
+    { name: 'ไม้ตายลับ: บาจแรงกัน หมัดเทพสุริยัน', targetType: 'all_enemies', dmg: 5.65, consumeStacks: true, defBreak: 2, stun: 0.85, armorPierce: 0.72, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
   ]),
+
+  // ICHIGO: สายแลกเลือดคลั่ง (Berserk) + เทิร์นเสริม + ยิ่งเลือดน้อยยิ่งแรง
   h_sec_zeus: makeKit('ichigo', [
-    { name: 'เก็ทสึกะ เท็นโช คลื่นจันทรา', targetType: 'single_enemy', dmg: 1.5, bonusCrit: 25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ef4444' },
-    { name: 'เท็นสะ ซันเงสึ ฟันพริบตา', targetType: 'single_enemy', dmg: 2.95, armorPierce: 0.65, bonusCrit: 35, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'pierce', color: '#ff2e63' },
-    { name: 'ซีโร่ทมิฬ แห่งฮอลโลว์สมบูรณ์', targetType: 'all_enemies', dmg: 2.65, lifesteal: 0.3, armorPierce: 0.5, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'void_hole', color: '#dc2626' },
-    { name: 'ไม้ตายลับ: มุเก็ทสึ จันทราดับสูญ', targetType: 'all_enemies', dmg: 6.1, bonusCrit: 45, armorPierce: 0.75, lifesteal: 0.3, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ff2e63' },
+    { name: 'เก็ทสึกะ เท็นโช คลื่นจันทรา', targetType: 'single_enemy', dmg: 1.45, bleed: 2, gainStack: 1, stackLabel: 'พลังฮอลโลว์', playstyleTag: 'แลกเลือดคลั่ง + เทิร์นเสริม', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ef4444' },
+    { name: 'เท็นสะ ซันเงสึ ฟันพริบตา', targetType: 'single_enemy', dmg: 2.55, spdScale: 1.8, extraTurn: true, gainStack: 1, stackLabel: 'พลังฮอลโลว์', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'pierce', color: '#ff2e63' },
+    { name: 'ซีโร่ทมิฬ แห่งฮอลโลว์สมบูรณ์', targetType: 'all_enemies', dmg: 2.6, hpCost: 0.12, berserk: 0.9, lifesteal: 0.35, gainStack: 2, stackLabel: 'พลังฮอลโลว์', mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 38, vfx: 'void_hole', color: '#dc2626' },
+    { name: 'ไม้ตายลับ: มุเก็ทสึ จันทราดับสูญ', targetType: 'all_enemies', dmg: 5.75, hpCost: 0.15, consumeStacks: true, berserk: 1.1, armorPierce: 0.8, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ff2e63' },
   ]),
 
   // ---- 3 CORE MYTHIC (Zoro, Tanjiro, Sasuke) ----
+  // ZORO: สายเลือดไหล + ตั้งท่าเคาน์เตอร์ฮาคิเอ็นมะ + เก้าดาบรัว 5 ฮิตจุดระเบิด
   h_chronos: makeKit('zoro', [
-    { name: 'วิชาสามดาบ: โอนิกิริ', targetType: 'single_enemy', dmg: 1.45, bonusCrit: 25, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 32, vfx: 'slash', color: '#4ade80' },
-    { name: 'พายุมังกรสามดาบ ทัตสึมากิ', targetType: 'all_enemies', dmg: 2.25, armorPierce: 0.5, bonusCrit: 20, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#22c55e' },
-    { name: 'ปลุกฮาคิราชันย์ ดาบเอ็นมะ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, teamMp: 28, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#4ade80' },
-    { name: 'ไม้ตายเทพ: เก้าดาบอาชูร่า สะบั้นนรก', targetType: 'all_enemies', dmg: 4.95, bonusCrit: 40, armorPierce: 0.68, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#22c55e' },
+    { name: 'วิชาสามดาบ: โอนิกิริ', targetType: 'single_enemy', dmg: 1.4, bleed: 2, gainStack: 1, stackLabel: 'ฮาคิราชันย์', playstyleTag: 'เลือดไหล + เคาน์เตอร์ + รัวฮิต', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 32, vfx: 'slash', color: '#4ade80' },
+    { name: 'พายุมังกรสามดาบ ทัตสึมากิ', targetType: 'all_enemies', dmg: 2.15, hits: 3, defBreak: 2, gainStack: 1, stackLabel: 'ฮาคิราชันย์', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#22c55e' },
+    { name: 'ปลุกฮาคิราชันย์ ดาบเอ็นมะ', targetType: 'all_allies', buffCounter: 2, buffAtk: 3, buffCrit: 3, teamMp: 24, gainStack: 2, stackLabel: 'ฮาคิราชันย์', mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#4ade80' },
+    { name: 'ไม้ตายเทพ: เก้าดาบอาชูร่า สะบั้นนรก', targetType: 'all_enemies', dmg: 4.75, hits: 5, consumeStacks: true, detonate: true, armorPierce: 0.68, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#22c55e' },
   ]),
+
+  // TANJIRO: สลับปราณวารี (เจาะเกราะ/ฮีล) <-> ปราณตะวัน (เผาไหม้/จุดระเบิด)
   h_phoenixia: makeKit('tanjiro', [
-    { name: 'ปราณวารี: กงล้อวารี', targetType: 'single_enemy', dmg: 1.4, heal: 0.45, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#38bdf8' },
-    { name: 'ฮิโนคามิ: วงล้อเพลิงตะวัน', targetType: 'all_enemies', dmg: 2.3, bonusCrit: 25, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'fire_rain', color: '#ff7b3b' },
-    { name: 'เปลวใจนักล่าอสูรฟื้นพลัง', targetType: 'all_allies', heal: 2.2, revive: true, buffAtk: 3, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'heal', color: '#ffd166' },
-    { name: 'ไม้ตายเทพ: ฮิโนคามิ คางุระ สิบสามท่า', targetType: 'all_enemies', dmg: 4.85, bonusCrit: 35, armorPierce: 0.6, heal: 1.5, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#ff5733' },
+    { name: 'ปราณวารี: กงล้อวารี', targetType: 'single_enemy', dmg: 1.35, defBreak: 2, heal: 0.45, gainStack: 1, stackLabel: 'ปราณตะวัน', playstyleTag: 'สลับปราณ + เผาไหม้ + ชุบทีม', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#38bdf8' },
+    { name: 'ฮิโนคามิ: วงล้อเพลิงตะวัน', targetType: 'all_enemies', dmg: 2.2, burn: 3, gainStack: 2, stackLabel: 'ปราณตะวัน', mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'fire_rain', color: '#ff7b3b' },
+    { name: 'เปลวใจนักล่าอสูรฟื้นพลัง', targetType: 'all_allies', revive: true, cleanse: true, heal: 2.1, buffAtk: 3, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'heal', color: '#ffd166' },
+    { name: 'ไม้ตายเทพ: ฮิโนคามิ คางุระ สิบสามท่า', targetType: 'all_enemies', dmg: 4.65, hits: 4, detonate: true, consumeStacks: true, heal: 1.35, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#ff5733' },
   ]),
+
+  // SASUKE: วาร์ปสลับมิติได้เทิร์นเสริม + วางไฟ/ตรา -> ปิดด้วยลูกศรอินทราสตัน
   h_obsidian: makeKit('sasuke', [
-    { name: 'พันปักษา (Chidori)', targetType: 'single_enemy', dmg: 1.5, bonusCrit: 25, armorPierce: 0.35, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 32, vfx: 'thunder', color: '#c084fc' },
-    { name: 'ดาบสายฟ้าคุซานางิ เพลิงทมิฬ', targetType: 'all_enemies', dmg: 2.4, armorPierce: 0.55, lifesteal: 0.25, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'void_hole', color: '#a855f7' },
-    { name: 'เนตรสังสาระ อะเมโนะเทจิคาระ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, shield: 1.35, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#c084fc' },
-    { name: 'ไม้ตายเทพ: ลูกศรแห่งอินทรา สุซาโนะโอ', targetType: 'all_enemies', dmg: 5.15, bonusCrit: 40, armorPierce: 0.7, lifesteal: 0.3, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'thunder', color: '#a855f7' },
+    { name: 'พันปักษา (Chidori)', targetType: 'single_enemy', dmg: 1.45, spdScale: 1.5, defBreak: 2, playstyleTag: 'เทิร์นเสริม + สตัน + ตีตามดีบัฟ', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 32, vfx: 'thunder', color: '#c084fc' },
+    { name: 'ดาบสายฟ้าคุซานางิ เพลิงทมิฬ', targetType: 'all_enemies', dmg: 2.25, burn: 2, mark: 2, lifesteal: 0.25, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'void_hole', color: '#a855f7' },
+    { name: 'เนตรสังสาระ อะเมโนะเทจิคาระ', targetType: 'all_allies', extraTurn: true, buffAtk: 3, buffCrit: 3, buffSpd: 3, shield: 1.2, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#c084fc' },
+    { name: 'ไม้ตายเทพ: ลูกศรแห่งอินทรา สุซาโนะโอ', targetType: 'all_enemies', dmg: 4.9, stun: 0.8, perDebuff: 0.3, armorPierce: 0.7, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'thunder', color: '#a855f7' },
   ]),
 
   // ---- 6 EXPANSION MYTHIC ----
+  // SABER: แทงก์ยั่วยุ + อมตะอวาลอน + ตีแรงตามค่าโล่
   h_myth_valkyria: makeKit('saber', [
-    { name: 'ดาบสายลมล่องหน (Invisible Air)', targetType: 'single_enemy', dmg: 1.35, armorPierce: 0.3, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#67e8f9' },
-    { name: 'เกราะศักดิ์สิทธิ์ อวาลอน', targetType: 'all_allies', shield: 1.85, heal: 0.9, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#ffd166' },
-    { name: 'สไตรค์แอร์ วายุทลายทัพ', targetType: 'all_enemies', dmg: 2.2, armorPierce: 0.5, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'judgment', color: '#facc15' },
-    { name: 'ไม้ตายเทพ: เอ็กซ์คาลิเบอร์ แสงชัยชนะ', targetType: 'all_enemies', dmg: 4.8, shield: 1.65, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
+    { name: 'ดาบสายลมล่องหน (Invisible Air)', targetType: 'single_enemy', dmg: 1.35, atkDown: 2, buffTaunt: 2, playstyleTag: 'ยั่วยุ + อมตะ + ตีตามโล่', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#67e8f9' },
+    { name: 'เกราะศักดิ์สิทธิ์ อวาลอน', targetType: 'all_allies', shield: 1.9, buffInvincible: 1, cleanse: true, heal: 0.85, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#ffd166' },
+    { name: 'สไตรค์แอร์ วายุทลายทัพ', targetType: 'all_enemies', dmg: 2.1, shieldScale: true, gaugeReduce: 35, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'judgment', color: '#facc15' },
+    { name: 'ไม้ตายเทพ: เอ็กซ์คาลิเบอร์ แสงชัยชนะ', targetType: 'all_enemies', dmg: 4.55, shieldScale: true, shield: 1.65, defBreak: 2, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
   ]),
+
+  // SUKUNA: วางเลือดไหล+เผาไหม้ -> เฉือนตามดีบัฟ -> กางอาณาเขต 5 ฮิตจุดระเบิดทั้งหมด
   h_myth_crimson: makeKit('sukuna', [
-    { name: 'ฟันแยก ไค (Dismantle)', targetType: 'single_enemy', dmg: 1.45, bonusCrit: 25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ef4444' },
-    { name: 'เฉือนละเอียด ฮาจิ (Cleave)', targetType: 'single_enemy', dmg: 2.85, armorPierce: 0.65, executeBonus: 0.45, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'assassinate', color: '#dc2626' },
-    { name: 'ศรเพลิง ฟูกะ (Fuga)', targetType: 'all_enemies', dmg: 2.45, bonusCrit: 25, lifesteal: 0.25, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'dragon_breath', color: '#f97316' },
-    { name: 'ไม้ตายเทพ: อารามสงฆ์ซ่อนมาร', targetType: 'all_enemies', dmg: 5.1, bonusCrit: 40, armorPierce: 0.7, lifesteal: 0.25, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ef4444' },
+    { name: 'ฟันแยก ไค (Dismantle)', targetType: 'single_enemy', dmg: 1.4, hits: 2, bleed: 2, playstyleTag: 'เลือดไหล + ไฟ + จุดระเบิดหมู่', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#ef4444' },
+    { name: 'เฉือนละเอียด ฮาจิ (Cleave)', targetType: 'single_enemy', dmg: 2.6, perDebuff: 0.35, executeBonus: 0.45, armorPierce: 0.65, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'assassinate', color: '#dc2626' },
+    { name: 'ศรเพลิง ฟูกะ (Fuga)', targetType: 'all_enemies', dmg: 2.35, burn: 3, defBreak: 2, lifesteal: 0.25, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'dragon_breath', color: '#f97316' },
+    { name: 'ไม้ตายเทพ: อารามสงฆ์ซ่อนมาร', targetType: 'all_enemies', dmg: 4.85, hits: 5, detonate: true, bleed: 2, armorPierce: 0.7, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ef4444' },
   ]),
+
+  // RIMURU: ราฟาเอลดึงเกจทั้งทีม +40% ล้างดีบัฟ + เบลเซบับดูดเลือดลดเกจ + เมกิดโด 4 ฮิต
   h_myth_borealis: makeKit('rimuru', [
-    { name: 'คมน้ำ วอเตอร์เบลด', targetType: 'single_enemy', dmg: 1.35, mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#38bdf8' },
-    { name: 'กลืนกิน เบลเซบับ', targetType: 'all_enemies', dmg: 2.15, lifesteal: 0.35, armorPierce: 0.45, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#67e8f9' },
-    { name: 'ราชาปัญญา ราฟาเอล เสริมทัพ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, teamMp: 30, shield: 1.1, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#38bdf8' },
-    { name: 'ไม้ตายเทพ: เมกิดโด พิพากษาเทพแสง', targetType: 'all_enemies', dmg: 4.9, bonusCrit: 35, armorPierce: 0.68, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#67e8f9' },
+    { name: 'คมน้ำ วอเตอร์เบลด', targetType: 'single_enemy', dmg: 1.35, defBreak: 2, gainStack: 1, stackLabel: 'ปัญญาราฟาเอล', playstyleTag: 'เร่งเกจทีม + ล้างดีบัฟ + รัวฮิต', mpCost: 0, mpGain: 32, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#38bdf8' },
+    { name: 'กลืนกิน เบลเซบับ', targetType: 'all_enemies', dmg: 2.05, lifesteal: 0.4, atkDown: 2, gaugeReduce: 25, gainStack: 1, stackLabel: 'ปัญญาราฟาเอล', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#67e8f9' },
+    { name: 'ราชาปัญญา ราฟาเอล เสริมทัพ', targetType: 'all_allies', teamGauge: 40, cleanse: true, buffSpd: 3, buffAtk: 3, teamMp: 30, gainStack: 2, stackLabel: 'ปัญญาราฟาเอล', mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#38bdf8' },
+    { name: 'ไม้ตายเทพ: เมกิดโด พิพากษาเทพแสง', targetType: 'all_enemies', dmg: 4.65, hits: 4, consumeStacks: true, armorPierce: 0.7, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#67e8f9' },
   ]),
+
+  // KIRITO: สลับดาบคู่ได้เทิร์นเสริม + แรงตาม SPD + สตาร์เบิร์สต์สตรีม 6 ฮิต!
   h_myth_zephyrus: makeKit('kirito', [
-    { name: 'วอร์ปาล สไตรค์ ดาบดำ', targetType: 'single_enemy', dmg: 1.4, bonusCrit: 25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'shadow_stab', color: '#38bdf8' },
-    { name: 'โซนิคลีป สลับดาบคู่', targetType: 'single_enemy', dmg: 2.75, bonusCrit: 35, armorPierce: 0.6, executeBonus: 0.45, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'assassinate', color: '#67e8f9' },
-    { name: 'สกิลดับเบิลวีลด์ เร่งสมาธิ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#38bdf8' },
-    { name: 'ไม้ตายเทพ: สตาร์เบิร์สต์ สตรีม 16 คอมโบ', targetType: 'single_enemy', dmg: 6.2, bonusCrit: 50, armorPierce: 0.72, lifesteal: 0.3, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
+    { name: 'วอร์ปาล สไตรค์ ดาบดำ', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.6, gainStack: 1, stackLabel: 'คอมโบดาบคู่', playstyleTag: 'เทิร์นเสริม + แรงตามSPD + 6ฮิต', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'shadow_stab', color: '#38bdf8' },
+    { name: 'โซนิคลีป สลับดาบคู่', targetType: 'single_enemy', dmg: 2.55, hits: 2, mark: 2, executeBonus: 0.45, gainStack: 1, stackLabel: 'คอมโบดาบคู่', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'assassinate', color: '#67e8f9' },
+    { name: 'สกิลดับเบิลวีลด์ เร่งสมาธิ', targetType: 'all_allies', extraTurn: true, buffSpd: 3, buffCrit: 3, buffAtk: 3, gainStack: 2, stackLabel: 'คอมโบดาบคู่', mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'buff', color: '#38bdf8' },
+    { name: 'ไม้ตายเทพ: สตาร์เบิร์สต์ สตรีม 16 คอมโบ', targetType: 'single_enemy', dmg: 5.8, hits: 6, spdScale: 2.2, consumeStacks: true, armorPierce: 0.72, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
   ]),
+
+  // ESCANOR: สะสมพลังเที่ยงวันอย่างไว + อมตะเคาน์เตอร์เดอะวัน + จุดระเบิดไฟสุริยัน
   h_myth_solarius: makeKit('escanor', [
-    { name: 'ขวานสุริยัน ริตต้าผ่าศึก', targetType: 'single_enemy', dmg: 1.45, bonusCrit: 20, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#fbbf24' },
-    { name: 'ครูเอลซัน ดวงอาทิตย์โหดเหี้ยม', targetType: 'all_enemies', dmg: 2.35, armorPierce: 0.55, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'supernova', color: '#f97316' },
-    { name: 'อัตตาเที่ยงวัน เดอะวัน', targetType: 'all_allies', buffAtk: 3, shield: 1.5, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#ffd166' },
-    { name: 'ไม้ตายเทพ: เดอะวัน ซุปเปอร์สแลช', targetType: 'all_enemies', dmg: 5.05, bonusCrit: 40, armorPierce: 0.68, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ffd166' },
+    { name: 'ขวานสุริยัน ริตต้าผ่าศึก', targetType: 'single_enemy', dmg: 1.45, burn: 2, gainStack: 2, stackLabel: 'เที่ยงวัน', playstyleTag: 'สะสมแต้มไว + อมตะ + ระเบิดไฟ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#fbbf24' },
+    { name: 'ครูเอลซัน ดวงอาทิตย์โหดเหี้ยม', targetType: 'all_enemies', dmg: 2.25, burn: 3, defBreak: 2, armorPierce: 0.5, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'supernova', color: '#f97316' },
+    { name: 'อัตตาเที่ยงวัน เดอะวัน', targetType: 'all_allies', buffInvincible: 1, buffCounter: 2, buffAtk: 3, shield: 1.45, gainStack: 2, stackLabel: 'เที่ยงวัน', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#ffd166' },
+    { name: 'ไม้ตายเทพ: เดอะวัน ซุปเปอร์สแลช', targetType: 'all_enemies', dmg: 4.75, consumeStacks: true, detonate: true, armorPierce: 0.68, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ffd166' },
   ]),
+
+  // GUTS: เบอร์เซิร์กเกอร์สละเลือดยิ่งใกล้ตายยิ่งตีแรง + เคาน์เตอร์ + จุดระเบิดเลือดไหล
   h_myth_morpheus: makeKit('guts', [
-    { name: 'ฟาดดาบยักษ์ ดราก้อนสเลเยอร์', targetType: 'single_enemy', dmg: 1.5, armorPierce: 0.35, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#dc2626' },
-    { name: 'ปืนใหญ่แขนซ้ายระเบิดเกราะ', targetType: 'single_enemy', dmg: 2.7, armorPierce: 0.68, bonusCrit: 30, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'pierce', color: '#f97316' },
-    { name: 'ปลดผนึกเกราะนักรบคลั่ง', targetType: 'all_enemies', dmg: 2.25, lifesteal: 0.35, bonusCrit: 25, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'blade_dance', color: '#ef4444' },
-    { name: 'ไม้ตายเทพ: สะบั้นอเวจี เบอร์เซิร์กเกอร์', targetType: 'all_enemies', dmg: 5.1, bonusCrit: 45, armorPierce: 0.72, lifesteal: 0.3, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#dc2626' },
+    { name: 'ฟาดดาบยักษ์ ดราก้อนสเลเยอร์', targetType: 'single_enemy', dmg: 1.45, bleed: 2, berserk: 0.7, playstyleTag: 'สละเลือดยิ่งเจ็บยิ่งแรง + สวนกลับ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 30, vfx: 'slash', color: '#dc2626' },
+    { name: 'ปืนใหญ่แขนซ้ายระเบิดเกราะ', targetType: 'single_enemy', dmg: 2.55, stun: 0.65, defBreak: 2, armorPierce: 0.68, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'pierce', color: '#f97316' },
+    { name: 'ปลดผนึกเกราะนักรบคลั่ง', targetType: 'all_enemies', dmg: 2.2, hpCost: 0.14, berserk: 1.0, buffCounter: 2, lifesteal: 0.4, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 36, vfx: 'blade_dance', color: '#ef4444' },
+    { name: 'ไม้ตายเทพ: สะบั้นอเวจี เบอร์เซิร์กเกอร์', targetType: 'all_enemies', dmg: 4.85, hpCost: 0.12, berserk: 1.25, detonate: true, armorPierce: 0.72, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#dc2626' },
   ]),
 
   // ---- 3 CORE LEGENDARY (Vegeta, Killua, Asuna) ----
+  // VEGETA ULTRA EGO: แทงก์ยั่วยุรับดาเมจยิ่งเจ็บยิ่งแรง + เคาน์เตอร์ + ไฟนอลแฟลชฮาไค
   h_drago: makeKit('vegeta', [
-    { name: 'ปืนใหญ่กาลิค (Galick Gun)', targetType: 'single_enemy', dmg: 1.35, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#a855f7' },
-    { name: 'จิตวิญญาณอัตนิยม อัลตร้าอีโก้', targetType: 'all_allies', shield: 1.9, buffAtk: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#c084fc' },
-    { name: 'บิ๊กแบง แอตแทค ระเบิดพลัง', targetType: 'all_enemies', dmg: 2.0, armorPierce: 0.45, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'supernova', color: '#9333ea' },
-    { name: 'ไม้ตายตำนาน: ไฟนอลแฟลช ฮาไค', targetType: 'all_enemies', dmg: 3.95, shield: 1.4, armorPierce: 0.55, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#c084fc' },
+    { name: 'ปืนใหญ่กาลิค (Galick Gun)', targetType: 'single_enemy', dmg: 1.35, defBreak: 2, gainStack: 1, stackLabel: 'อัตนิยม', playstyleTag: 'ยั่วยุ + เคาน์เตอร์ + ยิ่งเจ็บยิ่งแรง', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#a855f7' },
+    { name: 'จิตวิญญาณอัตนิยม อัลตร้าอีโก้', targetType: 'all_allies', buffTaunt: 2, buffCounter: 2, shield: 1.85, buffAtk: 3, gainStack: 2, stackLabel: 'อัตนิยม', mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#c084fc' },
+    { name: 'บิ๊กแบง แอตแทค ระเบิดพลัง', targetType: 'all_enemies', dmg: 1.95, berserk: 0.85, shieldScale: true, armorPierce: 0.45, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'supernova', color: '#9333ea' },
+    { name: 'ไม้ตายตำนาน: ไฟนอลแฟลช ฮาไค', targetType: 'all_enemies', dmg: 3.75, consumeStacks: true, berserk: 0.9, defBreak: 2, shield: 1.3, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#c084fc' },
   ]),
+
+  // KILLUA: สายฟ้าก็อดสปีด แรงตาม SPD + สตันล็อก + ไม้ตายได้เทิร์นเสริมทันที!
   h_noctis: makeKit('killua', [
-    { name: 'กรงเล็บนักฆ่าโซลดิ๊ก', targetType: 'single_enemy', dmg: 1.35, bonusCrit: 20, lifesteal: 0.25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#38bdf8' },
-    { name: 'ฝ่ามืออัสนี ไลท์นิ่งปาล์ม', targetType: 'single_enemy', dmg: 2.6, bonusCrit: 35, executeBonus: 0.5, armorPierce: 0.55, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'thunder', color: '#67e8f9' },
-    { name: 'สายฟ้าฟาด นารุคามิ', targetType: 'all_enemies', dmg: 1.95, bonusCrit: 25, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'thunder', color: '#38bdf8' },
-    { name: 'ไม้ตายตำนาน: คามุรุ ก๊อดสปีด', targetType: 'single_enemy', dmg: 4.75, bonusCrit: 48, armorPierce: 0.7, lifesteal: 0.35, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'thunder', color: '#67e8f9' },
+    { name: 'กรงเล็บนักฆ่าโซลดิ๊ก', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.6, bleed: 2, lifesteal: 0.25, playstyleTag: 'สายฟ้าSPD + สตัน + เทิร์นเสริม', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#38bdf8' },
+    { name: 'ฝ่ามืออัสนี ไลท์นิ่งปาล์ม', targetType: 'single_enemy', dmg: 2.45, stun: 0.75, gaugeReduce: 30, executeBonus: 0.5, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'thunder', color: '#67e8f9' },
+    { name: 'สายฟ้าฟาด นารุคามิ', targetType: 'all_enemies', dmg: 1.9, stun: 0.55, defBreak: 2, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'thunder', color: '#38bdf8' },
+    { name: 'ไม้ตายตำนาน: คามุรุ ก๊อดสปีด', targetType: 'single_enemy', dmg: 4.4, hits: 4, spdScale: 2.2, buffSpd: 3, extraTurn: true, armorPierce: 0.7, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'thunder', color: '#67e8f9' },
   ]),
+
+  // ASUNA: สายรัวกระบี่แสง + ดึงเกจทั้งทีม + ล้างดีบัฟ
   h_aurora: makeKit('asuna', [
-    { name: 'แทงตรง ลิเนียร์ (Linear)', targetType: 'single_enemy', dmg: 1.35, armorPierce: 0.35, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'pierce', color: '#ffd166' },
-    { name: 'เสียงเชียร์อัศวินโลหิต', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, heal: 1.25, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#ef4444' },
-    { name: 'สตาร์สแปลช แปดกระบวนท่า', targetType: 'all_enemies', dmg: 2.05, armorPierce: 0.45, bonusCrit: 20, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blade_dance', color: '#ffd166' },
-    { name: 'ไม้ตายตำนาน: มาเธอร์ส โรซาริโอ', targetType: 'all_enemies', dmg: 3.95, armorPierce: 0.58, buffAtk: 3, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
+    { name: 'แทงตรง ลิเนียร์ (Linear)', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.4, defBreak: 2, playstyleTag: 'รัวฮิตเร็ว + ดึงเกจ + ล้างดีบัฟ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'pierce', color: '#ffd166' },
+    { name: 'เสียงเชียร์อัศวินโลหิต', targetType: 'all_allies', teamGauge: 30, cleanse: true, buffSpd: 3, buffAtk: 3, buffCrit: 3, heal: 1.2, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#ef4444' },
+    { name: 'สตาร์สแปลช แปดกระบวนท่า', targetType: 'all_enemies', dmg: 2.0, hits: 4, mark: 2, armorPierce: 0.45, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blade_dance', color: '#ffd166' },
+    { name: 'ไม้ตายตำนาน: มาเธอร์ส โรซาริโอ', targetType: 'all_enemies', dmg: 3.85, hits: 5, teamGauge: 25, armorPierce: 0.58, buffAtk: 3, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
   ]),
 
   // ---- 12 EXPANSION LEGENDARY ----
+  // NEZUKO: ฮีลล้างดีบัฟ + เติม ULT ทีม + ไม้ตายชุบชีวิต+อมตะ
   h_leg_kagura: makeKit('nezuko', [
-    { name: 'ลูกเตะอสูรโลหิต', targetType: 'single_enemy', dmg: 1.25, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'fire_rain', color: '#fb7185' },
-    { name: 'เพลิงโลหิตชำระล้าง', targetType: 'all_allies', heal: 1.85, shield: 1.1, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#f472b6' },
-    { name: 'สายเลือดอสูรปลุกใจทีม', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, teamMp: 24, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#fb7185' },
-    { name: 'ไม้ตายตำนาน: มนต์อสูรโลหิต ระเบิดเพลิง', targetType: 'all_allies', heal: 2.8, shield: 1.5, revive: true, buffAtk: 3, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#ff4d8d' },
+    { name: 'ลูกเตะอสูรโลหิต', targetType: 'single_enemy', dmg: 1.25, burn: 2, playstyleTag: 'ล้างดีบัฟ + เติมULTทีม + อมตะ', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'fire_rain', color: '#fb7185' },
+    { name: 'เพลิงโลหิตชำระล้าง', targetType: 'all_allies', cleanse: true, heal: 1.85, shield: 1.1, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#f472b6' },
+    { name: 'สายเลือดอสูรปลุกใจทีม', targetType: 'all_allies', teamUlt: 22, teamMp: 24, buffAtk: 3, buffCrit: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#fb7185' },
+    { name: 'ไม้ตายตำนาน: มนต์อสูรโลหิต ระเบิดเพลิง', targetType: 'all_allies', revive: true, cleanse: true, heal: 2.75, shield: 1.45, buffInvincible: 1, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#ff4d8d' },
   ]),
+
+  // GIYU: สายตั้งรับนิ่งสงบ Dead Calm (อมตะ + เคาน์เตอร์) + ผลักเกจศัตรู
   h_leg_ryoma: makeKit('giyu', [
-    { name: 'ปราณวารีที่ 1: ผิวน้ำสงบ', targetType: 'single_enemy', dmg: 1.3, bonusCrit: 20, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#38bdf8' },
-    { name: 'ปราณวารีที่ 10: มังกรพลิกผัน', targetType: 'single_enemy', dmg: 2.55, armorPierce: 0.58, executeBonus: 0.4, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blizzard', color: '#67e8f9' },
-    { name: 'ปราณวารีที่ 11: นิ่งสงบ (Dead Calm)', targetType: 'all_allies', shield: 1.65, buffCrit: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#38bdf8' },
-    { name: 'ไม้ตายตำนาน: คลื่นวารีเสาหลักพิฆาต', targetType: 'single_enemy', dmg: 4.85, bonusCrit: 45, armorPierce: 0.7, lifesteal: 0.3, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
+    { name: 'ปราณวารีที่ 1: ผิวน้ำสงบ', targetType: 'single_enemy', dmg: 1.3, atkDown: 2, gaugeReduce: 20, playstyleTag: 'อมตะ + เคาน์เตอร์ + ผลักเกจ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#38bdf8' },
+    { name: 'ปราณวารีที่ 10: มังกรพลิกผัน', targetType: 'single_enemy', dmg: 2.45, hits: 3, armorPierce: 0.58, executeBonus: 0.4, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blizzard', color: '#67e8f9' },
+    { name: 'ปราณวารีที่ 11: นิ่งสงบ (Dead Calm)', targetType: 'all_allies', buffInvincible: 1, buffCounter: 2, shield: 1.6, buffCrit: 3, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#38bdf8' },
+    { name: 'ไม้ตายตำนาน: คลื่นวารีเสาหลักพิฆาต', targetType: 'single_enemy', dmg: 4.65, hits: 4, spdScale: 1.8, armorPierce: 0.7, lifesteal: 0.3, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
   ]),
+
+  // FRIEREN: จอมเวทคุมสนาม ม่านหกเหลี่ยมอมตะ + สตันสายฟ้า + วอลซานเบลตีตามดีบัฟ
   h_leg_freya: makeKit('frieren', [
-    { name: 'โซลแทรค เวทสังหารพื้นฐาน', targetType: 'single_enemy', dmg: 1.35, armorPierce: 0.3, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#67e8f9' },
-    { name: 'ม่านเวทป้องกันหกเหลี่ยม', targetType: 'all_allies', shield: 1.55, teamMp: 24, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#ffd166' },
-    { name: 'จูดราจิลิม สายฟ้าทำลายล้าง', targetType: 'all_enemies', dmg: 2.15, bonusCrit: 25, armorPierce: 0.45, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#38bdf8' },
-    { name: 'ไม้ตายตำนาน: วอลซานเบล เพลิงจอมเวทพันปี', targetType: 'all_enemies', dmg: 4.05, bonusCrit: 32, armorPierce: 0.65, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
+    { name: 'โซลแทรค เวทสังหารพื้นฐาน', targetType: 'single_enemy', dmg: 1.35, defBreak: 2, armorPierce: 0.35, playstyleTag: 'ม่านอมตะ + สตัน + ตีตามดีบัฟ', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#67e8f9' },
+    { name: 'ม่านเวทป้องกันหกเหลี่ยม', targetType: 'all_allies', shield: 1.6, buffInvincible: 1, cleanse: true, teamMp: 24, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#ffd166' },
+    { name: 'จูดราจิลิม สายฟ้าทำลายล้าง', targetType: 'all_enemies', dmg: 2.05, stun: 0.65, gaugeReduce: 35, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#38bdf8' },
+    { name: 'ไม้ตายตำนาน: วอลซานเบล เพลิงจอมเวทพันปี', targetType: 'all_enemies', dmg: 3.9, burn: 3, perDebuff: 0.3, armorPierce: 0.65, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
   ]),
+
+  // DENJI: สละเลือด-ดูดเลือดกลับไม่หยุด + เลื่อยเลือดไหลจุดระเบิด
   h_leg_lucifer: makeKit('denji', [
-    { name: 'สับเลื่อยยนต์คู่คลั่ง', targetType: 'single_enemy', dmg: 1.35, lifesteal: 0.2, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#f97316' },
-    { name: 'โซ่เลื่อยเกี่ยวฉีกเกราะ', targetType: 'single_enemy', dmg: 2.45, armorPierce: 0.6, lifesteal: 0.25, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'pierce', color: '#ef4444' },
-    { name: 'กระชากสายสตาร์ทคลั่งเลือด', targetType: 'all_enemies', dmg: 2.0, lifesteal: 0.3, bonusCrit: 20, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blade_dance', color: '#dc2626' },
-    { name: 'ไม้ตายตำนาน: ฮีโร่แห่งนรก สับไม่เลี้ยง', targetType: 'all_enemies', dmg: 4.1, bonusCrit: 38, armorPierce: 0.65, lifesteal: 0.35, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ef4444' },
+    { name: 'สับเลื่อยยนต์คู่คลั่ง', targetType: 'single_enemy', dmg: 1.35, bleed: 2, lifesteal: 0.25, playstyleTag: 'เลือดไหล + ดูดเลือด + คลั่ง', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#f97316' },
+    { name: 'โซ่เลื่อยเกี่ยวฉีกเกราะ', targetType: 'single_enemy', dmg: 2.35, hits: 3, defBreak: 2, lifesteal: 0.3, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'pierce', color: '#ef4444' },
+    { name: 'กระชากสายสตาร์ทคลั่งเลือด', targetType: 'all_enemies', dmg: 2.0, hpCost: 0.12, berserk: 0.85, bleed: 2, lifesteal: 0.35, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'blade_dance', color: '#dc2626' },
+    { name: 'ไม้ตายตำนาน: ฮีโร่แห่งนรก สับไม่เลี้ยง', targetType: 'all_enemies', dmg: 3.95, hits: 5, detonate: true, lifesteal: 0.4, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ef4444' },
   ]),
+
+  // GILGAMESH: โซ่เอนคิดูสตันล็อก -> เกตออฟบาบิโลน 4 ฮิต -> เอนูม่าเอลิชตีตามดีบัฟ
   h_leg_apollo: makeKit('gilgamesh', [
-    { name: 'ศาสตราคลังสมบัติบาบิโลน', targetType: 'single_enemy', dmg: 1.35, armorPierce: 0.3, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'pierce', color: '#ffd166' },
-    { name: 'โซ่สวรรค์ เอนคิดูพันธนาการ', targetType: 'single_enemy', dmg: 2.45, armorPierce: 0.6, bonusCrit: 25, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'judgment', color: '#facc15' },
-    { name: 'เกตออฟบาบิโลน ฝนศาสตราทอง', targetType: 'all_enemies', dmg: 2.1, armorPierce: 0.45, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'fire_rain', color: '#ffd166' },
-    { name: 'ไม้ตายตำนาน: เอนูม่า เอลิช ผ่าโลกา', targetType: 'all_enemies', dmg: 4.15, bonusCrit: 35, armorPierce: 0.7, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
+    { name: 'ศาสตราคลังสมบัติบาบิโลน', targetType: 'single_enemy', dmg: 1.35, mark: 2, armorPierce: 0.3, playstyleTag: 'ล็อกสตัน + รัวศาสตรา + ตีตามดีบัฟ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'pierce', color: '#ffd166' },
+    { name: 'โซ่สวรรค์ เอนคิดูพันธนาการ', targetType: 'single_enemy', dmg: 2.35, stun: 0.85, defBreak: 2, gaugeReduce: 40, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'judgment', color: '#facc15' },
+    { name: 'เกตออฟบาบิโลน ฝนศาสตราทอง', targetType: 'all_enemies', dmg: 2.05, hits: 4, bleed: 2, armorPierce: 0.45, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'fire_rain', color: '#ffd166' },
+    { name: 'ไม้ตายตำนาน: เอนูม่า เอลิช ผ่าโลกา', targetType: 'all_enemies', dmg: 4.0, perDebuff: 0.32, gaugeReduce: 30, armorPierce: 0.7, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#ffd166' },
   ]),
+
+  // LEVI: นักฆ่าความเร็วเหนือเสียง ได้เทิร์นเสริม + รัว 5 ฮิตจุดระเบิดเลือดไหล
   h_leg_leviathan: makeKit('levi', [
-    { name: 'พุ่งฟันสามมิติเฉือนเร็ว', targetType: 'single_enemy', dmg: 1.35, bonusCrit: 25, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#38bdf8' },
-    { name: 'พายุลูกข่างเฉือนท้ายทอย', targetType: 'single_enemy', dmg: 2.6, bonusCrit: 35, executeBonus: 0.5, armorPierce: 0.6, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'assassinate', color: '#67e8f9' },
-    { name: 'คำสั่งถวายหัวใจหน่วยสำรวจ', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#56e39f' },
-    { name: 'ไม้ตายตำนาน: ลูกข่างสายฟ้าพิฆาตไททัน', targetType: 'single_enemy', dmg: 4.95, bonusCrit: 48, armorPierce: 0.72, lifesteal: 0.25, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
+    { name: 'พุ่งฟันสามมิติเฉือนเร็ว', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.6, bleed: 2, playstyleTag: 'เทิร์นเสริม + แรงตามSPD + ปิดฉาก', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#38bdf8' },
+    { name: 'พายุลูกข่างเฉือนท้ายทอย', targetType: 'single_enemy', dmg: 2.5, hits: 3, mark: 2, executeBonus: 0.5, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'assassinate', color: '#67e8f9' },
+    { name: 'คำสั่งถวายหัวใจหน่วยสำรวจ', targetType: 'all_allies', extraTurn: true, buffAtk: 3, buffCrit: 3, buffSpd: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'buff', color: '#56e39f' },
+    { name: 'ไม้ตายตำนาน: ลูกข่างสายฟ้าพิฆาตไททัน', targetType: 'single_enemy', dmg: 4.75, hits: 5, spdScale: 2.0, detonate: true, armorPierce: 0.72, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#38bdf8' },
   ]),
+
+  // ALL MIGHT: แทงก์ยั่วยุ + คลื่นอัดอากาศผลักเกจ + สตันหมู่ตามค่าโล่
   h_leg_titus: makeKit('allmight', [
-    { name: 'ดีทรอยต์ สแมช', targetType: 'single_enemy', dmg: 1.3, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#ffd166' },
-    { name: 'สัญลักษณ์แห่งสันติภาพ พลัสอัลตร้า', targetType: 'all_allies', shield: 1.85, heal: 0.7, buffAtk: 2, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#38bdf8' },
-    { name: 'เท็กซัส สแมช คลื่นอัดอากาศ', targetType: 'all_enemies', dmg: 2.0, armorPierce: 0.45, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'judgment', color: '#ffd166' },
-    { name: 'ไม้ตายตำนาน: ยูไนเต็ด สเตทส์ ออฟ สแมช', targetType: 'all_enemies', dmg: 3.75, shield: 1.75, armorPierce: 0.55, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ffd166' },
+    { name: 'ดีทรอยต์ สแมช', targetType: 'single_enemy', dmg: 1.3, atkDown: 2, gaugeReduce: 25, playstyleTag: 'ยั่วยุ + แรงตามโล่ + ผลักเกจสตัน', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#ffd166' },
+    { name: 'สัญลักษณ์แห่งสันติภาพ พลัสอัลตร้า', targetType: 'all_allies', buffTaunt: 2, shield: 1.9, cleanse: true, buffAtk: 2, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'shield', color: '#38bdf8' },
+    { name: 'เท็กซัส สแมช คลื่นอัดอากาศ', targetType: 'all_enemies', dmg: 1.95, shieldScale: true, gaugeReduce: 35, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'judgment', color: '#ffd166' },
+    { name: 'ไม้ตายตำนาน: ยูไนเต็ด สเตทส์ ออฟ สแมช', targetType: 'all_enemies', dmg: 3.65, shieldScale: true, stun: 0.75, shield: 1.7, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: 'supernova', color: '#ffd166' },
   ]),
+
+  // MAKIMA: สายวางพิษ+ประทับตรา+ควบคุมสตัน -> ระเบิดตามจำนวนดีบัฟ (ฆ่าบอสเลือดหนา!)
   h_leg_sylvia: makeKit('makima', [
-    { name: 'นิ้วปืนสังหาร แบง! (Bang)', targetType: 'single_enemy', dmg: 1.35, armorPierce: 0.35, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#ef4444' },
-    { name: 'โซ่พันธสัญญาบงการจิต', targetType: 'all_enemies', dmg: 1.9, lifesteal: 0.25, armorPierce: 0.45, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#fb7185' },
-    { name: 'คำสั่งปีศาจควบคุม', targetType: 'all_enemies', dmg: 2.2, bonusCrit: 25, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'shadow_stab', color: '#dc2626' },
-    { name: 'ไม้ตายตำนาน: พิพากษาพันธสัญญาไร้ทางหนี', targetType: 'all_enemies', dmg: 4.05, bonusCrit: 35, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#ef4444' },
+    { name: 'นิ้วปืนสังหาร แบง! (Bang)', targetType: 'single_enemy', dmg: 1.35, gaugeReduce: 30, armorPierce: 0.35, playstyleTag: 'พิษฆ่าบอส + ควบคุม + จุดระเบิด', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: '#ef4444' },
+    { name: 'โซ่พันธสัญญาบงการจิต', targetType: 'all_enemies', dmg: 1.85, poison: 3, mark: 2, lifesteal: 0.25, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'void_hole', color: '#fb7185' },
+    { name: 'คำสั่งปีศาจควบคุม', targetType: 'all_enemies', dmg: 2.1, stun: 0.6, defBreak: 2, atkDown: 2, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'shadow_stab', color: '#dc2626' },
+    { name: 'ไม้ตายตำนาน: พิพากษาพันธสัญญาไร้ทางหนี', targetType: 'all_enemies', dmg: 3.85, detonate: true, perDebuff: 0.35, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'void_hole', color: '#ef4444' },
   ]),
+
+  // RENGOKU: ราชาสายเผาไหม้ สะสมเปลวใจ + เคาน์เตอร์ -> ปราณเพลิงที่ 9 จุดระเบิดล้างสนาม
   h_leg_dante: makeKit('rengoku', [
-    { name: 'ปราณเพลิงที่ 1: ศิรานุอิ', targetType: 'single_enemy', dmg: 1.35, bonusCrit: 20, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#ff7b3b' },
-    { name: 'ปราณเพลิงที่ 4: คลื่นเพลิงโหม', targetType: 'single_enemy', dmg: 2.4, armorPierce: 0.55, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'fire_rain', color: '#f97316' },
-    { name: 'ปราณเพลิงที่ 5: เสือเพลิงคำราม', targetType: 'all_enemies', dmg: 2.05, lifesteal: 0.2, bonusCrit: 20, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'dragon_breath', color: '#fbbf24' },
-    { name: 'ไม้ตายตำนาน: ปราณเพลิงที่ 9 เร็นโงคุ', targetType: 'all_enemies', dmg: 4.15, bonusCrit: 38, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#ff5733' },
+    { name: 'ปราณเพลิงที่ 1: ศิรานุอิ', targetType: 'single_enemy', dmg: 1.35, burn: 2, gainStack: 1, stackLabel: 'เปลวใจ', playstyleTag: 'เผาไหม้ซ้อน + เคาน์เตอร์ + ระเบิดไฟ', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#ff7b3b' },
+    { name: 'ปราณเพลิงที่ 4: คลื่นเพลิงโหม', targetType: 'single_enemy', dmg: 2.3, burn: 3, defBreak: 2, gainStack: 1, stackLabel: 'เปลวใจ', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'fire_rain', color: '#f97316' },
+    { name: 'ปราณเพลิงที่ 5: เสือเพลิงคำราม', targetType: 'all_enemies', dmg: 2.0, burn: 2, buffCounter: 2, gainStack: 2, stackLabel: 'เปลวใจ', mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'dragon_breath', color: '#fbbf24' },
+    { name: 'ไม้ตายตำนาน: ปราณเพลิงที่ 9 เร็นโงคุ', targetType: 'all_enemies', dmg: 3.95, consumeStacks: true, detonate: true, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'dragon_breath', color: '#ff5733' },
   ]),
+
+  // MIKASA: ประทับตราจุดตาย + หอกสายฟ้าสตัน + ผ้าพันคอเคาน์เตอร์ + รัว 4 ฮิตตาม SPD
   h_leg_lilith: makeKit('mikasa', [
-    { name: 'เฉือนคมใบมีดแอคเคอร์แมน', targetType: 'single_enemy', dmg: 1.35, bonusCrit: 22, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#dc2626' },
-    { name: 'หอกสายฟ้าระเบิดเกราะไททัน', targetType: 'single_enemy', dmg: 2.55, armorPierce: 0.62, executeBonus: 0.45, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'pierce', color: '#ffd166' },
-    { name: 'คำปฏิญาณผ้าพันคอแดง', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, shield: 0.9, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#ef4444' },
-    { name: 'ไม้ตายตำนาน: ระบำดาบคู่แอคเคอร์แมน', targetType: 'single_enemy', dmg: 4.9, bonusCrit: 45, armorPierce: 0.7, lifesteal: 0.3, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ffd166' },
+    { name: 'เฉือนคมใบมีดแอคเคอร์แมน', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.4, mark: 2, playstyleTag: 'ประทับตรา + สตัน + เคาน์เตอร์', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'shadow_stab', color: '#dc2626' },
+    { name: 'หอกสายฟ้าระเบิดเกราะไททัน', targetType: 'single_enemy', dmg: 2.45, stun: 0.6, defBreak: 2, armorPierce: 0.62, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'pierce', color: '#ffd166' },
+    { name: 'คำปฏิญาณผ้าพันคอแดง', targetType: 'all_allies', buffCounter: 2, buffAtk: 3, buffCrit: 3, buffSpd: 3, shield: 0.9, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: '#ef4444' },
+    { name: 'ไม้ตายตำนาน: ระบำดาบคู่แอคเคอร์แมน', targetType: 'single_enemy', dmg: 4.7, hits: 4, spdScale: 1.8, executeBonus: 0.5, armorPierce: 0.7, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: '#ffd166' },
   ]),
+
+  // EMILIA: สายแช่แข็งคุมเทิร์น + ฮีลล้างดีบัฟ + ดึงเกจทีม + ชุบชีวิตอมตะ
   h_leg_seraph: makeKit('emilia', [
-    { name: 'ศรผลึกน้ำแข็ง ฮูม่า', targetType: 'single_enemy', dmg: 1.2, mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'blizzard', color: '#67e8f9' },
-    { name: 'อ้อมกอดภูตน้ำแข็งเงิน', targetType: 'all_allies', heal: 1.9, shield: 1.1, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#a855f7' },
-    { name: 'คำอวยพรแพ็คและบุปผาเหมันต์', targetType: 'all_allies', buffAtk: 3, buffCrit: 3, teamMp: 24, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#67e8f9' },
-    { name: 'ไม้ตายตำนาน: แอ็บโซลูท ซีโร่ ฟื้นชีพ', targetType: 'all_allies', heal: 2.9, shield: 1.55, revive: true, buffAtk: 3, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#67e8f9' },
+    { name: 'ศรผลึกน้ำแข็ง ฮูม่า', targetType: 'single_enemy', dmg: 1.2, stun: 0.45, gaugeReduce: 20, playstyleTag: 'แช่แข็ง + ล้างดีบัฟ + ดึงเกจทีม', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'blizzard', color: '#67e8f9' },
+    { name: 'อ้อมกอดภูตน้ำแข็งเงิน', targetType: 'all_allies', cleanse: true, heal: 1.9, shield: 1.15, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#a855f7' },
+    { name: 'คำอวยพรแพ็คและบุปผาเหมันต์', targetType: 'all_allies', teamGauge: 30, teamMp: 24, buffAtk: 3, buffCrit: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: '#67e8f9' },
+    { name: 'ไม้ตายตำนาน: แอ็บโซลูท ซีโร่ ฟื้นชีพ', targetType: 'all_allies', revive: true, cleanse: true, heal: 2.8, shield: 1.55, buffInvincible: 1, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#67e8f9' },
   ]),
+
+  // GOKU ULTRA INSTINCT: อมตะหลบหลีก + เคาน์เตอร์สวนทุกดอก + ผลาญอัตนิยมยิงคาเมฮาเมฮ่า!
   h_leg_bjorn: makeKit('goku', [
-    { name: 'หมัดอัตนิยมไร้ช่องโหว่', targetType: 'single_enemy', dmg: 1.35, bonusCrit: 22, mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#e0f2fe' },
-    { name: 'คลื่นเต่าสะท้านฟ้า คาเมฮาเมฮ่า', targetType: 'single_enemy', dmg: 2.5, armorPierce: 0.58, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'divine_beam', color: '#38bdf8' },
-    { name: 'จิตวิญญาณอวตาร อัลตร้าอินสติงต์', targetType: 'all_enemies', dmg: 2.05, bonusCrit: 25, lifesteal: 0.2, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#67e8f9' },
-    { name: 'ไม้ตายตำนาน: อัลตร้า คาเมฮาเมฮ่า', targetType: 'all_enemies', dmg: 4.15, bonusCrit: 40, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#e0f2fe' },
+    { name: 'หมัดอัตนิยมไร้ช่องโหว่', targetType: 'single_enemy', dmg: 1.35, spdScale: 1.5, gainStack: 1, stackLabel: 'อัตนิยม', playstyleTag: 'อมตะหลบหลีก + เคาน์เตอร์ + สแต็ก', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 28, vfx: 'slash', color: '#e0f2fe' },
+    { name: 'คลื่นเต่าสะท้านฟ้า คาเมฮาเมฮ่า', targetType: 'single_enemy', dmg: 2.4, hits: 3, armorPierce: 0.6, gainStack: 1, stackLabel: 'อัตนิยม', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'divine_beam', color: '#38bdf8' },
+    { name: 'จิตวิญญาณอวตาร อัลตร้าอินสติงต์', targetType: 'all_enemies', dmg: 1.95, buffInvincible: 1, buffCounter: 2, teamGauge: 20, gainStack: 2, stackLabel: 'อัตนิยม', mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 35, vfx: 'thunder', color: '#67e8f9' },
+    { name: 'ไม้ตายตำนาน: อัลตร้า คาเมฮาเมฮ่า', targetType: 'all_enemies', dmg: 3.95, consumeStacks: true, defBreak: 2, gaugeReduce: 35, armorPierce: 0.68, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: 'divine_beam', color: '#e0f2fe' },
   ]),
 };
 
@@ -366,7 +502,8 @@ function hashStr(s: string): number {
 }
 
 /**
- * Returns a 100% unique 4-skill kit for EVERY hero in the 100-hero roster!
+ * Returns a 100% unique 4-skill kit with distinct tactical playstyle for EVERY hero!
+ * Fantasy heroes get distinct archetypes driven by Role x Element x Hash (15 distinct playstyles).
  */
 export function buildUniqueSkillsForHero(
   id: string,
@@ -387,283 +524,133 @@ export function buildUniqueSkillsForHero(
   const ev = ELEMENT_VFX[element];
   const ultM = RARITY_ULT_MULT[rarity];
   const h = hashStr(id);
-  const variant = h % 3;
+  const arch = h % 3;
 
+  // ---- TANK ARCHETYPES (0: Taunt + Shield-Slam, 1: Counter-Reflect + ATK Down, 2: Stun + Gauge Pushback) ----
   if (role === 'tank') {
+    if (arch === 0) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.15, buffTaunt: 1, shield: 0.4, playstyleTag: 'แทงก์ยั่วยุ + ฟาดตามค่าโล่', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+        { name: names[1], targetType: 'all_allies', shield: 1.55, buffTaunt: 2, cleanse: true, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'shield', color: ev.color },
+        { name: names[2], targetType: 'all_enemies', dmg: 1.65, shieldScale: true, defBreak: 2, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+        { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 0.85).toFixed(2)), shieldScale: true, shield: 1.65, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+      ]);
+    }
+    if (arch === 1) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.15, atkDown: 2, playstyleTag: 'แทงก์เคาน์เตอร์ + ลดพลังศัตรู', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+        { name: names[1], targetType: 'all_allies', shield: 1.4, buffCounter: 2, heal: 0.55, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'shield', color: ev.color },
+        { name: names[2], targetType: 'all_enemies', dmg: 1.7, atkDown: 2, burn: element === 'fire' ? 2 : undefined, bleed: element !== 'fire' ? 2 : undefined, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+        { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 0.88).toFixed(2)), buffCounter: 2, buffInvincible: 1, shield: 1.35, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+      ]);
+    }
     return makeKit(id, [
-      {
-        name: names[0],
-        targetType: 'single_enemy',
-        dmg: variant === 0 ? 1.18 : 1.12,
-        shield: variant === 2 ? 0.35 : undefined,
-        mpCost: 0,
-        mpGain: 26,
-        ultCost: 0,
-        ultGain: 26,
-        vfx: 'slash',
-        color: ev.color,
-      },
-      {
-        name: names[1],
-        targetType: 'all_allies',
-        shield: 1.35 + variant * 0.1,
-        heal: variant === 1 ? 0.65 : 0.45,
-        buffAtk: variant === 2 ? 2 : undefined,
-        mpCost: 30,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 30,
-        vfx: 'shield',
-        color: ev.color,
-      },
-      {
-        name: names[2],
-        targetType: 'all_enemies',
-        dmg: 1.7 + variant * 0.08,
-        armorPierce: 0.4 + variant * 0.05,
-        mpCost: 35,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 34,
-        vfx: ev.vfx,
-        color: ev.color,
-      },
-      {
-        name: names[3],
-        targetType: 'all_enemies',
-        dmg: Number((ultM * 0.85).toFixed(2)),
-        shield: 1.55 + variant * 0.1,
-        armorPierce: 0.5,
-        mpCost: 0,
-        mpGain: 20,
-        ultCost: 100,
-        ultGain: 0,
-        vfx: ev.ult,
-        color: ev.color,
-      },
+      { name: names[0], targetType: 'single_enemy', dmg: 1.15, gaugeReduce: 20, playstyleTag: 'แทงก์คุมเกม + สตันผลักเกจ', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+      { name: names[1], targetType: 'all_allies', shield: 1.45, buffAtk: 2, teamGauge: 18, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'shield', color: ev.color },
+      { name: names[2], targetType: 'all_enemies', dmg: 1.65, stun: 0.5, gaugeReduce: 30, mpCost: 35, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+      { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 0.85).toFixed(2)), stun: 0.7, shield: 1.5, mpCost: 0, mpGain: 20, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
     ]);
   }
 
+  // ---- HEALER ARCHETYPES (0: Cleanse + Gauge Push, 1: ULT/MP Battery + SPD, 2: Shield + Invincible Reviver) ----
   if (role === 'healer') {
+    if (arch === 0) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.1, atkDown: 2, playstyleTag: 'ซัพล้างดีบัฟ + เร่งเกจทีม', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 26, vfx: 'arcane_bolt', color: ev.color },
+        { name: names[1], targetType: 'all_allies', heal: 1.65, cleanse: true, shield: 0.85, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#56e39f' },
+        { name: names[2], targetType: 'all_allies', teamGauge: 30, buffSpd: 3, buffAtk: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: ev.color },
+        { name: names[3], targetType: 'all_allies', revive: true, cleanse: true, heal: Number((ultM * 0.65).toFixed(2)), teamGauge: 25, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#ffd166' },
+      ]);
+    }
+    if (arch === 1) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.1, defBreak: 2, playstyleTag: 'แบตเตอรี่เติม MP/ULT ทั้งทีม', mpCost: 0, mpGain: 30, ultCost: 0, ultGain: 28, vfx: 'arcane_bolt', color: ev.color },
+        { name: names[1], targetType: 'all_allies', heal: 1.55, teamMp: 22, mpCost: 26, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#56e39f' },
+        { name: names[2], targetType: 'all_allies', teamUlt: 22, buffAtk: 3, buffCrit: 3, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: ev.color },
+        { name: names[3], targetType: 'all_allies', revive: true, heal: Number((ultM * 0.6).toFixed(2)), teamUlt: 25, teamMp: 25, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#ffd166' },
+      ]);
+    }
     return makeKit(id, [
-      {
-        name: names[0],
-        targetType: 'single_enemy',
-        dmg: 1.1,
-        heal: variant === 1 ? 0.3 : undefined,
-        mpCost: 0,
-        mpGain: 28,
-        ultCost: 0,
-        ultGain: 26,
-        vfx: 'arcane_bolt',
-        color: ev.color,
-      },
-      {
-        name: names[1],
-        targetType: 'all_allies',
-        heal: 1.55 + variant * 0.12,
-        shield: 0.85,
-        mpCost: 28,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 32,
-        vfx: 'heal',
-        color: '#56e39f',
-      },
-      {
-        name: names[2],
-        targetType: 'all_allies',
-        buffAtk: 3,
-        buffCrit: variant !== 2 ? 3 : undefined,
-        teamMp: 20 + variant * 4,
-        mpCost: 30,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 34,
-        vfx: 'buff',
-        color: ev.color,
-      },
-      {
-        name: names[3],
-        targetType: 'all_allies',
-        heal: Number((ultM * 0.68).toFixed(2)),
-        shield: 1.4,
-        revive: true,
-        buffAtk: 3,
-        mpCost: 0,
-        mpGain: 24,
-        ultCost: 100,
-        ultGain: 0,
-        vfx: 'heal',
-        color: '#ffd166',
-      },
+      { name: names[0], targetType: 'single_enemy', dmg: 1.1, stun: 0.35, playstyleTag: 'ซัพกางเกราะอมตะ + ชุบชีวิต', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 26, vfx: 'arcane_bolt', color: ev.color },
+      { name: names[1], targetType: 'all_allies', heal: 1.5, shield: 1.25, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'heal', color: '#56e39f' },
+      { name: names[2], targetType: 'all_allies', buffInvincible: 1, cleanse: true, buffCrit: 3, teamMp: 18, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'buff', color: ev.color },
+      { name: names[3], targetType: 'all_allies', revive: true, heal: Number((ultM * 0.65).toFixed(2)), shield: 1.55, buffAtk: 3, mpCost: 0, mpGain: 25, ultCost: 100, ultGain: 0, vfx: 'heal', color: '#ffd166' },
     ]);
   }
 
+  // ---- ASSASSIN ARCHETYPES (0: Extra-Turn SPD Blitz, 1: Poison/Bleed Detonator, 2: Mark Execute Sniper) ----
   if (role === 'assassin') {
+    if (arch === 0) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.25, spdScale: 1.3, bonusCrit: 15, playstyleTag: 'นักฆ่าเทิร์นเสริม + แรงตาม SPD', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'shadow_stab', color: ev.color },
+        { name: names[1], targetType: 'single_enemy', dmg: 2.25, hits: 3, spdScale: 1.5, executeBonus: 0.4, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'assassinate', color: ev.color },
+        { name: names[2], targetType: 'all_allies', extraTurn: true, buffSpd: 3, buffCrit: 3, mpCost: 30, mpGain: 0, ultCost: 0, ultGain: 30, vfx: 'buff', color: ev.color },
+        { name: names[3], targetType: 'single_enemy', dmg: Number((ultM * 1.2).toFixed(2)), hits: 4, spdScale: 1.8, armorPierce: 0.68, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: ev.color },
+      ]);
+    }
+    if (arch === 1) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.25, bleed: 2, poison: element === 'shadow' ? 2 : undefined, playstyleTag: 'นักฆ่าพิษ/เลือดไหล + จุดระเบิด', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'shadow_stab', color: ev.color },
+        { name: names[1], targetType: 'single_enemy', dmg: 2.25, bleed: 3, poison: 2, armorPierce: 0.5, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'assassinate', color: ev.color },
+        { name: names[2], targetType: 'all_allies', buffAtk: 2, buffCrit: 3, teamGauge: 20, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: ev.color },
+        { name: names[3], targetType: 'single_enemy', dmg: Number((ultM * 1.18).toFixed(2)), detonate: true, lifesteal: 0.3, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: ev.color },
+      ]);
+    }
     return makeKit(id, [
-      {
-        name: names[0],
-        targetType: 'single_enemy',
-        dmg: 1.24 + variant * 0.03,
-        bonusCrit: 15 + variant * 4,
-        mpCost: 0,
-        mpGain: 26,
-        ultCost: 0,
-        ultGain: 26,
-        vfx: 'shadow_stab',
-        color: ev.color,
-      },
-      {
-        name: names[1],
-        targetType: 'single_enemy',
-        dmg: 2.3 + variant * 0.1,
-        bonusCrit: 25,
-        armorPierce: 0.55,
-        executeBonus: 0.4,
-        mpCost: 32,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 34,
-        vfx: 'assassinate',
-        color: ev.color,
-      },
-      {
-        name: names[2],
-        targetType: 'all_allies',
-        buffAtk: 2,
-        buffCrit: 3,
-        teamMp: variant === 2 ? 15 : undefined,
-        mpCost: 28,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 32,
-        vfx: 'buff',
-        color: ev.color,
-      },
-      {
-        name: names[3],
-        targetType: 'single_enemy',
-        dmg: Number((ultM * 1.25).toFixed(2)),
-        bonusCrit: 45,
-        armorPierce: 0.7,
-        executeBonus: 0.5,
-        lifesteal: 0.3,
-        mpCost: 0,
-        mpGain: 22,
-        ultCost: 100,
-        ultGain: 0,
-        vfx: 'blade_dance',
-        color: ev.color,
-      },
+      { name: names[0], targetType: 'single_enemy', dmg: 1.25, mark: 2, bonusCrit: 18, playstyleTag: 'มือสังหารประทับตรา + ปิดฉาก', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'shadow_stab', color: ev.color },
+      { name: names[1], targetType: 'single_enemy', dmg: 2.35, perDebuff: 0.25, executeBonus: 0.5, armorPierce: 0.55, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 34, vfx: 'assassinate', color: ev.color },
+      { name: names[2], targetType: 'all_allies', buffAtk: 3, buffCrit: 3, buffCounter: 1, mpCost: 28, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'buff', color: ev.color },
+      { name: names[3], targetType: 'single_enemy', dmg: Number((ultM * 1.25).toFixed(2)), bonusCrit: 45, executeBonus: 0.6, gaugeReduce: 35, armorPierce: 0.7, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: 'blade_dance', color: ev.color },
     ]);
   }
 
+  // ---- MAGE ARCHETYPES (0: Burn/Poison Detonator, 1: Freeze/Stun Controller, 2: Stack-Building Arcane Nuker) ----
   if (role === 'mage') {
+    if (arch === 0) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.2, burn: element === 'fire' || element === 'light' ? 2 : undefined, poison: element === 'shadow' || element === 'ice' || element === 'storm' ? 2 : undefined, playstyleTag: 'จอมเวทวางสถานะ + จุดระเบิดหมู่', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 26, vfx: 'arcane_bolt', color: ev.color },
+        { name: names[1], targetType: 'all_enemies', dmg: 1.65, burn: 3, defBreak: 2, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: ev.vfx, color: ev.color },
+        { name: names[2], targetType: 'all_enemies', dmg: 1.95, poison: 3, mark: 2, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: ev.ult, color: ev.color },
+        { name: names[3], targetType: 'all_enemies', dmg: ultM, detonate: true, perDebuff: 0.22, armorPierce: 0.6, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+      ]);
+    }
+    if (arch === 1) {
+      return makeKit(id, [
+        { name: names[0], targetType: 'single_enemy', dmg: 1.2, gaugeReduce: 20, playstyleTag: 'จอมเวทแช่แข็ง + ผลักเกจคุมเทิร์น', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 26, vfx: 'arcane_bolt', color: ev.color },
+        { name: names[1], targetType: 'all_enemies', dmg: 1.65, stun: 0.5, gaugeReduce: 25, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: ev.vfx, color: ev.color },
+        { name: names[2], targetType: 'all_enemies', dmg: 1.95, defBreak: 2, atkDown: 2, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 35, vfx: ev.ult, color: ev.color },
+        { name: names[3], targetType: 'all_enemies', dmg: ultM, stun: 0.7, gaugeReduce: 35, armorPierce: 0.62, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+      ]);
+    }
     return makeKit(id, [
-      {
-        name: names[0],
-        targetType: 'single_enemy',
-        dmg: 1.2 + variant * 0.04,
-        mpCost: 0,
-        mpGain: 28,
-        ultCost: 0,
-        ultGain: 26,
-        vfx: 'arcane_bolt',
-        color: ev.color,
-      },
-      {
-        name: names[1],
-        targetType: 'all_enemies',
-        dmg: 1.7 + variant * 0.08,
-        armorPierce: 0.4,
-        mpCost: 32,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 32,
-        vfx: ev.vfx,
-        color: ev.color,
-      },
-      {
-        name: names[2],
-        targetType: 'all_enemies',
-        dmg: 2.0 + variant * 0.08,
-        bonusCrit: 20,
-        lifesteal: variant === 2 ? 0.2 : undefined,
-        mpCost: 38,
-        mpGain: 0,
-        ultCost: 0,
-        ultGain: 35,
-        vfx: ev.ult,
-        color: ev.color,
-      },
-      {
-        name: names[3],
-        targetType: 'all_enemies',
-        dmg: ultM,
-        bonusCrit: 30,
-        armorPierce: 0.65,
-        mpCost: 0,
-        mpGain: 24,
-        ultCost: 100,
-        ultGain: 0,
-        vfx: ev.ult,
-        color: ev.color,
-      },
+      { name: names[0], targetType: 'single_enemy', dmg: 1.2, gainStack: 1, stackLabel: 'มนตรา', playstyleTag: 'จอมเวทสะสมมนตรา + ยิงหมู่แรงสุดขีด', mpCost: 0, mpGain: 28, ultCost: 0, ultGain: 26, vfx: 'arcane_bolt', color: ev.color },
+      { name: names[1], targetType: 'all_enemies', dmg: 1.7, hits: 3, gainStack: 1, stackLabel: 'มนตรา', mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: ev.vfx, color: ev.color },
+      { name: names[2], targetType: 'all_enemies', dmg: 2.0, bonusCrit: 20, gainStack: 2, stackLabel: 'มนตรา', lifesteal: 0.2, mpCost: 38, mpGain: 0, ultCost: 0, ultGain: 35, vfx: ev.ult, color: ev.color },
+      { name: names[3], targetType: 'all_enemies', dmg: ultM, consumeStacks: true, bonusCrit: 30, armorPierce: 0.65, mpCost: 0, mpGain: 24, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
     ]);
   }
 
-  // striker
+  // ---- STRIKER ARCHETYPES (0: Berserk HP-Sacrifice + Counter, 1: Multi-Hit DEF Breaker, 2: Stack-Builder Finisher) ----
+  if (arch === 0) {
+    return makeKit(id, [
+      { name: names[0], targetType: 'single_enemy', dmg: 1.22, berserk: 0.6, lifesteal: 0.2, playstyleTag: 'นักรบคลั่ง ยิ่งเลือดน้อยยิ่งตีแรง', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+      { name: names[1], targetType: 'single_enemy', dmg: 2.25, hpCost: 0.1, berserk: 0.85, armorPierce: 0.55, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'pierce', color: ev.color },
+      { name: names[2], targetType: 'all_enemies', dmg: 1.85, buffCounter: 2, lifesteal: 0.3, mpCost: 34, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+      { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 1.02).toFixed(2)), hpCost: 0.1, berserk: 1.0, lifesteal: 0.3, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+    ]);
+  }
+  if (arch === 1) {
+    return makeKit(id, [
+      { name: names[0], targetType: 'single_enemy', dmg: 1.2, defBreak: 2, playstyleTag: 'ดาเมจรัวฮิต + เจาะเกราะทีม', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+      { name: names[1], targetType: 'single_enemy', dmg: 2.15, hits: 3, armorPierce: 0.55, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'pierce', color: ev.color },
+      { name: names[2], targetType: 'all_enemies', dmg: 1.85, hits: 3, bleed: 2, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+      { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 1.02).toFixed(2)), hits: 4, defBreak: 2, bonusCrit: 35, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
+    ]);
+  }
   return makeKit(id, [
-    {
-      name: names[0],
-      targetType: 'single_enemy',
-      dmg: 1.2 + variant * 0.04,
-      bonusCrit: variant === 1 ? 15 : undefined,
-      mpCost: 0,
-      mpGain: 26,
-      ultCost: 0,
-      ultGain: 26,
-      vfx: 'slash',
-      color: ev.color,
-    },
-    {
-      name: names[1],
-      targetType: 'single_enemy',
-      dmg: 2.2 + variant * 0.1,
-      armorPierce: 0.55,
-      mpCost: 32,
-      mpGain: 0,
-      ultCost: 0,
-      ultGain: 32,
-      vfx: 'pierce',
-      color: ev.color,
-    },
-    {
-      name: names[2],
-      targetType: 'all_enemies',
-      dmg: 1.85 + variant * 0.08,
-      lifesteal: 0.2,
-      mpCost: 36,
-      mpGain: 0,
-      ultCost: 0,
-      ultGain: 34,
-      vfx: ev.vfx,
-      color: ev.color,
-    },
-    {
-      name: names[3],
-      targetType: 'all_enemies',
-      dmg: Number((ultM * 1.02).toFixed(2)),
-      bonusCrit: 35,
-      armorPierce: 0.65,
-      lifesteal: 0.25,
-      mpCost: 0,
-      mpGain: 22,
-      ultCost: 100,
-      ultGain: 0,
-      vfx: ev.ult,
-      color: ev.color,
-    },
+    { name: names[0], targetType: 'single_enemy', dmg: 1.2, gainStack: 1, stackLabel: 'จิตนักรบ', playstyleTag: 'ดาเมจสะสมพลัง + ปิดฉากไม้ตาย', mpCost: 0, mpGain: 26, ultCost: 0, ultGain: 26, vfx: 'slash', color: ev.color },
+    { name: names[1], targetType: 'single_enemy', dmg: 2.2, mark: 2, gainStack: 1, stackLabel: 'จิตนักรบ', armorPierce: 0.5, mpCost: 32, mpGain: 0, ultCost: 0, ultGain: 32, vfx: 'pierce', color: ev.color },
+    { name: names[2], targetType: 'all_enemies', dmg: 1.85, teamGauge: 18, gainStack: 2, stackLabel: 'จิตนักรบ', lifesteal: 0.2, mpCost: 36, mpGain: 0, ultCost: 0, ultGain: 34, vfx: ev.vfx, color: ev.color },
+    { name: names[3], targetType: 'all_enemies', dmg: Number((ultM * 1.02).toFixed(2)), consumeStacks: true, bonusCrit: 35, armorPierce: 0.65, mpCost: 0, mpGain: 22, ultCost: 100, ultGain: 0, vfx: ev.ult, color: ev.color },
   ]);
 }
