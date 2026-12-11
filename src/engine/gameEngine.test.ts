@@ -1,186 +1,145 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addCustomQuest,
-  applyFidgetTap,
-  autoEquipBest,
+  applyBattleVictoryRewards,
+  createBattle,
+  executeAllySkill,
+  executeNextEnemyTurn,
+  pickAutoSkillId,
+} from './battleEngine';
+import {
+  autoEquipBestParty,
   claimCodexReward,
-  completeActiveQuest,
-  computeTotalStats,
+  computePartyStats,
   createInitialSave,
-  equipItem,
-  getPullCostPreview,
-  getUpgradeCost,
-  MAX_FIDGET_COINS_PER_CYCLE,
-  MAX_ITEM_STARS,
+  equipItemForHero,
   pullGacha,
-  rollQuest,
-  toggleQuestHidden,
   upgradeStat,
 } from './gameEngine';
 import { CODEX_CLAIM_GEMS, PITY_LEGENDARY_LIMIT, PITY_MYTHIC_LIMIT } from '../data/banners';
 import { GEAR_ITEMS, RARITY_ORDER } from '../data/items';
-import { BUILTIN_QUESTS } from '../data/quests';
-import { resolveEncounterInfo } from '../data/zones';
+import { HERO_SKILLS } from '../data/skills';
 
-describe('QuestBit V2 Core RPG & Gacha Engine', () => {
-  it('rolls a quest matching energy and never repeats immediately previous quest', () => {
-    let state = createInitialSave();
-    const first = rollQuest(state, 'light', () => 0);
-    state = first.nextState;
-    expect(first.quest.energy).toBe('light');
+describe('QuestBit V3 Turn-Based Party RPG & Gacha Engine', () => {
+  it('runs full 3v3 turn-based round: all 3 allies act, then enemy team attacks back', () => {
+    const state = createInitialSave();
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 1 }, () => 0.5);
 
-    const second = rollQuest(state, 'light', () => 0);
-    expect(second.quest.energy).toBe('light');
-    expect(second.quest.id).not.toBe(first.quest.id);
-  });
+    expect(battle.allies).toHaveLength(3);
+    expect(battle.enemies.length).toBeGreaterThanOrEqual(2);
+    expect(battle.phase).toBe('player_turn');
+    expect(battle.activeAllyId).toBe('ally_knight');
 
-  it('falls back safely if all quests in selected tier are hidden', () => {
-    let state = createInitialSave();
-    const lightIds = BUILTIN_QUESTS.filter((q) => q.energy === 'light').map((q) => q.id);
-    for (const id of lightIds) {
-      state = toggleQuestHidden(state, id);
+    // Ally 1 (Knight) casts basic slash
+    battle = executeAllySkill(battle, HERO_SKILLS.knight[0].id, () => 0.5);
+    if (battle.phase === 'player_turn') {
+      expect(battle.activeAllyId).toBe('ally_mage');
+      // Ally 2 (Mage) casts AoE Fire Rain
+      battle = executeAllySkill(battle, HERO_SKILLS.mage[1].id, () => 0.5);
     }
-    const rolled = rollQuest(state, 'light', () => 0);
-    expect(rolled.quest).toBeDefined();
-    expect(rolled.quest.energy).not.toBe('light');
+    if (battle.phase === 'player_turn') {
+      expect(battle.activeAllyId).toBe('ally_assassin');
+      // Ally 3 (Assassin) casts Shadow Buff
+      battle = executeAllySkill(battle, HERO_SKILLS.assassin[2].id, () => 0.5);
+    }
+
+    // If enemies survived, it transitions to enemy_turn and enemies strike back!
+    if (battle.phase === 'enemy_turn') {
+      const startHpSum = battle.allies.reduce((s, a) => s + a.hp + a.shield, 0);
+      while (battle.phase === 'enemy_turn') {
+        battle = executeNextEnemyTurn(battle, () => 0.5);
+      }
+      const endHpSum = battle.allies.reduce((s, a) => s + a.hp + a.shield, 0);
+      expect(endHpSum).toBeLessThan(startHpSum);
+      expect(battle.phase).toBe('player_turn');
+      expect(battle.turnNumber).toBe(2);
+    }
   });
 
-  it('completes quest, awards coins & gems, and boss kill unlocks next zone + tickets', () => {
+  it('auto-battle skill picker selects valid skills until victory', () => {
     let state = createInitialSave();
-    const bossInfo = resolveEncounterInfo(0, 3);
-    state = {
-      ...state,
-      encounter: {
-        zoneIndex: 0,
-        stageIndex: 3,
-        currentHp: 5,
-        maxHp: bossInfo.scaledMaxHp,
-      },
-    };
-    const rolled = rollQuest(state, 'normal', () => 0.2);
-    const { nextState, result } = completeActiveQuest(rolled.nextState, () => 0.9);
+    state = { ...state, partyLevel: 8 };
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
 
-    expect(result.monsterDefeated).toBe(true);
-    expect(result.wasBoss).toBe(true);
-    expect(result.unlockedNewZone).toBe(true);
-    expect(result.gemsEarned).toBeGreaterThanOrEqual(150);
-    expect(result.ticketsEarned).toBeGreaterThanOrEqual(2);
-    expect(nextState.highestZoneUnlocked).toBe(1);
-    expect(nextState.encounter.zoneIndex).toBe(1);
-    expect(nextState.encounter.stageIndex).toBe(0);
+    let steps = 0;
+    while ((battle.phase === 'player_turn' || battle.phase === 'enemy_turn') && steps < 60) {
+      if (battle.phase === 'player_turn') {
+        const sk = pickAutoSkillId(battle);
+        expect(sk).not.toBeNull();
+        battle = executeAllySkill(battle, sk!, () => 0.5);
+      } else {
+        battle = executeNextEnemyTurn(battle, () => 0.5);
+      }
+      steps += 1;
+    }
+    expect(battle.phase).toBe('victory');
   });
 
-  it('10x gacha pull guarantees Epic+, uses tickets + gems hybrid, and tracks pity', () => {
+  it('awards Relic Armory dungeon gear drops and Challenge Tower boss milestones', () => {
+    const state = createInitialSave();
+    const relicBattle = createBattle(state, {
+      mode: 'dungeon',
+      dungeonId: 'relic_armory',
+      dungeonTier: 2,
+    });
+    const relicOutcome = applyBattleVictoryRewards(state, relicBattle, () => 0.2);
+    expect(relicOutcome.rewards.droppedItem).toBeDefined();
+    expect(relicOutcome.rewards.droppedItem!.item.rarity).toBe('epic');
+
+    const towerBattle = createBattle(state, { mode: 'tower', towerFloor: 5 });
+    const towerOutcome = applyBattleVictoryRewards(state, towerBattle, () => 0.2);
+    expect(towerOutcome.nextState.highestTowerFloor).toBe(5);
+    expect(towerOutcome.rewards.tickets).toBeGreaterThanOrEqual(2);
+    expect(towerOutcome.rewards.droppedItem?.item.rarity).toBe('epic');
+  });
+
+  it('distributes gear cleanly across all 3 heroes with autoEquipBestParty and no duplicate wearer', () => {
     let state = createInitialSave();
-    state = { ...state, tickets: 2, gems: 1000 };
+    const weapons = GEAR_ITEMS.filter((i) => i.slot === 'weapon').slice(0, 3);
+    for (const w of weapons) {
+      state.ownedItems[w.id] = { itemId: w.id, stars: 1, count: 1 };
+    }
+    state = autoEquipBestParty(state);
+    const equippedWeapons = [
+      state.partyEquipped.knight.weapon,
+      state.partyEquipped.mage.weapon,
+      state.partyEquipped.assassin.weapon,
+    ].filter(Boolean);
+    expect(new Set(equippedWeapons).size).toBe(3);
 
-    const cost = getPullCostPreview(state, 10);
-    expect(cost.canAfford).toBe(true);
-    expect(cost.useTickets).toBe(2);
-    expect(cost.useGems).toBe(720);
+    // Moving a weapon to knight unequips it from previous wearer
+    const mageWeapon = state.partyEquipped.mage.weapon!;
+    state = equipItemForHero(state, 'knight', mageWeapon);
+    expect(state.partyEquipped.knight.weapon).toBe(mageWeapon);
+    expect(state.partyEquipped.mage.weapon).toBeNull();
+  });
 
-    // Always return 0.99 (worst roll) -> Epic pity at 10th pull must still trigger!
+  it('supports 10x gacha pull, Epic/Legendary/Mythic pity, upgrades, and Codex rewards', () => {
+    let state = createInitialSave();
     const pulled = pullGacha(state, 'armory', 10, () => 0.99);
     expect(pulled).not.toBeNull();
     expect(pulled!.result.entries).toHaveLength(10);
     expect(RARITY_ORDER[pulled!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.epic);
-    expect(pulled!.nextState.tickets).toBe(0);
-    expect(pulled!.nextState.gems).toBe(1000 - 720);
-    expect(pulled!.nextState.totalPulls).toBe(10);
-  });
 
-  it('triggers Legendary pity at 30 and Mythic pity at 60', () => {
-    let state = createInitialSave();
     state = {
-      ...state,
+      ...pulled!.nextState,
       tickets: 5,
       pity: { epic: 0, legendary: PITY_LEGENDARY_LIMIT - 1, mythic: 29 },
     };
-    const legPull = pullGacha(state, 'standard', 1, () => 0.99);
-    expect(legPull!.result.entries[0].item.rarity).toBe('legendary');
-    expect(legPull!.nextState.pity.legendary).toBe(0);
+    const leg = pullGacha(state, 'standard', 1, () => 0.99);
+    expect(leg!.result.entries[0].item.rarity).toBe('legendary');
 
     state = {
-      ...legPull!.nextState,
+      ...leg!.nextState,
       pity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 },
     };
-    const mythicPull = pullGacha(state, 'celestial_pets', 1, () => 0.99);
-    expect(mythicPull!.result.entries[0].item.rarity).toBe('mythic');
-    expect(mythicPull!.nextState.pity.mythic).toBe(0);
-  });
+    const myth = pullGacha(state, 'celestial_pets', 1, () => 0.99);
+    expect(myth!.result.entries[0].item.rarity).toBe('mythic');
 
-  it('auto-merges duplicates up to 5 stars and converts maxed pulls to bonus coins', () => {
-    let state = createInitialSave();
-    const mythics = GEAR_ITEMS.filter((i) => i.rarity === 'mythic');
-    const firstMythic = mythics[0];
-    state = {
-      ...state,
-      tickets: 5,
-      ownedItems: { [firstMythic.id]: { itemId: firstMythic.id, stars: MAX_ITEM_STARS - 1, count: 4 } },
-      pity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 },
-    };
+    const codex = claimCodexReward(myth!.nextState);
+    expect(codex.gemsGained).toBe(codex.claimedCount * CODEX_CLAIM_GEMS);
 
-    const merged = pullGacha(state, 'standard', 1, () => 0);
-    expect(merged!.result.entries[0].item.id).toBe(firstMythic.id);
-    expect(merged!.result.entries[0].outcome).toBe('upgraded');
-    expect(merged!.result.entries[0].newStars).toBe(MAX_ITEM_STARS);
-
-    const overflowState = {
-      ...merged!.nextState,
-      pity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 },
-    };
-    const overflow = pullGacha(overflowState, 'standard', 1, () => 0);
-    expect(overflow!.result.entries[0].outcome).toBe('maxed');
-    expect(overflow!.result.entries[0].bonusCoins).toBeGreaterThan(0);
-  });
-
-  it('computes 2-piece and 4-piece set bonuses and auto-equips strongest gear across 6 slots', () => {
-    let state = createInitialSave();
-    const abyssItems = GEAR_ITEMS.filter((i) => i.setId === 'abyss').slice(0, 4);
-    for (const item of abyssItems) {
-      state.ownedItems[item.id] = { itemId: item.id, stars: 1, count: 1 };
-    }
-    state = autoEquipBest(state);
-    const stats = computeTotalStats(state);
-    const abyssSet = stats.activeSets.find((s) => s.set.id === 'abyss');
-    expect(abyssSet).toBeDefined();
-    expect(abyssSet!.active2).toBe(true);
-    expect(abyssSet!.active4).toBe(true);
-    expect(stats.powerRating).toBeGreaterThan(1000);
-  });
-
-  it('claims Codex gem rewards only once per discovered item', () => {
-    let state = createInitialSave();
-    state.ownedItems[GEAR_ITEMS[0].id] = { itemId: GEAR_ITEMS[0].id, stars: 1, count: 1 };
-    state.ownedItems[GEAR_ITEMS[1].id] = { itemId: GEAR_ITEMS[1].id, stars: 1, count: 1 };
-    const startGems = state.gems;
-
-    const claimed = claimCodexReward(state);
-    expect(claimed.claimedCount).toBe(2);
-    expect(claimed.gemsGained).toBe(2 * CODEX_CLAIM_GEMS);
-    expect(claimed.nextState.gems).toBe(startGems + 2 * CODEX_CLAIM_GEMS);
-
-    const repeat = claimCodexReward(claimed.nextState);
-    expect(repeat.claimedCount).toBe(0);
-    expect(repeat.gemsGained).toBe(0);
-  });
-
-  it('handles fidget tap cap, upgrades, equip, and custom quests', () => {
-    let state = createInitialSave();
-    for (let i = 0; i < MAX_FIDGET_COINS_PER_CYCLE + 5; i += 1) {
-      state = applyFidgetTap(state).nextState;
-    }
-    expect(state.coins).toBe(MAX_FIDGET_COINS_PER_CYCLE);
-
-    const cost = getUpgradeCost('atk', 0);
-    state = upgradeStat(state, 'atk');
-    expect(state.coins).toBe(MAX_FIDGET_COINS_PER_CYCLE - cost);
-
-    state.ownedItems[GEAR_ITEMS[0].id] = { itemId: GEAR_ITEMS[0].id, stars: 1, count: 1 };
-    state = equipItem(state, GEAR_ITEMS[0].id);
-    expect(state.equipped.weapon).toBe(GEAR_ITEMS[0].id);
-
-    state = addCustomQuest(state, 'เก็บโต๊ะ 1 นาที', 'light');
-    expect(state.customQuests).toHaveLength(1);
+    const beforeAtk = computePartyStats(codex.nextState).heroes.knight.atk;
+    const upgraded = upgradeStat({ ...codex.nextState, coins: 500 }, 'atk');
+    expect(computePartyStats(upgraded).heroes.knight.atk).toBeGreaterThan(beforeAtk);
   });
 });

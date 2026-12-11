@@ -1,0 +1,162 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — QuestBit V3 Cloud Save
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// and access patterns:
+//
+// Virtual Parent Path: users/{userId}
+//   - No document is stored or accessible at /users/{userId}.
+//   - Listing /users or reading/writing user root docs is denied.
+//
+// Collection: users/{userId}/saves
+// Document ID: 'main' (single canonical cloud save slot per user)
+// Fields (strict schema — no extraneous fields allowed):
+//   - uid: string (required, immutable, must equal userId and request.auth.uid, 1..128 chars)
+//       Owner Firebase Auth UID for defense-in-depth identity binding.
+//   - version: int (required, range 1..100)
+//       Save schema version (currently 3).
+//   - updatedAt: timestamp (required, must equal request.time via serverTimestamp())
+//       Server-authoritative last-saved timestamp.
+//   - saveJson: string (required, 1..200000 chars and <= 200000 UTF-8 bytes)
+//       Serialized QuestBit SaveState JSON payload.
+//
+// Access Patterns:
+//   - Authenticated user reads/writes/deletes only their own
+//     doc at users/{request.auth.uid}/saves/main using getDoc,
+//     setDoc, updateDoc, and deleteDoc.
+//   - Collection listing (list) is explicitly denied everywhere.
+//   - All other collections, subcollections, and save IDs are
+//     denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user owns the existing document via its uid field
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource != null &&
+             'uid' in resource.data &&
+             resource.data.uid == request.auth.uid;
+    }
+
+    // Verify uid field matches the authenticated user on create
+    function uidUnchanged() {
+      return 'uid' in request.resource.data &&
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Verify uid field is not modified on update
+    function uidNotModified() {
+      return 'uid' in request.resource.data &&
+             resource != null &&
+             'uid' in resource.data &&
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    // Verify document contains all required fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Verify document contains only allowed fields (strict schema, no pollution)
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Verify immutable fields were not added, removed, or changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (MUST be called on BOTH create and update)
+    // ===============================================================
+
+    // Validate the QuestBit cloud save document schema, types, bounds, and server timestamp
+    function isValidSaveDocument(data, userId) {
+      let allowedKeys = ['uid', 'version', 'updatedAt', 'saveJson'];
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(allowedKeys) &&
+             // Identity binding & length bound
+             data.uid is string &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 128 &&
+             data.uid == userId &&
+             data.uid == request.auth.uid &&
+             // Save schema version (strict integer within 1..100)
+             data.version is int &&
+             data.version >= 1 &&
+             data.version <= 100 &&
+             // Server-authoritative timestamp (must use serverTimestamp())
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time &&
+             // Serialized SaveState JSON with DoS / bloat protection (chars & UTF-8 bytes)
+             data.saveJson is string &&
+             data.saveJson.size() > 0 &&
+             data.saveJson.size() <= 200000 &&
+             data.saveJson.toUtf8().size() <= 200000;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Deny all access to /users root documents and prevent listing /users
+    match /users/{userId} {
+      allow read, write: if false;
+
+      // Single canonical save slot per user: users/{userId}/saves/main
+      match /saves/main {
+        // Owner can get their own save doc (resource == null allowed so first-time
+        // players checking for an existing cloud save receive exists() == false)
+        allow get: if isOwner(userId) && (resource == null || isDocOwner());
+
+        // Disallow listing saves collection
+        allow list: if false;
+
+        // Owner can create their main save doc if full schema & ownership checks pass
+        allow create: if isOwner(userId) &&
+                         uidUnchanged() &&
+                         isValidSaveDocument(request.resource.data, userId);
+
+        // Owner can update their main save doc only if ownership is intact,
+        // uid remains immutable, and full schema validation passes
+        allow update: if isOwner(userId) &&
+                         isDocOwner() &&
+                         uidNotModified() &&
+                         areImmutableFieldsUnchanged(['uid']) &&
+                         isValidSaveDocument(request.resource.data, userId);
+
+        // Owner can delete their own main save doc (idempotent if non-existent)
+        allow delete: if isOwner(userId) && (resource == null || isDocOwner());
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+    // Explicitly deny all other collections, subcollections, and save slots
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

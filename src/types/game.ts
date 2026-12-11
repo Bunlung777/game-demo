@@ -1,5 +1,3 @@
-export type EnergyLevel = 'light' | 'normal' | 'high';
-
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export type GearSlot = 'weapon' | 'offhand' | 'hat' | 'armor' | 'wings' | 'pet';
@@ -12,7 +10,29 @@ export type StatKey = 'atk' | 'luck' | 'crit';
 
 export type BannerId = 'standard' | 'armory' | 'celestial_pets';
 
-export type TabKey = 'adventure' | 'gacha' | 'inventory' | 'upgrade' | 'map';
+export type TabKey = 'battle' | 'modes' | 'gacha' | 'party' | 'upgrade';
+
+export type BattleMode = 'campaign' | 'dungeon' | 'tower';
+
+export type DungeonId = 'gold_mine' | 'gem_vault' | 'relic_armory';
+
+export type SkillTargetType = 'single_enemy' | 'all_enemies' | 'all_allies';
+
+export type SkillVfxType =
+  | 'slash'
+  | 'shield'
+  | 'pierce'
+  | 'judgment'
+  | 'arcane_bolt'
+  | 'fire_rain'
+  | 'heal'
+  | 'supernova'
+  | 'shadow_stab'
+  | 'assassinate'
+  | 'buff'
+  | 'blade_dance'
+  | 'enemy_hit'
+  | 'enemy_aoe';
 
 export type MonsterArchetype =
   | 'goblin'
@@ -27,14 +47,6 @@ export type MonsterArchetype =
   | 'owl'
   | 'phoenix'
   | 'overlord';
-
-export interface Quest {
-  id: string;
-  title: string;
-  energy: EnergyLevel;
-  suggestedSec: number;
-  custom?: boolean;
-}
 
 export interface GearItem {
   id: string;
@@ -76,6 +88,133 @@ export interface ActiveSetStatus {
   equippedCount: number;
   active2: boolean;
   active4: boolean;
+}
+
+export interface HeroStats {
+  heroClass: HeroClass;
+  maxHp: number;
+  atk: number;
+  def: number;
+  luck: number;
+  crit: number;
+  spd: number;
+  powerRating: number;
+  activeSets: ActiveSetStatus[];
+}
+
+export interface PartyComputedStats {
+  heroes: Record<HeroClass, HeroStats>;
+  totalPower: number;
+  partyLuck: number;
+}
+
+export interface SkillDef {
+  id: string;
+  heroClass: HeroClass;
+  name: string;
+  shortDesc: string;
+  mpCost: number;
+  ultCost: number; // 0 or 100
+  mpGain: number;
+  ultGain: number;
+  targetType: SkillTargetType;
+  dmgMultiplier?: number;
+  healMultiplier?: number;
+  shieldMultiplier?: number;
+  bonusCrit?: number;
+  armorPierce?: number; // 0..1
+  executeBonus?: number; // bonus multiplier when target HP < 50%
+  buffAtkTurns?: number;
+  buffCritTurns?: number;
+  vfxType: SkillVfxType;
+  accentColor: string;
+}
+
+export interface EnemyIntent {
+  type: 'single' | 'heavy' | 'aoe';
+  label: string;
+  multiplier: number;
+}
+
+export interface BattleUnit {
+  id: string;
+  side: 'ally' | 'enemy';
+  slotIndex: number; // 0, 1, 2
+  name: string;
+  heroClass?: HeroClass;
+  monsterDef?: MonsterDef;
+  isBoss?: boolean;
+  maxHp: number;
+  hp: number;
+  shield: number;
+  maxMp: number;
+  mp: number;
+  ult: number; // 0..100
+  atk: number;
+  def: number;
+  crit: number;
+  spd: number;
+  atkBuffTurns: number;
+  critBuffTurns: number;
+  intent?: EnemyIntent;
+}
+
+export interface BattleHitPopup {
+  unitId: string;
+  text: string;
+  color: string;
+  isCrit?: boolean;
+}
+
+export interface BattleActionVisual {
+  seq: number;
+  actorId: string;
+  actorSide: 'ally' | 'enemy';
+  targetIds: string[];
+  vfxType: SkillVfxType;
+  accentColor: string;
+  skillName: string;
+  popups: BattleHitPopup[];
+}
+
+export interface BattleRewardSummary {
+  coins: number;
+  gems: number;
+  tickets: number;
+  exp: number;
+  leveledUp: boolean;
+  newLevel: number;
+  unlockedNewZone?: string;
+  newTowerRecord?: number;
+  droppedItem?: {
+    item: GearItem;
+    outcome: 'new' | 'upgraded' | 'maxed';
+    newStars: number;
+    bonusCoins: number;
+  };
+}
+
+export interface BattleState {
+  mode: BattleMode;
+  title: string;
+  subtitle: string;
+  bgAsset: string;
+  zoneIndex: number;
+  stageIndex: number;
+  dungeonId?: DungeonId;
+  dungeonTier?: 1 | 2 | 3;
+  towerFloor?: number;
+  allies: BattleUnit[];
+  enemies: BattleUnit[];
+  turnNumber: number;
+  phase: 'player_turn' | 'enemy_turn' | 'victory' | 'defeat';
+  activeAllyId: string | null;
+  actedAllyIds: string[];
+  pendingEnemyIds: string[];
+  selectedEnemyId: string | null;
+  logs: string[];
+  lastAction: BattleActionVisual | null;
+  rewards: BattleRewardSummary | null;
 }
 
 export interface GachaBannerDef {
@@ -138,66 +277,33 @@ export interface ZoneDef {
   monsters: MonsterDef[]; // 3 normal + 1 boss
 }
 
-export interface ComputedStats {
-  atk: number;
-  luck: number;
-  crit: number;
-  powerRating: number;
-  activeSets: ActiveSetStatus[];
-}
-
-export interface QuestCompletionResult {
-  damage: number;
-  isCrit: boolean;
-  coinsEarned: number;
-  gemsEarned: number;
-  ticketsEarned: number;
-  expEarned: number;
-  leveledUp: boolean;
-  newLevel: number;
-  monsterDefeated: boolean;
-  wasBoss: boolean;
-  defeatedMonsterName: string;
-  unlockedNewZone: boolean;
-  newZoneName?: string;
-}
-
-export interface ActiveEncounter {
-  zoneIndex: number;
-  stageIndex: number; // 0, 1, 2, 3 (3 = boss)
-  currentHp: number;
-  maxHp: number;
-}
-
 export interface PityState {
-  epic: number; // guarantees Epic+ at 10
-  legendary: number; // guarantees Legendary+ at 30
-  mythic: number; // guarantees Mythic at 60
+  epic: number;
+  legendary: number;
+  mythic: number;
 }
+
+export type PartyEquipment = Record<HeroClass, Record<GearSlot, string | null>>;
 
 export interface SaveState {
   version: number;
-  heroClass: HeroClass;
-  heroLevel: number;
-  heroExp: number;
+  partyLevel: number;
+  partyExp: number;
   coins: number;
   gems: number;
   tickets: number;
   upgrades: Record<StatKey, number>;
   ownedItems: Record<string, OwnedItem>;
   claimedCodexIds: string[];
-  equipped: Record<GearSlot, string | null>;
-  encounter: ActiveEncounter;
+  partyEquipped: PartyEquipment;
+  campaignZone: number;
+  campaignStage: number; // 0..3
   highestZoneUnlocked: number;
-  selectedEnergy: EnergyLevel;
-  activeQuestId: string | null;
-  lastQuestId: string | null;
-  customQuests: Quest[];
-  hiddenQuestIds: string[];
+  highestTowerFloor: number; // 0 means hasn't cleared floor 1 yet
   pity: PityState;
   totalPulls: number;
-  fidgetCoinsThisCycle: number;
-  totalQuestsCompleted: number;
+  totalBattlesWon: number;
   totalBossesDefeated: number;
   soundEnabled: boolean;
+  updatedAtMs: number;
 }

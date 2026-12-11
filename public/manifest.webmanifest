@@ -1,11 +1,11 @@
 {
-  "name": "QuestBit — ผจญภัยภารกิจจิ๋ว",
+  "name": "QuestBit — Turn-Based Party Pixel RPG",
   "short_name": "QuestBit",
-  "description": "เกมผจญภัย Pixel Art สุ่มภารกิจจิ๋ว 1-3 นาที หาของอัปตัวละครสำหรับคนสมาธิสั้น",
+  "description": "เกม Turn-Based Party Pixel RPG 3v3 เลือกสกิล ดันเจี้ยนฟาร์ม หอคอยไต่ชั้น และกาชา 60 อุปกรณ์",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#14121d",
-  "theme_color": "#14121d",
+  "background_color": "#110e1c",
+  "theme_color": "#110e1c",
   "orientation": "portrait",
   "icons": [
     {

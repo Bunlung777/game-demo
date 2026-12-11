@@ -1,14 +1,14 @@
 import React from 'react';
-import { expForNextLevel, getUpgradeCost, MAX_CRIT_CHANCE } from '../engine/gameEngine';
-import type { ComputedStats, StatKey } from '../types/game';
+import { expForNextLevel, getUpgradeCost } from '../engine/gameEngine';
+import type { PartyComputedStats, StatKey } from '../types/game';
 
 interface UpgradeTabProps {
-  heroLevel: number;
-  heroExp: number;
+  partyLevel: number;
+  partyExp: number;
   coins: number;
   upgrades: Record<StatKey, number>;
-  stats: ComputedStats;
-  totalQuestsCompleted: number;
+  partyStats: PartyComputedStats;
+  totalBattlesWon: number;
   totalBossesDefeated: number;
   onUpgrade: (stat: StatKey) => void;
 }
@@ -22,39 +22,39 @@ const UPGRADE_CARDS: Array<{
 }> = [
   {
     key: 'atk',
-    title: 'พลังโจมตี (ATK)',
-    desc: 'ฟันมอนสเตอร์และบอสแรงขึ้น ผ่านด่านไวขึ้น (คูณเพิ่มกับโบนัสเซ็ตด้วย!)',
-    perRankText: '+2 ATK ต่อขั้น',
+    title: 'ฝึกพลังโจมตี & กายภาพทั้งทีม',
+    desc: 'เพิ่ม ATK +4, HP +14 และ DEF ให้ฮีโร่ทั้ง 3 ตัวพร้อมกัน!',
+    perRankText: 'มีผลทั้งปาร์ตี้ 3 ตัว',
     color: '#ff6b6b',
   },
   {
     key: 'luck',
-    title: 'โชคลาภ (LUCK)',
-    desc: 'เพิ่มเรทดรอป Epic–Mythic ในตู้กาชา โอกาสได้ตั๋วสุ่มฟรี และโบนัสเหรียญ',
-    perRankText: '+3% LUCK ต่อขั้น',
+    title: 'พรแห่งโชคลาภ (LUCK)',
+    desc: 'เพิ่มเรทดรอป Epic–Mythic ในตู้กาชา โอกาสได้ตั๋วสุ่ม และโบนัสเหรียญ',
+    perRankText: '+3% LUCK ทั้งทีมต่อขั้น',
     color: '#63f5b2',
   },
   {
     key: 'crit',
-    title: 'คริติคอล (CRIT)',
-    desc: 'เพิ่มโอกาสฟันติดคริ 1.85 เท่า พร้อมเอฟเฟกต์จอสั่นสีทอง',
-    perRankText: `+3% CRIT ต่อขั้น (สูงสุด ${MAX_CRIT_CHANCE}%)`,
+    title: 'ฝึกคริติคอลทั้งทีม (CRIT)',
+    desc: 'เพิ่มโอกาสโจมตีและใช้สกิลติดคริ 1.75 เท่าให้ฮีโร่ทั้ง 3 ตัว',
+    perRankText: '+3% CRIT ทั้งทีมต่อขั้น',
     color: '#ffd166',
   },
 ];
 
 export const UpgradeTab: React.FC<UpgradeTabProps> = ({
-  heroLevel,
-  heroExp,
+  partyLevel,
+  partyExp,
   coins,
   upgrades,
-  stats,
-  totalQuestsCompleted,
+  partyStats,
+  totalBattlesWon,
   totalBossesDefeated,
   onUpgrade,
 }) => {
-  const nextExp = expForNextLevel(heroLevel);
-  const expPct = Math.min(100, Math.round((heroExp / nextExp) * 100));
+  const nextExp = expForNextLevel(partyLevel);
+  const expPct = Math.min(100, Math.round((partyExp / nextExp) * 100));
 
   return (
     <div className="tab-stack">
@@ -62,18 +62,19 @@ export const UpgradeTab: React.FC<UpgradeTabProps> = ({
         <div className="upgrade-summary-head">
           <div>
             <h2>
-              เลเวล {heroLevel} · <span className="cp-inline">CP {stats.powerRating.toLocaleString()}</span>
+              เลเวลปาร์ตี้ {partyLevel} ·{' '}
+              <span className="cp-inline">CP {partyStats.totalPower.toLocaleString()}</span>
             </h2>
             <p className="subtle-copy">
-              ทำเควสต์สำเร็จ {totalQuestsCompleted} ครั้ง · ปราบบอส {totalBossesDefeated} ตัว
+              ชนะการต่อสู้ {totalBattlesWon} ครั้ง · ปราบบอส {totalBossesDefeated} ตัว
             </p>
           </div>
           <div className="coins-big-pill">{coins}G</div>
         </div>
         <div className="exp-row">
-          <span>EXP สู่เลเวลถัดไป (+2 ATK และ +60 เพชรฟรี!)</span>
+          <span>EXP สู่เลเวลถัดไป (ทั้งทีมเก่งขึ้น + รับ 80 เพชรฟรี!)</span>
           <span>
-            {heroExp}/{nextExp}
+            {partyExp}/{nextExp}
           </span>
         </div>
         <div className="exp-bar-track">
@@ -85,9 +86,13 @@ export const UpgradeTab: React.FC<UpgradeTabProps> = ({
         {UPGRADE_CARDS.map((card) => {
           const rank = upgrades[card.key];
           const cost = getUpgradeCost(card.key, rank);
-          const isMaxCrit = card.key === 'crit' && stats.crit >= MAX_CRIT_CHANCE;
-          const canAfford = coins >= cost && !isMaxCrit;
-          const currentValue = card.key === 'atk' ? `${stats.atk}` : `${stats[card.key]}%`;
+          const canAfford = coins >= cost;
+          const avgStat =
+            card.key === 'atk'
+              ? `ATK รวม ${partyStats.heroes.knight.atk + partyStats.heroes.mage.atk + partyStats.heroes.assassin.atk}`
+              : card.key === 'luck'
+                ? `${partyStats.partyLuck}%`
+                : `เฉลี่ย ${Math.round((partyStats.heroes.knight.crit + partyStats.heroes.mage.crit + partyStats.heroes.assassin.crit) / 3)}%`;
 
           return (
             <section key={card.key} className="pixel-panel upgrade-card">
@@ -99,7 +104,7 @@ export const UpgradeTab: React.FC<UpgradeTabProps> = ({
                 <p className="subtle-copy">{card.desc}</p>
                 <div className="upgrade-values">
                   <span>
-                    ค่าสุทธิ: <strong>{currentValue}</strong>
+                    ปัจจุบัน: <strong>{avgStat}</strong>
                   </span>
                   <span className="per-rank-hint">({card.perRankText})</span>
                 </div>
@@ -110,7 +115,7 @@ export const UpgradeTab: React.FC<UpgradeTabProps> = ({
                 onClick={() => onUpgrade(card.key)}
                 disabled={!canAfford}
               >
-                {isMaxCrit ? 'เต็มแล้ว' : `อัปเกรด (${cost} เหรียญ)`}
+                อัปเกรดทั้งทีม ({cost} เหรียญ)
               </button>
             </section>
           );
