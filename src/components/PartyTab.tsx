@@ -1,49 +1,96 @@
 import React, { useState } from 'react';
 import { CODEX_CLAIM_GEMS } from '../data/banners';
+import { ELEMENT_META, HERO_MAP, HERO_ROSTER, ROLE_META } from '../data/heroes';
+import { GEAR_ITEMS, GEAR_MAP, GEAR_SETS, RARITY_META, RARITY_ORDER, SLOT_META } from '../data/items';
 import {
-  GEAR_ITEMS,
-  GEAR_MAP,
-  GEAR_SETS,
-  HERO_CLASS_META,
-  RARITY_META,
-  RARITY_ORDER,
-  SLOT_META,
-} from '../data/items';
-import { HERO_PORTRAITS } from '../data/skills';
+  getEffectiveRuneMainValue,
+  getRunePowerScore,
+  RUNE_MAIN_LABELS,
+  RUNE_SETS,
+  SUBSTAT_LABELS,
+} from '../data/runes';
 import {
+  ALL_RUNE_SLOTS,
   ALL_SLOTS,
+  computeActiveTeamPower,
+  computeHeroStats,
+  emptySlotRecord,
+  expForHeroLevel,
   findItemWearer,
-  getEffectiveItemStats,
-  PARTY_CLASSES,
+  findRuneWearer,
+  getAscensionCost,
+  getGearMainStatLabel,
+  getGearVisualTier,
+  MAX_ASCENSION,
+  MAX_STARS,
 } from '../engine/gameEngine';
-import type { GearSlot, HeroClass, PartyComputedStats, SaveState } from '../types/game';
+import type { GearSlot, Rarity, RuneMainStatType, RuneSlot, SaveState } from '../types/game';
 import { GearIconCanvas, HeroPreviewCanvas } from './PixelPreviews';
+
+const isPctRuneMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
 
 interface PartyTabProps {
   state: SaveState;
-  partyStats: PartyComputedStats;
-  onEquipForHero: (heroClass: HeroClass, itemId: string) => void;
-  onAutoEquipParty: () => void;
-  onClaimCodex: (itemId?: string) => void;
+  onToggleInTeam: (heroId: string) => void;
+  onFeedPotion: (heroId: string, count: number) => void;
+  onAscendHero: (heroId: string) => void;
+  onAwakenHero: (heroId: string) => void;
+  onEquipForHero: (heroId: string, itemId: string) => void;
+  onAutoEquipTeam: () => void;
+  onEquipRune: (heroId: string, runeId: string) => void;
+  onUnequipRune: (heroId: string, slot: RuneSlot) => void;
+  onAutoEquipRunes: (heroId: string) => void;
+  onGoToDungeons: () => void;
+  onClaimCodex: (targetId?: string) => void;
 }
 
 export const PartyTab: React.FC<PartyTabProps> = ({
   state,
-  partyStats,
+  onToggleInTeam,
+  onFeedPotion,
+  onAscendHero,
+  onAwakenHero,
   onEquipForHero,
-  onAutoEquipParty,
+  onAutoEquipTeam,
+  onEquipRune,
+  onUnequipRune,
+  onAutoEquipRunes,
+  onGoToDungeons,
   onClaimCodex,
 }) => {
-  const [selectedHero, setSelectedHero] = useState<HeroClass>('knight');
-  const [subMode, setSubMode] = useState<'bag' | 'codex'>('bag');
+  const [selectedHeroId, setSelectedHeroId] = useState<string>(
+    state.activeTeamIds[0] ?? Object.keys(state.ownedHeroes)[0] ?? 'h_kaelos'
+  );
+  const [subMode, setSubMode] = useState<'upgrade' | 'equip' | 'runes' | 'codex'>('upgrade');
   const [filterSlot, setFilterSlot] = useState<GearSlot | 'all'>('all');
+  const [filterRuneSlot, setFilterRuneSlot] = useState<RuneSlot | 'all'>('all');
+  const [codexRarity, setCodexRarity] = useState<Rarity>('mythic');
 
-  const heroStats = partyStats.heroes[selectedHero];
-  const heroEquipped = state.partyEquipped[selectedHero];
-  const ownedCount = Object.keys(state.ownedItems).length;
-  const claimedSet = new Set(state.claimedCodexIds);
-  const unclaimedIds = Object.keys(state.ownedItems).filter(
-    (id) => GEAR_MAP[id] && !claimedSet.has(id)
+  const safeHeroId = state.ownedHeroes[selectedHeroId]
+    ? selectedHeroId
+    : state.activeTeamIds[0] ?? Object.keys(state.ownedHeroes)[0];
+
+  const heroDef = HERO_MAP[safeHeroId];
+  const ownedHero = state.ownedHeroes[safeHeroId];
+  const heroStats = computeHeroStats(state, safeHeroId);
+  const { totalPower } = computeActiveTeamPower(state);
+  const isInTeam = state.activeTeamIds.includes(safeHeroId);
+
+  const ascCost = ownedHero ? getAscensionCost(ownedHero.ascension) : { shards: 99, coins: 999 };
+  const canAscend =
+    Boolean(ownedHero) &&
+    ownedHero.ascension < MAX_ASCENSION &&
+    state.materials.ascensionShards >= ascCost.shards &&
+    state.coins >= ascCost.coins;
+  const canAwaken =
+    Boolean(ownedHero) && ownedHero.stars < MAX_STARS && ownedHero.shards >= 1;
+  const canPotion =
+    Boolean(ownedHero && heroStats) &&
+    ownedHero.level < heroStats!.levelCap &&
+    state.materials.expPotions > 0;
+
+  const ownedHeroList = HERO_ROSTER.filter((h) => Boolean(state.ownedHeroes[h.id])).sort(
+    (a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]
   );
 
   const bagItems = GEAR_ITEMS.filter((item) => {
@@ -51,302 +98,684 @@ export const PartyTab: React.FC<PartyTabProps> = ({
     return Boolean(state.ownedItems[item.id]);
   }).sort((a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]);
 
-  const codexItems = GEAR_ITEMS.filter((item) =>
-    filterSlot === 'all' ? true : item.slot === filterSlot
-  ).sort((a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]);
+  const runeBag = Object.values(state.ownedRunes ?? {})
+    .filter((r) => (filterRuneSlot === 'all' ? true : r.slot === filterRuneSlot))
+    .sort((a, b) => getRunePowerScore(b) - getRunePowerScore(a));
+
+  const claimedSet = new Set(state.claimedCodexIds);
+  const unclaimedCount =
+    Object.keys(state.ownedHeroes).filter((id) => !claimedSet.has(id)).length +
+    Object.keys(state.ownedItems).filter((id) => !claimedSet.has(id)).length;
 
   return (
     <div className="tab-stack">
-      {/* 3-Hero Selector Header */}
-      <section className="pixel-panel hero-showcase">
+      {/* Active 3-Hero Team Bar */}
+      <section className="pixel-panel">
         <div className="party-header-row">
           <div>
-            <h2 className="section-heading">จัดอุปกรณ์ปาร์ตี้ 3 ฮีโร่</h2>
-            <span className="cp-badge">พลังรบทั้งทีม CP {partyStats.totalPower.toLocaleString()}</span>
+            <h2 className="section-heading">ทีมต่อสู้ ({state.activeTeamIds.length}/3 ตัว)</h2>
+            <span className="cp-badge">พลังรบทีม CP {totalPower.toLocaleString()}</span>
           </div>
           <button
             type="button"
             className="pixel-btn pixel-btn-success auto-equip-btn"
-            onClick={onAutoEquipParty}
-            disabled={ownedCount === 0}
+            onClick={onAutoEquipTeam}
           >
-            จัดชุดแรงสุดทั้งทีม
+            จัดชุดแรงสุดให้ทีม
           </button>
         </div>
 
-        {/* 3 Hero Selector Cards with 16-bit Portraits */}
-        <div className="hero-select-grid">
-          {PARTY_CLASSES.map((cls) => {
-            const active = selectedHero === cls;
-            const hStat = partyStats.heroes[cls];
+        {/* Owned Hero Roster Picker */}
+        <div className="roster-scroll-grid">
+          {ownedHeroList.map((h) => {
+            const owned = state.ownedHeroes[h.id];
+            const inSquad = state.activeTeamIds.includes(h.id);
+            const selected = h.id === safeHeroId;
+            const r = RARITY_META[h.rarity];
             return (
               <button
-                key={cls}
+                key={h.id}
                 type="button"
-                className={`hero-select-card ${active ? 'hero-select-active' : ''}`}
-                style={active ? { borderColor: HERO_CLASS_META[cls].trim } : undefined}
-                onClick={() => setSelectedHero(cls)}
+                className={`roster-tile ${selected ? 'roster-tile-selected' : ''}`}
+                style={{ borderColor: selected ? '#ffd166' : r.border, backgroundColor: r.bg }}
+                onClick={() => setSelectedHeroId(h.id)}
               >
-                <img
-                  src={HERO_PORTRAITS[cls]}
-                  alt={HERO_CLASS_META[cls].name}
-                  className="hero-portrait-md"
+                <div className="roster-tile-top">
+                  <span style={{ color: r.color }}>LV.{owned.level}</span>
+                  {inSquad && <span className="in-team-tag">ในทีม</span>}
+                </div>
+                <HeroPreviewCanvas
+                  heroId={h.id}
+                  visualTier={Math.min(4, owned.ascension + (owned.stars - 1))}
+                  equipped={owned.equipped}
+                  ownedItems={state.ownedItems}
+                  size={62}
                 />
-                <span className="hero-select-name">{HERO_CLASS_META[cls].name}</span>
-                <small className="hero-select-cp">CP {hStat.powerRating}</small>
+                <span className="roster-tile-name">{h.name}</span>
+                <span className="slot-stars">{'★'.repeat(owned.stars)}</span>
               </button>
             );
           })}
         </div>
-
-        {/* Selected Hero Live Paper-Doll Preview + Stats */}
-        <div className="hero-showcase-top">
-          <HeroPreviewCanvas heroClass={selectedHero} equipped={heroEquipped} size={124} />
-          <div className="hero-showcase-info">
-            <div className="hero-showcase-title">
-              <h2>
-                {HERO_CLASS_META[selectedHero].name} <small>LV.{state.partyLevel}</small>
-              </h2>
-              <span className="subtle-copy">{HERO_CLASS_META[selectedHero].title}</span>
-            </div>
-            <div className="hero-stat-grid-4">
-              <div className="mini-stat-box">
-                <small>HP</small>
-                <strong>{heroStats.maxHp}</strong>
-              </div>
-              <div className="mini-stat-box">
-                <small>ATK</small>
-                <strong>{heroStats.atk}</strong>
-              </div>
-              <div className="mini-stat-box">
-                <small>DEF</small>
-                <strong>{heroStats.def}</strong>
-              </div>
-              <div className="mini-stat-box">
-                <small>CRIT</small>
-                <strong>{heroStats.crit}%</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 6 Equipped Slots Grid */}
-        <div className="equipped-slots-grid-6">
-          {ALL_SLOTS.map((slot) => {
-            const eqId = heroEquipped[slot];
-            const item = eqId ? GEAR_MAP[eqId] : null;
-            const owned = eqId ? state.ownedItems[eqId] : null;
-            const rarity = item ? RARITY_META[item.rarity] : null;
-            return (
-              <div
-                key={slot}
-                className="equipped-slot-card"
-                style={rarity ? { borderColor: rarity.border, backgroundColor: rarity.bg } : undefined}
-              >
-                <span className="slot-caption">{SLOT_META[slot].shortLabel}</span>
-                {item && owned ? (
-                  <>
-                    <GearIconCanvas item={item} size={42} />
-                    <span className="slot-item-name">{item.name}</span>
-                    <span className="slot-stars">{'★'.repeat(owned.stars)}</span>
-                  </>
-                ) : (
-                  <div className="slot-empty">ยังว่าง</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Active Set Bonuses for Selected Hero */}
-        {heroStats.activeSets.length > 0 && (
-          <div className="active-sets-box">
-            <span className="active-sets-title">
-              โบนัสเซ็ตของ {HERO_CLASS_META[selectedHero].name}:
-            </span>
-            <div className="active-sets-list">
-              {heroStats.activeSets.map((s) => (
-                <div
-                  key={s.set.id}
-                  className="active-set-chip"
-                  style={{ borderColor: s.set.color }}
-                >
-                  <strong style={{ color: s.set.color }}>
-                    {s.set.name} ({s.equippedCount} ชิ้น)
-                  </strong>
-                  <small>
-                    {s.active4
-                      ? `2 ชิ้น: ${s.set.bonus2Text} · 4 ชิ้น: ${s.set.bonus4Text}`
-                      : `2 ชิ้น: ${s.set.bonus2Text}`}
-                  </small>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* Bag / Codex Switch */}
-      <div className="submode-switch">
-        <button
-          type="button"
-          className={`submode-btn ${subMode === 'bag' ? 'submode-btn-active' : ''}`}
-          onClick={() => setSubMode('bag')}
-        >
-          กระเป๋าอุปกรณ์ ({ownedCount})
-        </button>
-        <button
-          type="button"
-          className={`submode-btn ${subMode === 'codex' ? 'submode-btn-active' : ''}`}
-          onClick={() => setSubMode('codex')}
-        >
-          สมุดสะสม ({ownedCount}/{GEAR_ITEMS.length})
-          {unclaimedIds.length > 0 && <span className="dot-badge">{unclaimedIds.length}</span>}
-        </button>
-      </div>
-
-      {/* Bag / Codex List */}
-      <section className="pixel-panel inventory-list-panel">
-        {subMode === 'codex' && unclaimedIds.length > 0 && (
-          <button
-            type="button"
-            className="pixel-btn pixel-btn-primary full-width-btn codex-claim-all-btn"
-            onClick={() => onClaimCodex()}
-          >
-            รับเพชรสมุดสะสมทั้งหมด (+{unclaimedIds.length * CODEX_CLAIM_GEMS} เพชร!)
-          </button>
-        )}
-
-        <div className="filter-pills">
-          <button
-            type="button"
-            className={`filter-pill ${filterSlot === 'all' ? 'filter-pill-active' : ''}`}
-            onClick={() => setFilterSlot('all')}
-          >
-            ทั้งหมด
-          </button>
-          {ALL_SLOTS.map((slot) => (
-            <button
-              key={slot}
-              type="button"
-              className={`filter-pill ${filterSlot === slot ? 'filter-pill-active' : ''}`}
-              onClick={() => setFilterSlot(slot)}
-            >
-              {SLOT_META[slot].shortLabel}
-            </button>
-          ))}
-        </div>
-
-        {subMode === 'bag' ? (
-          bagItems.length === 0 ? (
-            <div className="empty-box">ยังไม่มีอุปกรณ์ในหมวดนี้ ไปสุ่มกาชาหรือลงดันเจี้ยนคลังแสงได้เลย!</div>
-          ) : (
-            <div className="gear-grid">
-              {bagItems.map((item) => {
-                const owned = state.ownedItems[item.id];
-                const wearer = findItemWearer(state, item.id);
-                const isEquippedHere = wearer === selectedHero;
-                const rarity = RARITY_META[item.rarity];
-                const eff = getEffectiveItemStats(item, owned.stars);
-                const setInfo = item.setId ? GEAR_SETS[item.setId] : null;
-
-                return (
-                  <div
-                    key={item.id}
-                    className={`gear-card ${isEquippedHere ? 'gear-card-equipped' : ''}`}
-                    style={{ borderColor: rarity.border }}
+      {/* Selected Hero Full Inspector + Evolution Preview */}
+      {heroDef && ownedHero && heroStats && (
+        <section className="pixel-panel hero-showcase">
+          <div className="hero-showcase-top">
+            <HeroPreviewCanvas
+              heroId={heroDef.id}
+              visualTier={heroStats.visualTier}
+              equipped={ownedHero.equipped}
+              ownedItems={state.ownedItems}
+              size={132}
+            />
+            <div className="hero-showcase-info">
+              <div className="hero-showcase-title">
+                <h2>
+                  {heroDef.name} <small>LV.{ownedHero.level}/{heroStats.levelCap}</small>
+                </h2>
+                <div className="reveal-badges">
+                  <span
+                    className="rarity-pill"
+                    style={{
+                      color: RARITY_META[heroDef.rarity].color,
+                      borderColor: RARITY_META[heroDef.rarity].border,
+                    }}
                   >
-                    <div className="gear-card-head">
-                      <span style={{ color: rarity.color }}>{rarity.label}</span>
-                      <span className="gear-stars">{'★'.repeat(owned.stars)}</span>
-                    </div>
-                    <div className="gear-card-mid">
-                      <GearIconCanvas item={item} size={46} />
-                      <div className="gear-card-meta">
-                        <div className="gear-name">{item.name}</div>
-                        {setInfo && (
-                          <div className="gear-set-mini" style={{ color: setInfo.color }}>
-                            {setInfo.name}
-                          </div>
-                        )}
-                        <div className="gear-stats-inline">
-                          {eff.atk > 0 && <span>ATK+{eff.atk * 2}</span>}
-                          {eff.luck > 0 && <span>LUCK+{eff.luck}%</span>}
-                          {eff.crit > 0 && <span>CRIT+{eff.crit}%</span>}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`pixel-btn gear-equip-btn ${isEquippedHere ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
-                      onClick={() => onEquipForHero(selectedHero, item.id)}
-                      disabled={isEquippedHere}
-                    >
-                      {isEquippedHere
-                        ? 'ใส่อยู่แล้ว'
-                        : wearer
-                          ? `ย้ายจาก${HERO_CLASS_META[wearer].name.slice(0, 6)}`
-                          : `ใส่ให้${HERO_CLASS_META[selectedHero].name.slice(0, 6)}`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        ) : (
-          <div className="gear-grid">
-            {codexItems.map((item) => {
-              const owned = state.ownedItems[item.id];
-              const isOwned = Boolean(owned);
-              const isUnclaimed = isOwned && !claimedSet.has(item.id);
-              const rarity = RARITY_META[item.rarity];
-              const setInfo = item.setId ? GEAR_SETS[item.setId] : null;
-
-              return (
-                <div
-                  key={item.id}
-                  className={`gear-card ${!isOwned ? 'codex-locked-card' : ''}`}
-                  style={{ borderColor: isOwned ? rarity.border : '#2f294a' }}
-                >
-                  <div className="gear-card-head">
-                    <span style={{ color: rarity.color }}>{rarity.label}</span>
-                    <span className="slot-mini-tag">{SLOT_META[item.slot].shortLabel}</span>
-                  </div>
-                  <div className="gear-card-mid">
-                    <GearIconCanvas item={item} size={46} silhouette={!isOwned} />
-                    <div className="gear-card-meta">
-                      <div className="gear-name">{isOwned ? item.name : '??? (ยังไม่ค้นพบ)'}</div>
-                      {setInfo && (
-                        <div className="gear-set-mini" style={{ color: setInfo.color }}>
-                          {setInfo.name}
-                        </div>
-                      )}
-                      {isOwned && (
-                        <div className="gear-stats-inline">
-                          <span>{'★'.repeat(owned.stars)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {isUnclaimed ? (
-                    <button
-                      type="button"
-                      className="pixel-btn pixel-btn-primary gear-equip-btn"
-                      onClick={() => onClaimCodex(item.id)}
-                    >
-                      รับ +{CODEX_CLAIM_GEMS} เพชร
-                    </button>
-                  ) : (
-                    <div className="codex-status-tag">
-                      {isOwned ? 'รับรางวัลแล้ว' : 'สุ่มจากตู้กาชา'}
-                    </div>
+                    {RARITY_META[heroDef.rarity].label}
+                  </span>
+                  <span className="slot-pill" style={{ color: ELEMENT_META[heroDef.element].color }}>
+                    {ELEMENT_META[heroDef.element].label} · {ROLE_META[heroDef.role].label}
+                  </span>
+                  {heroDef.pool === 'limited' && (
+                    <span className="mini-pool-tag pool-lim">LIMITED</span>
+                  )}
+                  {heroDef.pool === 'secret' && (
+                    <span className="mini-pool-tag pool-sec">ตัวลับ 0.05%</span>
                   )}
                 </div>
-              );
-            })}
+                <span className="cp-badge">
+                  ร่างวิวัฒนาการ ขั้น {heroStats.visualTier}/4 · {'★'.repeat(ownedHero.stars)}
+                </span>
+                {heroDef.signatureWeaponId && GEAR_MAP[heroDef.signatureWeaponId] && (
+                  <div
+                    className={`signature-status-box ${heroStats.signatureActive ? 'sig-status-on' : 'sig-status-off'}`}
+                  >
+                    {heroStats.signatureActive ? (
+                      <>
+                        ✦ อาวุธประจำตัวทำงาน: {GEAR_MAP[heroDef.signatureWeaponId].name} —{' '}
+                        {GEAR_MAP[heroDef.signatureWeaponId].signatureBonus?.desc}
+                      </>
+                    ) : (
+                      <>
+                        อาวุธประจำตัว: {GEAR_MAP[heroDef.signatureWeaponId].name} (สวมเพื่อปลดล็อกเอฟเฟกต์พิเศษ!)
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="hero-stat-grid-5">
+                <div className="mini-stat-box">
+                  <small>HP</small>
+                  <strong>{heroStats.maxHp}</strong>
+                </div>
+                <div className="mini-stat-box">
+                  <small>ATK</small>
+                  <strong>{heroStats.atk}</strong>
+                </div>
+                <div className="mini-stat-box">
+                  <small>DEF</small>
+                  <strong>{heroStats.def}</strong>
+                </div>
+                <div className="mini-stat-box">
+                  <small>CRIT</small>
+                  <strong>{heroStats.crit}%</strong>
+                </div>
+                <div className="mini-stat-box stat-box-spd">
+                  <small>SPD</small>
+                  <strong>{heroStats.spd}</strong>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className={`pixel-btn auto-equip-btn ${isInTeam ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
+                onClick={() => onToggleInTeam(heroDef.id)}
+              >
+                {isInTeam ? 'อยู่ในทีมต่อสู้แล้ว (กดเพื่อถอด)' : 'ส่งลงทีมต่อสู้ 3 ตัว!'}
+              </button>
+            </div>
           </div>
-        )}
-      </section>
+
+          {/* Sub-Tabs: อัปเวล/เลื่อนขั้น | อุปกรณ์ 6 ช่อง | รูน 4 ช่อง | สมุดภาพ */}
+          <div className="banner-tabs-grid-4">
+            <button
+              type="button"
+              className={`banner-tab-btn ${subMode === 'upgrade' ? 'banner-tab-active' : ''}`}
+              style={subMode === 'upgrade' ? { borderColor: '#56e39f', color: '#56e39f' } : undefined}
+              onClick={() => setSubMode('upgrade')}
+            >
+              อัปเวล/ขั้น
+            </button>
+            <button
+              type="button"
+              className={`banner-tab-btn ${subMode === 'equip' ? 'banner-tab-active' : ''}`}
+              style={subMode === 'equip' ? { borderColor: '#5ec8ff', color: '#5ec8ff' } : undefined}
+              onClick={() => setSubMode('equip')}
+            >
+              อุปกรณ์ 5 ช่อง
+            </button>
+            <button
+              type="button"
+              className={`banner-tab-btn ${subMode === 'runes' ? 'banner-tab-active' : ''}`}
+              style={subMode === 'runes' ? { borderColor: '#38bdf8', color: '#38bdf8' } : undefined}
+              onClick={() => setSubMode('runes')}
+            >
+              รูน 4 ช่อง ({Object.keys(state.ownedRunes ?? {}).length})
+            </button>
+            <button
+              type="button"
+              className={`banner-tab-btn ${subMode === 'codex' ? 'banner-tab-active' : ''}`}
+              style={subMode === 'codex' ? { borderColor: '#ffd166', color: '#ffd166' } : undefined}
+              onClick={() => setSubMode('codex')}
+            >
+              สมุดภาพ {unclaimedCount > 0 ? `(${unclaimedCount})` : ''}
+            </button>
+          </div>
+
+          {/* 1. LEVEL POTIONS + ASCENSION + DUPLICATE AWAKENING */}
+          {subMode === 'upgrade' && (
+            <div className="hero-upgrade-stack">
+              {/* EXP Potion Leveling */}
+              <div className="upgrade-action-box">
+                <div className="upgrade-action-head">
+                  <strong>1. อัปเลเวลด้วยน้ำยา EXP</strong>
+                  <span className="mat-potion">มีน้ำยา {state.materials.expPotions} ขวด</span>
+                </div>
+                <div className="exp-row">
+                  <span>
+                    EXP: {ownedHero.exp}/{expForHeroLevel(ownedHero.level)}
+                  </span>
+                  <span>
+                    เลเวล {ownedHero.level}/{heroStats.levelCap}
+                  </span>
+                </div>
+                <div className="auth-btn-row">
+                  <button
+                    type="button"
+                    className="pixel-btn pixel-btn-success"
+                    disabled={!canPotion}
+                    onClick={() => onFeedPotion(heroDef.id, 1)}
+                  >
+                    ดื่ม 1 ขวด (+120 EXP)
+                  </button>
+                  <button
+                    type="button"
+                    className="pixel-btn pixel-btn-primary"
+                    disabled={!canPotion}
+                    onClick={() => onFeedPotion(heroDef.id, 5)}
+                  >
+                    ดื่ม 5 ขวดรวด!
+                  </button>
+                </div>
+              </div>
+
+              {/* Ascension with Dungeon Shards -> Changes Appearance! */}
+              <div className="upgrade-action-box">
+                <div className="upgrade-action-head">
+                  <strong>2. เลื่อนขั้นตัวละคร (ขั้น {ownedHero.ascension}/{MAX_ASCENSION})</strong>
+                  <span className="mat-shard">มีชิ้นส่วน {state.materials.ascensionShards} ชิ้น</span>
+                </div>
+                <p className="subtle-copy">
+                  ปลดล็อกเพดานเลเวล +20, พลังเพิ่ม +24% และ **เปลี่ยนหน้าตาตัวละคร** (เพิ่มผ้าคลุม/มงกุฎ/ปีกธาตุ/วงแหวนรูน!)
+                </p>
+                <button
+                  type="button"
+                  className={`pixel-btn full-width-btn ${canAscend ? 'pixel-btn-primary' : 'pixel-btn-ghost'}`}
+                  disabled={!canAscend}
+                  onClick={() => onAscendHero(heroDef.id)}
+                >
+                  {ownedHero.ascension >= MAX_ASCENSION
+                    ? 'เลื่อนขั้นสูงสุดแล้ว!'
+                    : `เลื่อนขั้นเป็นขั้น ${ownedHero.ascension + 1} (${ascCost.shards} ชิ้นส่วน + ${ascCost.coins}G)`}
+                </button>
+              </div>
+
+              {/* Duplicate Awakening -> Changes Appearance! */}
+              <div className="upgrade-action-box">
+                <div className="upgrade-action-head">
+                  <strong>3. ปลุกพลังจากฮีโร่ซ้ำ ({'★'.repeat(ownedHero.stars)})</strong>
+                  <span className="wallet-ticket">มีเศษตัวซ้ำ {ownedHero.shards} เศษ</span>
+                </div>
+                <p className="subtle-copy">
+                  ใช้เศษจากการสุ่มได้ฮีโร่ซ้ำ 1 เศษ เพื่ออัปดาวเพิ่มพลัง +22% และปลดล็อกร่างวิวัฒนาการใหม่ทันที!
+                </p>
+                <button
+                  type="button"
+                  className={`pixel-btn full-width-btn ${canAwaken ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+                  disabled={!canAwaken}
+                  onClick={() => onAwakenHero(heroDef.id)}
+                >
+                  {ownedHero.stars >= MAX_STARS
+                    ? 'ปลุกพลังเต็ม 5★ แล้ว!'
+                    : `ปลุกพลังอัปเป็น ${ownedHero.stars + 1}★ (ใช้ 1 เศษตัวซ้ำ)`}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 2. EQUIP 5 SLOTS (NO PETS!) */}
+          {subMode === 'equip' && (
+            <div className="tab-stack">
+              <div className="equipped-slots-grid-5">
+                {ALL_SLOTS.map((slot) => {
+                  const eqId = ownedHero.equipped[slot];
+                  const item = eqId ? GEAR_MAP[eqId] : null;
+                  const oItem = eqId ? state.ownedItems[eqId] : null;
+                  const rarity = item ? RARITY_META[item.rarity] : null;
+                  return (
+                    <div
+                      key={slot}
+                      className="equipped-slot-card"
+                      style={rarity ? { borderColor: rarity.border, backgroundColor: rarity.bg } : undefined}
+                    >
+                      <span className="slot-caption">{SLOT_META[slot].shortLabel}</span>
+                      {item && oItem ? (
+                        <>
+                          <GearIconCanvas
+                            item={item}
+                            size={42}
+                            visualTier={getGearVisualTier(oItem)}
+                          />
+                          <span className="slot-item-name">
+                            {item.name} {oItem.enhanceLevel > 0 ? `+${oItem.enhanceLevel}` : ''}
+                          </span>
+                          <span className="slot-stars">{'★'.repeat(oItem.stars)}</span>
+                        </>
+                      ) : (
+                        <div className="slot-empty">ยังว่าง</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {heroStats.activeSets.length > 0 && (
+                <div className="active-sets-box">
+                  <span className="active-sets-title">โบนัสเซ็ตที่ทำงานอยู่:</span>
+                  {heroStats.activeSets.map((s) => (
+                    <div key={s.set.id} className="active-set-chip" style={{ borderColor: s.set.color }}>
+                      <strong style={{ color: s.set.color }}>
+                        {s.set.name} ({s.equippedCount} ชิ้น)
+                      </strong>
+                      <small>{s.active4 ? s.set.bonus4Text : s.set.bonus2Text}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="filter-pills">
+                <button
+                  type="button"
+                  className={`filter-pill ${filterSlot === 'all' ? 'filter-pill-active' : ''}`}
+                  onClick={() => setFilterSlot('all')}
+                >
+                  ทั้งหมด
+                </button>
+                {ALL_SLOTS.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    className={`filter-pill ${filterSlot === slot ? 'filter-pill-active' : ''}`}
+                    onClick={() => setFilterSlot(slot)}
+                  >
+                    {SLOT_META[slot].shortLabel}
+                  </button>
+                ))}
+              </div>
+
+              <div className="gear-grid">
+                {bagItems.map((item) => {
+                  const oItem = state.ownedItems[item.id];
+                  const wearerId = findItemWearer(state, item.id);
+                  const isHere = wearerId === heroDef.id;
+                  const rarity = RARITY_META[item.rarity];
+                  const mainLabel = getGearMainStatLabel(item, oItem);
+                  const setInfo = item.setId ? GEAR_SETS[item.setId] : null;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`gear-card ${isHere ? 'gear-card-equipped' : ''}`}
+                      style={{ borderColor: rarity.border }}
+                    >
+                      <div className="gear-card-head">
+                        <span style={{ color: rarity.color }}>
+                          {rarity.label} {oItem.enhanceLevel > 0 ? `+${oItem.enhanceLevel}` : ''}
+                        </span>
+                        <span className="gear-stars">{'★'.repeat(oItem.stars)}</span>
+                      </div>
+                      <div className="gear-card-mid">
+                        <GearIconCanvas item={item} size={46} visualTier={getGearVisualTier(oItem)} />
+                        <div className="gear-card-meta">
+                          <div className="gear-name">{item.name}</div>
+                          {item.signatureHeroId && HERO_MAP[item.signatureHeroId] && (
+                            <div className="sig-owner-tag">
+                              ✦ ประจำตัว {HERO_MAP[item.signatureHeroId].name}
+                            </div>
+                          )}
+                          {setInfo && (
+                            <div className="gear-set-mini" style={{ color: setInfo.color }}>
+                              {setInfo.name}
+                            </div>
+                          )}
+                          <div className="main-stat-line">{mainLabel}</div>
+                        </div>
+                      </div>
+                      {oItem.subStats.length > 0 && (
+                        <div className="gear-substats-inline">
+                          {oItem.subStats.map((s, idx) => (
+                            <span key={idx} className="mini-sub-chip">
+                              {SUBSTAT_LABELS[s.type]}+{s.value}
+                              {s.type !== 'defFlat' && s.type !== 'spd' ? '%' : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className={`pixel-btn gear-equip-btn ${isHere ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
+                        disabled={isHere}
+                        onClick={() => onEquipForHero(heroDef.id, item.id)}
+                      >
+                        {isHere
+                          ? 'ใส่อยู่แล้ว'
+                          : wearerId && HERO_MAP[wearerId]
+                            ? `ย้ายจาก ${HERO_MAP[wearerId].name}`
+                            : `ใส่ให้ ${heroDef.name}`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 3. FARM-ONLY RUNES (4 SLOTS) */}
+          {subMode === 'runes' && (
+            <div className="tab-stack">
+              <div className="party-header-row">
+                <div>
+                  <strong>รูนประจำตัว 4 ช่อง (ฟาร์มเท่านั้น)</strong>
+                  <small className="subtle-copy" style={{ display: 'block' }}>
+                    ใส่เซ็ตเดียวกัน 2 ชิ้นรับโบนัสเซ็ต (ใส่ครบ 4 ชิ้นซ้อนโบนัส 2 เท่า!)
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="pixel-btn pixel-btn-success auto-equip-btn"
+                  disabled={Object.keys(state.ownedRunes ?? {}).length === 0}
+                  onClick={() => onAutoEquipRunes(heroDef.id)}
+                >
+                  ใส่รูนแรงสุดอัตโนมัติ
+                </button>
+              </div>
+
+              <div className="rune-slots-grid-4">
+                {ALL_RUNE_SLOTS.map((slot) => {
+                  const rId = ownedHero.equippedRunes?.[slot] ?? null;
+                  const rune = rId ? state.ownedRunes?.[rId] ?? null : null;
+                  const setDef = rune ? RUNE_SETS[rune.setId] : null;
+                  const rMeta = rune ? RARITY_META[rune.rarity] : null;
+                  return (
+                    <div
+                      key={slot}
+                      className="rune-slot-card"
+                      style={
+                        rMeta
+                          ? { borderColor: rMeta.border, backgroundColor: rMeta.bg }
+                          : undefined
+                      }
+                    >
+                      <span className="slot-caption">รูนช่อง {slot}</span>
+                      {rune && setDef && rMeta ? (
+                        <>
+                          <strong className="rune-slot-set" style={{ color: setDef.color }}>
+                            {setDef.name} {rune.enhanceLevel > 0 ? `+${rune.enhanceLevel}` : ''}
+                          </strong>
+                          <span className="rune-slot-main">
+                            {RUNE_MAIN_LABELS[rune.mainStat.type]} +
+                            {getEffectiveRuneMainValue(rune)}
+                            {isPctRuneMain(rune.mainStat.type) ? '%' : ''}
+                          </span>
+                          <button
+                            type="button"
+                            className="mini-text-btn"
+                            onClick={() => onUnequipRune(heroDef.id, slot)}
+                          >
+                            ถอดรูน
+                          </button>
+                        </>
+                      ) : (
+                        <div className="slot-empty">ยังว่าง</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {heroStats.activeRuneSets.length > 0 && (
+                <div className="active-sets-box">
+                  <span className="active-sets-title">โบนัสเซ็ตรูนที่ทำงานอยู่:</span>
+                  {heroStats.activeRuneSets.map((rs) => (
+                    <div
+                      key={rs.set.id}
+                      className="active-set-chip"
+                      style={{ borderColor: rs.set.color }}
+                    >
+                      <strong style={{ color: rs.set.color }}>
+                        {rs.set.name} ({rs.pieces} ชิ้น)
+                      </strong>
+                      <small>
+                        {rs.activeCount >= 2
+                          ? `โบนัส x2: ${rs.set.bonus2Text}`
+                          : rs.set.bonus2Text}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="filter-pills">
+                <button
+                  type="button"
+                  className={`filter-pill ${filterRuneSlot === 'all' ? 'filter-pill-active' : ''}`}
+                  onClick={() => setFilterRuneSlot('all')}
+                >
+                  ทั้งหมด
+                </button>
+                {ALL_RUNE_SLOTS.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    className={`filter-pill ${filterRuneSlot === slot ? 'filter-pill-active' : ''}`}
+                    onClick={() => setFilterRuneSlot(slot)}
+                  >
+                    ช่อง {slot}
+                  </button>
+                ))}
+              </div>
+
+              {runeBag.length === 0 ? (
+                <div className="upgrade-action-box" style={{ textAlign: 'center' }}>
+                  <strong>ยังไม่มีรูนในคลัง!</strong>
+                  <p className="subtle-copy">
+                    รูนไม่สามารถสุ่มจากกาชาได้ ต้องฟาร์มจากดันเจี้ยน "วิหารรูนโบราณ", บอสโซน, บอสหอคอย หรืออีเวนต์ประจำเดือนเท่านั้น
+                  </p>
+                  <button
+                    type="button"
+                    className="pixel-btn pixel-btn-primary full-width-btn"
+                    onClick={onGoToDungeons}
+                  >
+                    ไปฟาร์มที่วิหารรูนโบราณ!
+                  </button>
+                </div>
+              ) : (
+                <div className="gear-grid">
+                  {runeBag.map((rune) => {
+                    const setDef = RUNE_SETS[rune.setId];
+                    const rMeta = RARITY_META[rune.rarity];
+                    const wearerId = findRuneWearer(state, rune.id);
+                    const isHere = wearerId === heroDef.id;
+                    const mainVal = getEffectiveRuneMainValue(rune);
+                    return (
+                      <div
+                        key={rune.id}
+                        className={`gear-card rune-card ${isHere ? 'gear-card-equipped' : ''}`}
+                        style={{ borderColor: rMeta.border }}
+                      >
+                        <div className="gear-card-head">
+                          <span style={{ color: rMeta.color }}>
+                            {rMeta.label} {rune.enhanceLevel > 0 ? `+${rune.enhanceLevel}` : ''}
+                          </span>
+                          <span className="rune-slot-pill">ช่อง {rune.slot}</span>
+                        </div>
+                        <div className="rune-card-set" style={{ color: setDef.color }}>
+                          {setDef.name} ({setDef.bonus2Text})
+                        </div>
+                        <div className="main-stat-line">
+                          ค่าหลัก: {RUNE_MAIN_LABELS[rune.mainStat.type]} +{mainVal}
+                          {isPctRuneMain(rune.mainStat.type) ? '%' : ''}
+                        </div>
+                        <div className="gear-substats-inline">
+                          {rune.subStats.map((s, idx) => (
+                            <span key={idx} className="mini-sub-chip">
+                              {SUBSTAT_LABELS[s.type]}+{s.value}
+                              {s.type !== 'defFlat' && s.type !== 'spd' ? '%' : ''}
+                            </span>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className={`pixel-btn gear-equip-btn ${isHere ? 'pixel-btn-ghost' : 'pixel-btn-primary'}`}
+                          disabled={isHere}
+                          onClick={() => onEquipRune(heroDef.id, rune.id)}
+                        >
+                          {isHere
+                            ? 'ใส่อยู่แล้ว'
+                            : wearerId && HERO_MAP[wearerId]
+                              ? `ย้ายจาก ${HERO_MAP[wearerId].name}`
+                              : `ใส่ช่อง ${rune.slot}`}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. CODEX (100 Heroes — Filtered by Rarity for Smooth Performance!) */}
+          {subMode === 'codex' && (
+            <div className="tab-stack">
+              {unclaimedCount > 0 && (
+                <button
+                  type="button"
+                  className="pixel-btn pixel-btn-primary full-width-btn"
+                  onClick={() => onClaimCodex()}
+                >
+                  รับเพชรสมุดภาพทั้งหมด (+{unclaimedCount * CODEX_CLAIM_GEMS} เพชร!)
+                </button>
+              )}
+              <h3 className="pity-heading">
+                สมุดภาพฮีโร่ ({Object.keys(state.ownedHeroes).length}/{HERO_ROSTER.length} ตัว)
+              </h3>
+              <div className="filter-pills">
+                {(['secret', 'mythic', 'legendary', 'epic', 'rare', 'common'] as Rarity[]).map(
+                  (rar) => {
+                    const countInRar = HERO_ROSTER.filter((h) => h.rarity === rar).length;
+                    const ownedInRar = HERO_ROSTER.filter(
+                      (h) => h.rarity === rar && Boolean(state.ownedHeroes[h.id])
+                    ).length;
+                    return (
+                      <button
+                        key={rar}
+                        type="button"
+                        className={`filter-pill ${codexRarity === rar ? 'filter-pill-active' : ''}`}
+                        style={
+                          codexRarity === rar
+                            ? { borderColor: RARITY_META[rar].border, color: RARITY_META[rar].color }
+                            : undefined
+                        }
+                        onClick={() => setCodexRarity(rar)}
+                      >
+                        {RARITY_META[rar].label} ({ownedInRar}/{countInRar})
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+              <div className="gear-grid">
+                {HERO_ROSTER.filter((h) => h.rarity === codexRarity).map((h) => {
+                  const owned = state.ownedHeroes[h.id];
+                  const r = RARITY_META[h.rarity];
+                  const canClaim = Boolean(owned) && !claimedSet.has(h.id);
+                  return (
+                    <div
+                      key={h.id}
+                      className={`gear-card ${!owned ? 'codex-locked-card' : ''} ${h.rarity === 'secret' ? 'secret-glow-card' : ''}`}
+                      style={{ borderColor: owned ? r.border : '#2f294a' }}
+                    >
+                      <div className="gear-card-head">
+                        <span style={{ color: r.color }}>{r.label}</span>
+                        <span>
+                          {h.pool === 'limited'
+                            ? 'LIMITED'
+                            : h.pool === 'secret'
+                              ? '0.05%'
+                              : ELEMENT_META[h.element].label}
+                        </span>
+                      </div>
+                      <div className="gear-card-mid">
+                        <HeroPreviewCanvas
+                          heroId={h.id}
+                          visualTier={owned ? Math.min(4, owned.ascension + (owned.stars - 1)) : 0}
+                          equipped={owned?.equipped ?? emptySlotRecord()}
+                          size={56}
+                        />
+                        <div className="gear-card-meta">
+                          <div className="gear-name">{owned ? h.name : '???'}</div>
+                          <small className="subtle-copy">{h.title}</small>
+                        </div>
+                      </div>
+                      {canClaim ? (
+                        <button
+                          type="button"
+                          className="pixel-btn pixel-btn-primary gear-equip-btn"
+                          onClick={() => onClaimCodex(h.id)}
+                        >
+                          รับ +{CODEX_CLAIM_GEMS} เพชร
+                        </button>
+                      ) : (
+                        <div className="codex-status-tag">
+                          {owned
+                            ? 'รับรางวัลแล้ว'
+                            : h.pool === 'secret'
+                              ? 'ตัวลับ 0.05%'
+                              : h.pool === 'limited'
+                                ? 'ตู้ฮีโร่ Limited'
+                                : 'ตู้ฮีโร่ถาวร'}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

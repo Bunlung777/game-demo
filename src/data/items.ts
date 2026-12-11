@@ -1,34 +1,5 @@
-import type { GearItem, GearSetBonus, GearSlot, HeroClass, Rarity, SetId } from '../types/game';
-
-export const HERO_CLASS_META: Record<
-  HeroClass,
-  { name: string; title: string; hair: string; hairLight: string; eye: string; trim: string }
-> = {
-  knight: {
-    name: 'อัศวินทมิฬ',
-    title: 'คมดาบแห่งความมุ่งมั่น',
-    hair: '#cfd8e8',
-    hairLight: '#ffffff',
-    eye: '#5ec8ff',
-    trim: '#3b82f6',
-  },
-  mage: {
-    name: 'จอมเวทสุริยัน',
-    title: 'ผู้คุมพลังดวงดาว',
-    hair: '#f5c25b',
-    hairLight: '#fff0b3',
-    eye: '#c084fc',
-    trim: '#9333ea',
-  },
-  assassin: {
-    name: 'นักล่าเงา',
-    title: 'ว่องไวไร้เสียง',
-    hair: '#2b2440',
-    hairLight: '#615585',
-    eye: '#ff4d6d',
-    trim: '#e11d48',
-  },
-};
+import { SIGNATURE_AND_LIMITED_GEAR } from './signatureGear';
+import type { GearItem, GearSetBonus, GearSlot, Rarity, SetId } from '../types/game';
 
 export const SLOT_META: Record<GearSlot, { label: string; shortLabel: string }> = {
   weapon: { label: 'อาวุธหลัก', shortLabel: 'อาวุธ' },
@@ -36,7 +7,6 @@ export const SLOT_META: Record<GearSlot, { label: string; shortLabel: string }> 
   hat: { label: 'หมวก/เกราะหัว', shortLabel: 'หมวก' },
   armor: { label: 'ชุดเกราะ', shortLabel: 'เกราะ' },
   wings: { label: 'ผ้าคลุม/ปีก', shortLabel: 'ปีก/คลุม' },
-  pet: { label: 'สัตว์เลี้ยงเทพ', shortLabel: 'สัตว์เทพ' },
 };
 
 export const RARITY_ORDER: Record<Rarity, number> = {
@@ -45,6 +15,7 @@ export const RARITY_ORDER: Record<Rarity, number> = {
   epic: 3,
   legendary: 4,
   mythic: 5,
+  secret: 6,
 };
 
 export const RARITY_META: Record<
@@ -85,6 +56,13 @@ export const RARITY_META: Record<
     bg: '#4a102b',
     border: '#ff4d8d',
     overflowCoins: 500,
+  },
+  secret: {
+    label: 'ตัวลับ',
+    color: '#67fff0',
+    bg: '#082633',
+    border: '#00f5d4',
+    overflowCoins: 1500,
   },
 };
 
@@ -145,7 +123,7 @@ export const GEAR_SETS: Record<SetId, GearSetBonus> = {
   },
 };
 
-export const GEAR_ITEMS: GearItem[] = [
+const CLASSIC_STANDARD_GEAR: Array<Omit<GearItem, 'pool'>> = [
   // =========================================================
   // 1. WEAPONS (10 distinct designs)
   // =========================================================
@@ -230,7 +208,17 @@ export const GEAR_ITEMS: GearItem[] = [
     slot: 'weapon',
     rarity: 'legendary',
     setId: 'flame',
-    description: 'ดาบยักษ์ตีจากหินลาวา ลุกโชนด้วยไฟมังกร',
+    signatureHeroId: 'h_drago',
+    signatureBonus: {
+      title: 'ลมหายใจมังกรบรรพกาล',
+      desc: 'อาวุธประจำตัวดราโก้! สกิลแรงขึ้น +28%, SPD +5, ระเบิดไฟมังกรเสริมทุกสกิล!',
+      skillDmgPct: 28,
+      bonusCrit: 12,
+      bonusSpd: 5,
+      vfxColor: '#ff5733',
+      extraEffect: 'burn_burst',
+    },
+    description: 'อาวุธประจำตัวดราโก้! ดาบยักษ์ตีจากหินลาวา ลุกโชนด้วยไฟมังกร',
     atk: 26,
     luck: 6,
     crit: 11,
@@ -243,7 +231,17 @@ export const GEAR_ITEMS: GearItem[] = [
     slot: 'weapon',
     rarity: 'legendary',
     setId: 'celestial',
-    description: 'อาวุธศักดิ์สิทธิ์แห่งวิหารลอยฟ้า',
+    signatureHeroId: 'h_aurora',
+    signatureBonus: {
+      title: 'หอกสวรรค์ทะลวงฟ้า',
+      desc: 'อาวุธประจำตัวออโรร่า! สกิลแรงขึ้น +28%, SPD +7, แจกโล่แสงศักดิ์สิทธิ์ทั้งทีม!',
+      skillDmgPct: 28,
+      bonusCrit: 12,
+      bonusSpd: 7,
+      vfxColor: '#ffd166',
+      extraEffect: 'shield_wave',
+    },
+    description: 'อาวุธประจำตัวออโรร่า! อาวุธศักดิ์สิทธิ์แห่งวิหารลอยฟ้า',
     atk: 24,
     luck: 12,
     crit: 10,
@@ -256,7 +254,17 @@ export const GEAR_ITEMS: GearItem[] = [
     slot: 'weapon',
     rarity: 'mythic',
     setId: 'abyss',
-    description: 'เคียวเทพเจ้าสีแดงฉาน เฉือนขาดแม้แต่มิติเวลา',
+    signatureHeroId: 'h_obsidian',
+    signatureBonus: {
+      title: 'รอยแยกอเวจี',
+      desc: 'อาวุธประจำตัวออบซิเดียน! สกิลแรงขึ้น +35%, CRIT +16%, ดูดเลือดศัตรูทุกจังหวะ!',
+      skillDmgPct: 35,
+      bonusCrit: 16,
+      bonusSpd: 7,
+      vfxColor: '#ff2e63',
+      extraEffect: 'lifesteal',
+    },
+    description: 'อาวุธประจำตัวออบซิเดียน! เคียวเทพเจ้าสีแดงฉาน เฉือนขาดแม้แต่มิติเวลา',
     atk: 42,
     luck: 14,
     crit: 18,
@@ -269,7 +277,17 @@ export const GEAR_ITEMS: GearItem[] = [
     slot: 'weapon',
     rarity: 'mythic',
     setId: 'celestial',
-    description: 'ศาสตราตำนานสูงสุด เปล่งรัศมีรุ้งทองไม่รู้ดับ',
+    signatureHeroId: 'h_myth_solarius',
+    signatureBonus: {
+      title: 'ราชันย์ไร้พ่าย',
+      desc: 'อาวุธประจำตัวโซลาริอุส! สกิลแรงขึ้น +35%, SPD +8, ระเบิดแสงนิรันดร์เสริมทุกสกิล!',
+      skillDmgPct: 35,
+      bonusCrit: 15,
+      bonusSpd: 8,
+      vfxColor: '#ffd166',
+      extraEffect: 'burn_burst',
+    },
+    description: 'อาวุธประจำตัวโซลาริอุส! ศาสตราตำนานสูงสุด เปล่งรัศมีรุ้งทองไม่รู้ดับ',
     atk: 45,
     luck: 16,
     crit: 15,
@@ -800,137 +818,11 @@ export const GEAR_ITEMS: GearItem[] = [
     shape: 'angel_wings',
     palette: { primary: '#ff8c2b', secondary: '#dc2626', accent: '#fff199', glow: '#ffd166' },
   },
+];
 
-  // =========================================================
-  // 6. PETS / FAMILIARS (10 distinct designs)
-  // =========================================================
-  {
-    id: 'p_slime_knight',
-    name: 'สไลม์ติดหมวกจิ๋ว',
-    slot: 'pet',
-    rarity: 'common',
-    setId: 'iron',
-    description: 'สไลม์น้อยใส่หมวกเหล็ก คอยกระโดดเชียร์ข้างตัว',
-    atk: 2,
-    luck: 4,
-    crit: 1,
-    shape: 'pet_slime',
-    palette: { primary: '#4ce08a', secondary: '#1e7a48', accent: '#cbd5e1' },
-  },
-  {
-    id: 'p_wisp_orb',
-    name: 'วิญญาณแสงจันทร์',
-    slot: 'pet',
-    rarity: 'common',
-    description: 'ลูกไฟเวทมนตร์ลอยวนรอบตัว เพิ่มโชคนำทาง',
-    atk: 1,
-    luck: 5,
-    crit: 2,
-    shape: 'pet_orb',
-    palette: { primary: '#7be8ff', secondary: '#2563eb', accent: '#ffffff', glow: '#7be8ff' },
-  },
-  {
-    id: 'p_frost_fox',
-    name: 'จิ้งจอกหิมะเก้าหางจิ๋ว',
-    slot: 'pet',
-    rarity: 'rare',
-    setId: 'frost',
-    description: 'จิ้งจอกคริสตัลน่ารักแต่พลังเวทสูง',
-    atk: 5,
-    luck: 8,
-    crit: 3,
-    shape: 'pet_fox',
-    palette: { primary: '#e0f2fe', secondary: '#38bdf8', accent: '#0284c7', glow: '#67e8f9' },
-  },
-  {
-    id: 'p_star_owl',
-    name: 'นกฮูกพยากรณ์ดารา',
-    slot: 'pet',
-    rarity: 'rare',
-    description: 'ตาคมกริบ ชี้จุดอ่อนศัตรูให้ตีติดคริ',
-    atk: 5,
-    luck: 6,
-    crit: 6,
-    shape: 'pet_owl',
-    palette: { primary: '#a78bfa', secondary: '#4c1d95', accent: '#ffd166' },
-  },
-  {
-    id: 'p_shadow_wolf',
-    name: 'หมาป่าเงาเขี้ยวม่วง',
-    slot: 'pet',
-    rarity: 'epic',
-    setId: 'shadow',
-    description: 'หมาป่าสายลมสีนิล คู่หูล่าบอสสุดดุดัน',
-    atk: 11,
-    luck: 6,
-    crit: 10,
-    shape: 'pet_fox',
-    palette: { primary: '#4c1d95', secondary: '#1e1b4b', accent: '#ff4d8d', glow: '#c084fc' },
-  },
-  {
-    id: 'p_blade_spirit',
-    name: 'ภูตดาบวิญญาณ',
-    slot: 'pet',
-    rarity: 'epic',
-    description: 'ดาบมีชีวิตที่ลอยตามฟันมอนสเตอร์ช่วยคุณ',
-    atk: 13,
-    luck: 5,
-    crit: 8,
-    shape: 'pet_sword',
-    palette: { primary: '#67e8f9', secondary: '#0284c7', accent: '#ffd166', glow: '#67e8f9' },
-  },
-  {
-    id: 'p_flame_drake',
-    name: 'ลูกมังกรเพลิงทมิฬ',
-    slot: 'pet',
-    rarity: 'legendary',
-    setId: 'flame',
-    description: 'มังกรน้อยพ่นไฟเสริมดาเมจทุกเควสต์',
-    atk: 19,
-    luck: 10,
-    crit: 10,
-    shape: 'pet_dragon',
-    palette: { primary: '#ef4444', secondary: '#7f1d1d', accent: '#fde047', glow: '#ff7b3b' },
-  },
-  {
-    id: 'p_solar_phoenix',
-    name: 'ฟีนิกซ์น้อยแห่งสุริยัน',
-    slot: 'pet',
-    rarity: 'legendary',
-    setId: 'celestial',
-    description: 'นกเทพเปลวทอง มอบโชคลาภและออร่าอบอุ่น',
-    atk: 16,
-    luck: 17,
-    crit: 9,
-    shape: 'pet_phoenix',
-    palette: { primary: '#fbbf24', secondary: '#ea580c', accent: '#ffffff', glow: '#ffe066' },
-  },
-  {
-    id: 'p_abyss_eye',
-    name: 'เนตรจอมมารมิติ',
-    slot: 'pet',
-    rarity: 'mythic',
-    setId: 'abyss',
-    description: 'ดวงตาเทพปีศาจลอยกลางวงแหวนเวท จ้องทำลายเกราะบอส',
-    atk: 28,
-    luck: 16,
-    crit: 18,
-    shape: 'pet_eye',
-    palette: { primary: '#ff2e63', secondary: '#240046', accent: '#ffd166', glow: '#ff4d8d' },
-  },
-  {
-    id: 'p_azure_dragon',
-    name: 'มังกรฟ้าศักดิ์สิทธิ์',
-    slot: 'pet',
-    rarity: 'mythic',
-    setId: 'celestial',
-    description: 'เทพมังกรฟ้าแห่งตำนาน เรียกสายฟ้าและฝนสมบัติ',
-    atk: 26,
-    luck: 22,
-    crit: 14,
-    shape: 'pet_dragon',
-    palette: { primary: '#38bdf8', secondary: '#1e3a8a', accent: '#ffd166', glow: '#7dd3fc' },
-  },
+export const GEAR_ITEMS: GearItem[] = [
+  ...CLASSIC_STANDARD_GEAR.map((g) => ({ ...g, pool: 'standard' as const })),
+  ...SIGNATURE_AND_LIMITED_GEAR,
 ];
 
 export const GEAR_MAP: Record<string, GearItem> = Object.fromEntries(

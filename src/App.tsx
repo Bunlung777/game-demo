@@ -3,11 +3,16 @@ import { sound8bit } from './audio/sound8bit';
 import { ArenaCanvas } from './canvas/ArenaCanvas';
 import { AuthModal } from './components/AuthModal';
 import { BattlePanel } from './components/BattlePanel';
+import { FeaturedEventModal } from './components/FeaturedEventModal';
+import { ForgeTab } from './components/ForgeTab';
 import { GachaSummonOverlay } from './components/GachaSummonOverlay';
 import { GachaTab } from './components/GachaTab';
 import { ModesTab } from './components/ModesTab';
 import { PartyTab } from './components/PartyTab';
-import { UpgradeTab } from './components/UpgradeTab';
+import { QuestModal } from './components/QuestModal';
+import { UltimateCutInOverlay } from './components/UltimateCutInOverlay';
+import { FEATURED_EVENT_STAGES } from './data/featuredEvent';
+import { MONTHLY_EVENT_STAGES } from './data/rpgQuests';
 import {
   applyBattleVictoryRewards,
   createBattle,
@@ -16,19 +21,35 @@ import {
   pickAutoSkillId,
 } from './engine/battleEngine';
 import {
-  autoEquipBestParty,
+  ascendHero,
+  autoEquipActiveTeam,
+  autoEquipRunesForHero,
+  awakenHeroWithShard,
+  claimBeginnerGrandReward,
+  claimBeginnerQuest,
   claimCodexReward,
-  computePartyStats,
+  claimFeaturedEventMission,
+  claimMonthlyQuest,
+  computeActiveTeamPower,
   createInitialSave,
+  enhanceItem,
+  enhanceRune,
   equipItemForHero,
-  expForNextLevel,
+  equipRuneForHero,
+  evolveItemWithDuplicate,
+  feedHeroPotion,
+  getClaimableEventMissionCount,
+  getClaimableQuestCount,
   getPullCostPreview,
   getUnclaimedCodexIds,
   loadSave,
   parseSaveJson,
   persistSave,
   pullGacha,
-  upgradeStat,
+  rerollItemSubStats,
+  rerollRuneSubStats,
+  toggleHeroInActiveTeam,
+  unequipRuneFromHero,
 } from './engine/gameEngine';
 import {
   loadCloudSave,
@@ -40,12 +61,11 @@ import {
 } from './services/firebase';
 import type {
   BannerId,
+  BattleActionVisual,
   BattleState,
   DungeonId,
   GachaPullResult,
-  HeroClass,
   SaveState,
-  StatKey,
   TabKey,
 } from './types/game';
 
@@ -64,6 +84,9 @@ export const App: React.FC = () => {
   const [autoBattle, setAutoBattle] = useState(false);
   const [fastSpeed, setFastSpeed] = useState(false);
   const [summonResult, setSummonResult] = useState<GachaPullResult | null>(null);
+  const [activeCutIn, setActiveCutIn] = useState<BattleActionVisual | null>(null);
+  const [showQuestModal, setShowQuestModal] = useState(false);
+  const [showEventModal, setShowEventModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
@@ -73,6 +96,7 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
   const rewardAppliedSeqRef = useRef<number | null>(null);
   const cloudSyncTimerRef = useRef<number | null>(null);
+  const lastCutInSeqRef = useRef<number>(0);
 
   const showToast = (text: string, tone: ToastMsg['tone'] = 'info') => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -80,7 +104,6 @@ export const App: React.FC = () => {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   };
 
-  // Persist locally & debounced Cloud Firestore sync when signed in with Google
   useEffect(() => {
     sound8bit.setEnabled(state.soundEnabled);
     persistSave(state);
@@ -96,7 +119,6 @@ export const App: React.FC = () => {
     }
   }, [state, cloudUser]);
 
-  // Listen to Firebase Google Auth state
   useEffect(() => {
     return subscribeAuthState((u) => {
       setCloudUser(u);
@@ -110,9 +132,8 @@ export const App: React.FC = () => {
           if (cloudSave && cloudSave.updatedAtMs > state.updatedAtMs) {
             setState(cloudSave);
             setBattle(createBattle(cloudSave, { mode: 'campaign' }));
-            showToast(`โหลดเซฟจากบัญชี Google (${u.displayName}) สำเร็จ!`, 'success');
+            showToast(`โหลดเซฟจาก Google (${u.displayName}) สำเร็จ!`, 'success');
           } else {
-            // Upload current local progress into user's Google Cloud Save
             return saveToCloud(u.uid, state);
           }
         })
@@ -122,9 +143,19 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Automatically step Enemy Turns & AUTO Battle turns cleanly!
+  // Trigger Big Full-Screen Ultimate Cut-In for Epic/Legendary/Mythic Heroes!
   useEffect(() => {
-    if (activeTab !== 'battle') return;
+    const act = battle.lastAction;
+    if (act && act.isBigUltCutIn && act.seq !== lastCutInSeqRef.current) {
+      lastCutInSeqRef.current = act.seq;
+      sound8bit.playGachaReveal('mythic');
+      setActiveCutIn(act);
+    }
+  }, [battle.lastAction]);
+
+  // Step Enemy Turns & AUTO Battle turns (pauses while Big Ultimate Cut-In plays!)
+  useEffect(() => {
+    if (activeTab !== 'battle' || activeCutIn) return;
     const delay = fastSpeed ? 320 : 620;
 
     if (battle.phase === 'enemy_turn') {
@@ -146,7 +177,7 @@ export const App: React.FC = () => {
           const sk = pickAutoSkillId(prev);
           if (!sk) return prev;
           const next = executeAllySkill(prev, sk);
-          if (next.lastAction) {
+          if (next.lastAction && !next.lastAction.isBigUltCutIn) {
             sound8bit.playSlash(next.lastAction.popups.some((p) => p.isCrit));
           }
           return next;
@@ -154,9 +185,9 @@ export const App: React.FC = () => {
       }, delay);
       return () => window.clearTimeout(id);
     }
-  }, [battle, autoBattle, fastSpeed, activeTab]);
+  }, [battle, autoBattle, fastSpeed, activeTab, activeCutIn]);
 
-  // Award Victory Rewards exactly once per battle victory
+  // Victory Rewards
   useEffect(() => {
     if (battle.phase !== 'victory' || battle.rewards) return;
     const seqKey = battle.lastAction?.seq ?? -1;
@@ -172,24 +203,28 @@ export const App: React.FC = () => {
     } else {
       sound8bit.playMonsterDefeat();
     }
-    if (rewards.leveledUp) {
-      window.setTimeout(() => sound8bit.playLevelUp(), 450);
-    }
   }, [battle, state]);
 
-  const partyStats = useMemo(() => computePartyStats(state), [state]);
+  const { totalPower, partyLuck } = useMemo(() => computeActiveTeamPower(state), [state]);
   const unclaimedCodexCount = useMemo(() => getUnclaimedCodexIds(state).length, [state]);
+  const claimableQuestCount = useMemo(() => getClaimableQuestCount(state), [state]);
+  const claimableEventCount = useMemo(() => getClaimableEventMissionCount(state), [state]);
   const canAffordPull = useMemo(() => getPullCostPreview(state, 1).canAfford, [state]);
-
-  const nextExp = expForNextLevel(state.partyLevel);
-  const expPct = Math.min(100, Math.round((state.partyExp / nextExp) * 100));
+  const hasForgeEvolves = useMemo(
+    () => Object.values(state.ownedItems).some((o) => o.duplicates > 0 && o.stars < 5),
+    [state.ownedItems]
+  );
 
   const handleUseSkill = (skillId: string) => {
-    if (battle.phase !== 'player_turn') return;
+    if (battle.phase !== 'player_turn' || activeCutIn) return;
     const next = executeAllySkill(battle, skillId);
-    if (next.lastAction) {
+    if (next.lastAction && !next.lastAction.isBigUltCutIn) {
       const hasCrit = next.lastAction.popups.some((p) => p.isCrit);
-      if (next.lastAction.vfxType === 'heal' || next.lastAction.vfxType === 'shield' || next.lastAction.vfxType === 'buff') {
+      if (
+        next.lastAction.vfxType === 'heal' ||
+        next.lastAction.vfxType === 'shield' ||
+        next.lastAction.vfxType === 'buff'
+      ) {
         sound8bit.playUpgrade();
       } else {
         sound8bit.playSlash(hasCrit);
@@ -198,9 +233,12 @@ export const App: React.FC = () => {
     setBattle(next);
   };
 
-  const startFreshBattle = (opts: Parameters<typeof createBattle>[1]) => {
+  const startFreshBattle = (
+    opts: Parameters<typeof createBattle>[1],
+    customState: SaveState = state
+  ) => {
     rewardAppliedSeqRef.current = null;
-    setBattle(createBattle(state, opts));
+    setBattle(createBattle(customState, opts));
     setActiveTab('battle');
   };
 
@@ -208,6 +246,18 @@ export const App: React.FC = () => {
     sound8bit.playClick();
     if (battle.mode === 'tower') {
       startFreshBattle({ mode: 'tower', towerFloor: (battle.towerFloor ?? 1) + 1 });
+    } else if (battle.mode === 'event') {
+      const nextEv = Math.min(
+        FEATURED_EVENT_STAGES.length - 1,
+        (battle.eventStageIndex ?? 0) + 1
+      );
+      startFreshBattle({ mode: 'event', eventStageIndex: nextEv });
+    } else if (battle.mode === 'monthly') {
+      const nextMonthly = Math.min(
+        MONTHLY_EVENT_STAGES.length - 1,
+        (battle.monthlyStageIndex ?? 0) + 1
+      );
+      startFreshBattle({ mode: 'monthly', monthlyStageIndex: nextMonthly });
     } else if (battle.mode === 'dungeon') {
       startFreshBattle({
         mode: 'dungeon',
@@ -232,6 +282,8 @@ export const App: React.FC = () => {
       dungeonId: battle.dungeonId,
       dungeonTier: battle.dungeonTier,
       towerFloor: battle.towerFloor,
+      monthlyStageIndex: battle.monthlyStageIndex,
+      eventStageIndex: battle.eventStageIndex,
     });
   };
 
@@ -246,91 +298,32 @@ export const App: React.FC = () => {
     }, 660);
   };
 
-  const handleAutoEquipParty = () => {
-    sound8bit.playUpgrade();
-    setState((prev) => autoEquipBestParty(prev));
-    showToast('จัดชุดอุปกรณ์ที่ทรงพลังที่สุดให้ฮีโร่ทั้ง 3 ตัวแล้ว!', 'success');
-  };
-
-  const handleEquipForHero = (heroClass: HeroClass, itemId: string) => {
-    sound8bit.playClick();
-    setState((prev) => equipItemForHero(prev, heroClass, itemId));
-    showToast('เปลี่ยนอุปกรณ์ให้ฮีโร่เรียบร้อย!', 'info');
-  };
-
-  const handleClaimCodex = (itemId?: string) => {
-    const claimed = claimCodexReward(state, itemId);
-    if (claimed.claimedCount === 0) return;
-    sound8bit.playUpgrade();
-    setState(claimed.nextState);
-    showToast(`รับรางวัลสมุดสะสม +${claimed.gemsGained} เพชร!`, 'gold');
-  };
-
-  const handleUpgrade = (stat: StatKey) => {
-    sound8bit.playUpgrade();
-    setState((prev) => upgradeStat(prev, stat));
-    showToast(`อัปเกรดพลัง ${stat.toUpperCase()} ให้ทั้งปาร์ตี้เรียบร้อย!`, 'gold');
-  };
-
-  const handleGoogleLogin = async () => {
-    setAuthError(null);
-    try {
-      const user = await signInWithGoogle();
-      showToast(`เข้าสู่ระบบ Google สำเร็จ (${user.displayName})!`, 'success');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ');
+  const updateStateAndSyncBattleIfNeeded = (next: SaveState, rebuildBattle = false) => {
+    setState(next);
+    if (rebuildBattle) {
+      rewardAppliedSeqRef.current = null;
+      setBattle(
+        createBattle(next, {
+          mode: battle.mode,
+          zoneIndex: battle.zoneIndex,
+          stageIndex: battle.stageIndex,
+          dungeonId: battle.dungeonId,
+          dungeonTier: battle.dungeonTier,
+          towerFloor: battle.towerFloor,
+          monthlyStageIndex: battle.monthlyStageIndex,
+          eventStageIndex: battle.eventStageIndex,
+        })
+      );
     }
-  };
-
-  const handleGoogleLogout = async () => {
-    await signOutGoogle();
-    showToast('ออกจากระบบ Google แล้ว (เซฟยังอยู่ในเครื่อง)', 'info');
-  };
-
-  const handleManualCloudSync = async () => {
-    if (!cloudUser) return;
-    setSyncStatus('syncing');
-    try {
-      await saveToCloud(cloudUser.uid, state);
-      setSyncStatus('synced');
-      showToast('บันทึกเซฟขึ้น Google Cloud สำเร็จ!', 'success');
-    } catch {
-      setSyncStatus('error');
-      showToast('ซิงก์ Cloud ไม่สำเร็จ กรุณาลองใหม่', 'info');
-    }
-  };
-
-  const handleImportSaveJson = (raw: string): boolean => {
-    const parsed = parseSaveJson(raw);
-    if (!parsed) return false;
-    setState(parsed);
-    setBattle(createBattle(parsed, { mode: 'campaign' }));
-    showToast('นำเข้าเซฟสำเร็จ!', 'success');
-    return true;
-  };
-
-  const handleResetSave = () => {
-    const fresh = createInitialSave();
-    setState(fresh);
-    setBattle(createBattle(fresh, { mode: 'campaign' }));
-    setSummonResult(null);
-    setActiveTab('battle');
-    showToast('เริ่มการผจญภัยใหม่ทั้งหมดแล้ว', 'info');
   };
 
   return (
     <div className="app-viewport">
       <div className="app-shell">
-        {/* Top RPG Status Bar + Google Account Button */}
         <header className="top-hud">
           <div className="brand-block">
             <span className="brand-title">QUESTBIT</span>
-            <div className="hud-level-wrap">
-              <span className="hud-level-tag">LV.{state.partyLevel}</span>
-              <div className="mini-exp-track" title={`EXP ${state.partyExp}/${nextExp}`}>
-                <div className="mini-exp-fill" style={{ width: `${expPct}%` }} />
-              </div>
-            </div>
+            <span className="hud-cp-tag">CP {totalPower.toLocaleString()}</span>
           </div>
 
           <div className="hud-currencies">
@@ -352,12 +345,39 @@ export const App: React.FC = () => {
             </button>
             <button
               type="button"
+              className="event-hud-pill"
+              onClick={() => {
+                sound8bit.playClick();
+                setShowEventModal(true);
+              }}
+              title="กิจกรรมหน้าตู้ตัวละครใหม่"
+            >
+              <span>อีเวนต์</span>
+              {claimableEventCount > 0 && (
+                <span className="quest-hud-badge">{claimableEventCount}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="quest-hud-pill"
+              onClick={() => {
+                sound8bit.playClick();
+                setShowQuestModal(true);
+              }}
+              title="ภารกิจมือใหม่ & ประจำเดือน"
+            >
+              <span>ภารกิจ</span>
+              {claimableQuestCount > 0 && (
+                <span className="quest-hud-badge">{claimableQuestCount}</span>
+              )}
+            </button>
+            <button
+              type="button"
               className={`account-pill ${cloudUser ? 'account-pill-signed' : ''}`}
               onClick={() => {
                 sound8bit.playClick();
                 setShowAuthModal(true);
               }}
-              title="บัญชี Google & สำรองเซฟ"
             >
               {cloudUser ? 'Cloud ✓' : 'Login'}
             </button>
@@ -375,7 +395,8 @@ export const App: React.FC = () => {
             <div className="tab-stack">
               <ArenaCanvas
                 battle={battle}
-                partyEquipped={state.partyEquipped}
+                ownedHeroes={state.ownedHeroes}
+                ownedItems={state.ownedItems}
                 onSelectEnemy={(id) => {
                   sound8bit.playClick();
                   setBattle((prev) => ({ ...prev, selectedEnemyId: id }));
@@ -411,7 +432,9 @@ export const App: React.FC = () => {
 
           {activeTab === 'modes' && (
             <ModesTab
-              partyCp={partyStats.totalPower}
+              partyCp={totalPower}
+              materials={state.materials}
+              monthly={state.monthly}
               campaignZone={state.campaignZone}
               campaignStage={state.campaignStage}
               highestZoneUnlocked={state.highestZoneUnlocked}
@@ -428,46 +451,142 @@ export const App: React.FC = () => {
                 sound8bit.playClick();
                 startFreshBattle({ mode: 'tower', towerFloor: floor });
               }}
+              onStartMonthlyStage={(mIdx) => {
+                sound8bit.playClick();
+                startFreshBattle({ mode: 'monthly', monthlyStageIndex: mIdx });
+              }}
             />
           )}
 
           {activeTab === 'gacha' && (
-            <GachaTab state={state} luckStat={partyStats.partyLuck} onPull={handleGachaPull} />
+            <GachaTab
+              state={state}
+              luckStat={partyLuck}
+              eventClaimableCount={claimableEventCount}
+              onPull={handleGachaPull}
+              onOpenEvent={() => {
+                sound8bit.playClick();
+                setShowEventModal(true);
+              }}
+            />
           )}
 
           {activeTab === 'party' && (
             <PartyTab
               state={state}
-              partyStats={partyStats}
-              onEquipForHero={handleEquipForHero}
-              onAutoEquipParty={handleAutoEquipParty}
-              onClaimCodex={handleClaimCodex}
+              onToggleInTeam={(heroId) => {
+                sound8bit.playClick();
+                const next = toggleHeroInActiveTeam(state, heroId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('อัปเดตสมาชิกทีมต่อสู้แล้ว!', 'info');
+              }}
+              onFeedPotion={(heroId, count) => {
+                sound8bit.playLevelUp();
+                const next = feedHeroPotion(state, heroId, count);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('ดื่มน้ำยาอัปเลเวลฮีโร่เรียบร้อย!', 'success');
+              }}
+              onAscendHero={(heroId) => {
+                sound8bit.playBossFanfare();
+                const next = ascendHero(state, heroId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('เลื่อนขั้นฮีโร่สำเร็จ! รูปลักษณ์วิวัฒนาการแล้ว!', 'gold');
+              }}
+              onAwakenHero={(heroId) => {
+                sound8bit.playGachaReveal('legendary');
+                const next = awakenHeroWithShard(state, heroId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('ปลุกพลังจากเศษตัวซ้ำสำเร็จ! อัปดาวและเปลี่ยนร่างแล้ว!', 'gold');
+              }}
+              onEquipForHero={(heroId, itemId) => {
+                sound8bit.playClick();
+                const next = equipItemForHero(state, heroId, itemId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('สวมใส่อุปกรณ์ให้ฮีโร่แล้ว!', 'info');
+              }}
+              onAutoEquipTeam={() => {
+                sound8bit.playUpgrade();
+                const next = autoEquipActiveTeam(state);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('จัดชุดอุปกรณ์ที่ทรงพลังที่สุดให้ทั้งทีมแล้ว!', 'success');
+              }}
+              onEquipRune={(heroId, runeId) => {
+                sound8bit.playClick();
+                const next = equipRuneForHero(state, heroId, runeId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('สวมใส่รูนให้ฮีโร่แล้ว! อัปเดตคิวเทิร์นความเร็วทันที', 'success');
+              }}
+              onUnequipRune={(heroId, slot) => {
+                sound8bit.playClick();
+                const next = unequipRuneFromHero(state, heroId, slot);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast(`ถอดรูนช่อง ${slot} เรียบร้อย`, 'info');
+              }}
+              onAutoEquipRunes={(heroId) => {
+                sound8bit.playUpgrade();
+                const next = autoEquipRunesForHero(state, heroId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('จัดเซ็ตรูนที่แรงที่สุดให้ฮีโร่เรียบร้อย!', 'gold');
+              }}
+              onGoToDungeons={() => {
+                sound8bit.playClick();
+                setActiveTab('modes');
+              }}
+              onClaimCodex={(id) => {
+                const claimed = claimCodexReward(state, id);
+                if (claimed.claimedCount === 0) return;
+                sound8bit.playUpgrade();
+                setState(claimed.nextState);
+                showToast(`รับรางวัลสมุดภาพ +${claimed.gemsGained} เพชร!`, 'gold');
+              }}
             />
           )}
 
-          {activeTab === 'upgrade' && (
-            <UpgradeTab
-              partyLevel={state.partyLevel}
-              partyExp={state.partyExp}
-              coins={state.coins}
-              upgrades={state.upgrades}
-              partyStats={partyStats}
-              totalBattlesWon={state.totalBattlesWon}
-              totalBossesDefeated={state.totalBossesDefeated}
-              onUpgrade={handleUpgrade}
+          {activeTab === 'forge' && (
+            <ForgeTab
+              state={state}
+              onEnhanceItem={(itemId) => {
+                sound8bit.playUpgrade();
+                const next = enhanceItem(state, itemId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('ตีบวกอุปกรณ์สำเร็จ! พลังพุ่งขึ้นแล้ว!', 'gold');
+              }}
+              onRerollSubStats={(itemId) => {
+                sound8bit.playSpin();
+                const next = rerollItemSubStats(state, itemId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('สุ่มออปชันสเตตัสรองใหม่เรียบร้อย!', 'info');
+              }}
+              onEvolveItem={(itemId) => {
+                sound8bit.playGachaReveal('legendary');
+                const next = evolveItemWithDuplicate(state, itemId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('หลอมใบซ้ำอัปขั้นสำเร็จ! อาวุธเปลี่ยนหน้าตาและแรงขึ้นแล้ว!', 'gold');
+              }}
+              onEnhanceRune={(runeId) => {
+                sound8bit.playUpgrade();
+                const next = enhanceRune(state, runeId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('ตีบวกรูนสำเร็จ! ค่าหลักและค่ารองแกร่งขึ้นแล้ว!', 'gold');
+              }}
+              onRerollRuneSubStats={(runeId) => {
+                sound8bit.playSpin();
+                const next = rerollRuneSubStats(state, runeId);
+                updateStateAndSyncBattleIfNeeded(next, true);
+                showToast('สุ่มค่ารองรูนใหม่เรียบร้อย!', 'info');
+              }}
             />
           )}
         </main>
 
-        {/* Bottom 5-Tab Navigation */}
         <nav className="bottom-nav" aria-label="เมนูหลัก">
           {(
             [
               { key: 'battle', label: 'ต่อสู้', badge: 0 },
               { key: 'modes', label: 'ดันเจี้ยน', badge: 0 },
               { key: 'gacha', label: 'กาชา', badge: canAffordPull ? 1 : 0 },
-              { key: 'party', label: 'ปาร์ตี้', badge: unclaimedCodexCount },
-              { key: 'upgrade', label: 'อัปเกรด', badge: 0 },
+              { key: 'party', label: 'ฮีโร่', badge: unclaimedCodexCount },
+              { key: 'forge', label: 'ตีบวก', badge: hasForgeEvolves ? 1 : 0 },
             ] as Array<{ key: TabKey; label: string; badge: number }>
           ).map((tab) => (
             <button
@@ -481,23 +600,31 @@ export const App: React.FC = () => {
             >
               <span>{tab.label}</span>
               {tab.badge > 0 && (
-                <span className="nav-dot-badge">{tab.key === 'gacha' ? '!' : tab.badge}</span>
+                <span className="nav-dot-badge">
+                  {tab.key === 'party' ? tab.badge : '!'}
+                </span>
               )}
             </button>
           ))}
         </nav>
 
+        {/* Full-Screen Dramatic Ultimate Cut-In for Epic/Legendary/Mythic Heroes */}
+        {activeCutIn && (
+          <UltimateCutInOverlay
+            action={activeCutIn}
+            ownedHero={activeCutIn.actorHeroId ? state.ownedHeroes[activeCutIn.actorHeroId] : undefined}
+            ownedItems={state.ownedItems}
+            onFinish={() => setActiveCutIn(null)}
+          />
+        )}
+
         {/* Gacha Summon Overlay */}
         {summonResult && (
           <GachaSummonOverlay
             result={summonResult}
-            onAutoEquipAll={() => {
-              handleAutoEquipParty();
+            onGoToPartyOrForge={(target) => {
               setSummonResult(null);
-            }}
-            onEquipSingle={(itemId) => {
-              handleEquipForHero('knight', itemId);
-              setSummonResult(null);
+              setActiveTab(target);
             }}
             onClose={() => {
               sound8bit.playClick();
@@ -506,7 +633,62 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* Google Login & Cloud Save Modal */}
+        {/* Featured Limited Hero Event Modal */}
+        {showEventModal && (
+          <FeaturedEventModal
+            state={state}
+            partyCp={totalPower}
+            onStartEventStage={(eIdx) => {
+              sound8bit.playClick();
+              startFreshBattle({ mode: 'event', eventStageIndex: eIdx });
+            }}
+            onClaimEventMission={(mId) => {
+              sound8bit.playUpgrade();
+              setState((prev) => claimFeaturedEventMission(prev, mId));
+              showToast('รับรางวัลกิจกรรมหน้าตู้แล้ว!', 'gold');
+            }}
+            onGoToLimitedGacha={() => {
+              sound8bit.playClick();
+              setActiveTab('gacha');
+            }}
+            onClose={() => setShowEventModal(false)}
+          />
+        )}
+
+        {/* Beginner & Monthly Quests Modal */}
+        {showQuestModal && (
+          <QuestModal
+            state={state}
+            partyCp={totalPower}
+            onClaimBeginner={(qId) => {
+              sound8bit.playUpgrade();
+              setState((prev) => claimBeginnerQuest(prev, qId));
+              showToast('รับรางวัลภารกิจมือใหม่แล้ว!', 'success');
+            }}
+            onClaimBeginnerGrand={() => {
+              const res = claimBeginnerGrandReward(state);
+              if (!res) return;
+              sound8bit.playGachaReveal(res.hero.rarity);
+              setState(res.nextState);
+              showToast(
+                `รางวัลใหญ่มือใหม่! รับฮีโร่ ${res.hero.name} (${res.hero.rarity.toUpperCase()}) + 1,000 เพชร + 5 ตั๋ว!`,
+                'gold'
+              );
+            }}
+            onClaimMonthly={(qId) => {
+              sound8bit.playUpgrade();
+              setState((prev) => claimMonthlyQuest(prev, qId));
+              showToast('รับรางวัลภารกิจประจำเดือนแล้ว!', 'gold');
+            }}
+            onStartMonthlyStage={(mIdx) => {
+              sound8bit.playClick();
+              startFreshBattle({ mode: 'monthly', monthlyStageIndex: mIdx });
+            }}
+            onClose={() => setShowQuestModal(false)}
+          />
+        )}
+
+        {/* Google Login & Save Modal */}
         {showAuthModal && (
           <AuthModal
             user={cloudUser}
@@ -514,14 +696,49 @@ export const App: React.FC = () => {
             authError={authError}
             soundEnabled={state.soundEnabled}
             saveState={state}
-            onGoogleLogin={handleGoogleLogin}
-            onGoogleLogout={handleGoogleLogout}
-            onManualCloudSync={handleManualCloudSync}
-            onImportSaveJson={handleImportSaveJson}
+            onGoogleLogin={async () => {
+              setAuthError(null);
+              try {
+                const user = await signInWithGoogle();
+                showToast(`เข้าสู่ระบบ Google สำเร็จ (${user.displayName})!`, 'success');
+              } catch (err) {
+                setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ');
+              }
+            }}
+            onGoogleLogout={async () => {
+              await signOutGoogle();
+              showToast('ออกจากระบบ Google แล้ว', 'info');
+            }}
+            onManualCloudSync={async () => {
+              if (!cloudUser) return;
+              setSyncStatus('syncing');
+              try {
+                await saveToCloud(cloudUser.uid, state);
+                setSyncStatus('synced');
+                showToast('ซิงก์เซฟขึ้น Cloud สำเร็จ!', 'success');
+              } catch {
+                setSyncStatus('error');
+              }
+            }}
+            onImportSaveJson={(raw) => {
+              const parsed = parseSaveJson(raw);
+              if (!parsed) return false;
+              setState(parsed);
+              setBattle(createBattle(parsed, { mode: 'campaign' }));
+              showToast('นำเข้าไฟล์เซฟสำเร็จ!', 'success');
+              return true;
+            }}
             onToggleSound={() =>
               setState((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
             }
-            onResetSave={handleResetSave}
+            onResetSave={() => {
+              const fresh = createInitialSave();
+              setState(fresh);
+              setBattle(createBattle(fresh, { mode: 'campaign' }));
+              setSummonResult(null);
+              setActiveTab('battle');
+              showToast('รีเซ็ตเซฟใหม่เรียบร้อยแล้ว', 'info');
+            }}
             onClose={() => setShowAuthModal(false)}
           />
         )}

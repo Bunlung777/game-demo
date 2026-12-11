@@ -1,12 +1,19 @@
 import { DUNGEONS, getTowerFloorPreview } from '../data/dungeons';
-import { GEAR_ITEMS, HERO_CLASS_META } from '../data/items';
-import { HERO_SKILLS, TOWER_DUNGEON_BG_ASSET, ZONE_BG_ASSETS } from '../data/skills';
-import { resolveEncounterInfo, ZONES } from '../data/zones';
 import {
-  addPartyExp,
-  computePartyStats,
+  FEATURED_EVENT_HERO_ID,
+  FEATURED_EVENT_STAGES,
+  FEATURED_EVENT_WEAPON_ID,
+} from '../data/featuredEvent';
+import { HERO_MAP, TOWER_DUNGEON_BG_ASSET, ZONE_BG_ASSETS } from '../data/heroes';
+import { GEAR_ITEMS, GEAR_MAP } from '../data/items';
+import { MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
+import { generateFarmedRune } from '../data/runes';
+import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
+import {
+  computeActiveTeamPower,
+  computeHeroStats,
+  ensureCurrentMonth,
   grantItemToInventory,
-  PARTY_CLASSES,
 } from './gameEngine';
 import type {
   BattleHitPopup,
@@ -17,10 +24,13 @@ import type {
   DungeonId,
   EnemyIntent,
   MonsterDef,
+  OwnedRune,
   SaveState,
   SkillDef,
+  TurnOrderEntry,
 } from '../types/game';
 
+const ACTION_THRESHOLD = 1000;
 let actionSeqCounter = 0;
 
 function pickEnemyIntent(enemy: BattleUnit, turnNumber: number, rng: () => number): EnemyIntent {
@@ -38,12 +48,16 @@ function buildEnemyUnit(
   slotIndex: number,
   hpMult: number,
   atkMult: number,
+  spdBonus = 0,
   nameSuffix = '',
   rng: () => number = Math.random
 ): BattleUnit {
-  const maxHp = Math.max(40, Math.round(monster.baseHp * 7.5 * hpMult));
-  const atk = Math.max(12, Math.round((14 + Math.sqrt(monster.baseHp) * 3.4) * atkMult));
+  const maxHp = Math.max(50, Math.round(monster.baseHp * 8 * hpMult));
+  const atk = Math.max(12, Math.round((15 + Math.sqrt(monster.baseHp) * 3.5) * atkMult));
   const def = Math.round(atk * 0.28);
+  const baseSpd = monster.isBoss ? 17 : monster.archetype === 'wolf' || monster.archetype === 'vampire' ? 18 : 13;
+  const spd = Math.max(10, Math.round(baseSpd + spdBonus + slotIndex));
+
   const unit: BattleUnit = {
     id: `enemy_${slotIndex}_${monster.id}`,
     side: 'enemy',
@@ -60,7 +74,8 @@ function buildEnemyUnit(
     atk,
     def,
     crit: monster.isBoss ? 18 : 10,
-    spd: monster.isBoss ? 15 : 13,
+    spd,
+    actionGauge: 0,
     atkBuffTurns: 0,
     critBuffTurns: 0,
   };
@@ -69,29 +84,194 @@ function buildEnemyUnit(
 }
 
 function buildAllyParty(state: SaveState): BattleUnit[] {
-  const stats = computePartyStats(state);
-  return PARTY_CLASSES.map((cls, idx) => {
-    const s = stats.heroes[cls];
+  const teamIds = state.activeTeamIds.filter((id) => Boolean(HERO_MAP[id] && state.ownedHeroes[id]));
+  return teamIds.map((heroId, idx) => {
+    const def = HERO_MAP[heroId];
+    const stats = computeHeroStats(state, heroId)!;
     return {
-      id: `ally_${cls}`,
+      id: `ally_${heroId}`,
       side: 'ally',
       slotIndex: idx,
-      name: HERO_CLASS_META[cls].name,
-      heroClass: cls,
-      maxHp: s.maxHp,
-      hp: s.maxHp,
+      name: def.name,
+      heroId,
+      visualTier: stats.visualTier,
+      maxHp: stats.maxHp,
+      hp: stats.maxHp,
       shield: 0,
       maxMp: 100,
-      mp: 40, // Start with enough MP to cast a skill immediately!
-      ult: 25,
-      atk: s.atk,
-      def: s.def,
-      crit: s.crit,
-      spd: s.spd,
+      mp: 45,
+      ult: 35,
+      atk: stats.atk,
+      def: stats.def,
+      crit: stats.crit,
+      spd: stats.spd,
+      actionGauge: 0,
+      signatureActive: stats.signatureActive,
+      signatureWeaponName: stats.signatureWeapon?.name,
+      signatureBonus: stats.signatureWeapon?.signatureBonus,
       atkBuffTurns: 0,
       critBuffTurns: 0,
     };
   });
+}
+
+function buildTrialFeaturedHeroUnit(): BattleUnit {
+  const def = HERO_MAP[FEATURED_EVENT_HERO_ID];
+  const sigWeapon = GEAR_MAP[FEATURED_EVENT_WEAPON_ID];
+  return {
+    id: `ally_${def.id}`,
+    side: 'ally',
+    slotIndex: 0,
+    name: `${def.name} (ทดลอง)`,
+    heroId: def.id,
+    visualTier: 3,
+    maxHp: 1120,
+    hp: 1120,
+    shield: 0,
+    maxMp: 100,
+    mp: 70,
+    ult: 85, // Starts almost ready to unleash her Signature Ultimate!
+    atk: 185,
+    def: 65,
+    crit: 52,
+    spd: 44,
+    actionGauge: 0,
+    signatureActive: true,
+    signatureWeaponName: sigWeapon?.name ?? 'ดาบจันทราสุริยคราส',
+    signatureBonus: sigWeapon?.signatureBonus,
+    isTrialGuest: true,
+    atkBuffTurns: 0,
+    critBuffTurns: 0,
+  };
+}
+
+// ============================================================================
+// TRUE SPEED-BASED TURN ORDER SIMULATION (Action Gauge 0..1000!)
+// ============================================================================
+function pickNextActingUnit(units: BattleUnit[]): { actor: BattleUnit; ticks: number } | null {
+  const alive = units.filter((u) => u.hp > 0);
+  if (alive.length === 0) return null;
+
+  let minTicks = Infinity;
+  for (const u of alive) {
+    const remaining = Math.max(0, ACTION_THRESHOLD - u.actionGauge);
+    const ticks = remaining / Math.max(1, u.spd);
+    if (ticks < minTicks) minTicks = ticks;
+  }
+
+  for (const u of alive) {
+    u.actionGauge += u.spd * minTicks;
+  }
+
+  // Tie-break: highest actionGauge -> highest SPD -> allies before enemies
+  const ready = alive
+    .filter((u) => u.actionGauge >= ACTION_THRESHOLD - 0.001)
+    .sort((a, b) => {
+      if (Math.abs(b.actionGauge - a.actionGauge) > 0.01) return b.actionGauge - a.actionGauge;
+      if (b.spd !== a.spd) return b.spd - a.spd;
+      if (a.side !== b.side) return a.side === 'ally' ? -1 : 1;
+      return a.slotIndex - b.slotIndex;
+    });
+
+  const actor = ready[0] ?? alive[0];
+  actor.actionGauge = Math.max(0, actor.actionGauge - ACTION_THRESHOLD);
+  return { actor, ticks: minTicks };
+}
+
+export function computeTurnOrderPreview(
+  allies: BattleUnit[],
+  enemies: BattleUnit[],
+  currentActorId: string | null,
+  count = 6
+): TurnOrderEntry[] {
+  const sim = [...allies, ...enemies]
+    .filter((u) => u.hp > 0)
+    .map((u) => ({ ...u }));
+  if (sim.length === 0) return [];
+
+  const list: TurnOrderEntry[] = [];
+  if (currentActorId) {
+    const cur = sim.find((u) => u.id === currentActorId);
+    if (cur) {
+      list.push({
+        unitId: cur.id,
+        name: cur.name,
+        side: cur.side,
+        spd: cur.spd,
+        heroId: cur.heroId,
+        isBoss: cur.isBoss,
+      });
+    }
+  }
+
+  while (list.length < count) {
+    const next = pickNextActingUnit(sim);
+    if (!next) break;
+    list.push({
+      unitId: next.actor.id,
+      name: next.actor.name,
+      side: next.actor.side,
+      spd: next.actor.spd,
+      heroId: next.actor.heroId,
+      isBoss: next.actor.isBoss,
+    });
+  }
+  return list;
+}
+
+function advanceSpeedQueue(
+  allies: BattleUnit[],
+  enemies: BattleUnit[],
+  turnNumber: number
+): {
+  phase: 'player_turn' | 'enemy_turn' | 'victory' | 'defeat';
+  activeAllyId: string | null;
+  activeEnemyId: string | null;
+  nextTurnNumber: number;
+  turnOrderPreview: TurnOrderEntry[];
+} {
+  const aliveAllies = allies.filter((a) => a.hp > 0);
+  const aliveEnemies = enemies.filter((e) => e.hp > 0);
+
+  if (aliveEnemies.length === 0) {
+    return {
+      phase: 'victory',
+      activeAllyId: null,
+      activeEnemyId: null,
+      nextTurnNumber: turnNumber,
+      turnOrderPreview: [],
+    };
+  }
+  if (aliveAllies.length === 0) {
+    return {
+      phase: 'defeat',
+      activeAllyId: null,
+      activeEnemyId: null,
+      nextTurnNumber: turnNumber,
+      turnOrderPreview: [],
+    };
+  }
+
+  const picked = pickNextActingUnit([...allies, ...enemies]);
+  if (!picked) {
+    return {
+      phase: 'defeat',
+      activeAllyId: null,
+      activeEnemyId: null,
+      nextTurnNumber: turnNumber,
+      turnOrderPreview: [],
+    };
+  }
+
+  const actor = picked.actor;
+  const preview = computeTurnOrderPreview(allies, enemies, actor.id, 6);
+  return {
+    phase: actor.side === 'ally' ? 'player_turn' : 'enemy_turn',
+    activeAllyId: actor.side === 'ally' ? actor.id : null,
+    activeEnemyId: actor.side === 'enemy' ? actor.id : null,
+    nextTurnNumber: turnNumber + 1,
+    turnOrderPreview: preview,
+  };
 }
 
 export function createBattle(
@@ -103,10 +283,12 @@ export function createBattle(
     dungeonId?: DungeonId;
     dungeonTier?: 1 | 2 | 3;
     towerFloor?: number;
+    monthlyStageIndex?: number;
+    eventStageIndex?: number;
   },
   rng: () => number = Math.random
 ): BattleState {
-  const allies = buildAllyParty(state);
+  let allies = buildAllyParty(state);
   let enemies: BattleUnit[] = [];
   let title = '';
   let subtitle = '';
@@ -117,85 +299,148 @@ export function createBattle(
   if (opts.mode === 'campaign') {
     const info = resolveEncounterInfo(zoneIndex, stageIndex);
     bgAsset = ZONE_BG_ASSETS[zoneIndex % ZONE_BG_ASSETS.length];
-    title = `ด่าน ${info.stageCode} · ${info.displayZoneName}`;
-    subtitle = info.monster.isBoss
+    title = `เนื้อเรื่อง ${info.stageCode} · ${info.displayZoneName}`;
+    subtitle = info.isZoneBoss
       ? `ศึกบอสประจำโซน: ${info.displayMonsterName}`
-      : `กองกำลังศัตรูประจำด่าน`;
+      : info.isMiniBoss
+        ? `ศึกมินิบอสกลางทาง: ${info.displayMonsterName}`
+        : 'กองกำลังศัตรูประจำด่าน';
 
     const zoneMonsters = info.zoneDef.monsters;
-    const cycleScale = info.endlessCycle === 0 ? 1 : Math.pow(1.65, info.endlessCycle);
+    const stepMult = 1 + stageIndex * 0.14;
+    const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(1.85, info.endlessCycle)) * stepMult;
+    const spdBonus = zoneIndex * 2 + stageIndex;
 
-    if (info.monster.isBoss) {
-      // Boss + 2 escort minions!
+    if (info.isZoneBoss) {
       enemies = [
-        buildEnemyUnit(zoneMonsters[0], 0, 0.72 * cycleScale, 0.85 * cycleScale, '', rng),
-        buildEnemyUnit(info.monster, 1, 1.05 * cycleScale, 1.05 * cycleScale, '', rng),
-        buildEnemyUnit(zoneMonsters[1], 2, 0.72 * cycleScale, 0.85 * cycleScale, '', rng),
+        buildEnemyUnit(zoneMonsters[0], 0, 0.78 * cycleScale, 0.88 * cycleScale, spdBonus, '', rng),
+        buildEnemyUnit(info.monster, 1, 1.12 * cycleScale, 1.08 * cycleScale, spdBonus + 2, '', rng),
+        buildEnemyUnit(zoneMonsters[1], 2, 0.78 * cycleScale, 0.88 * cycleScale, spdBonus, '', rng),
+      ];
+    } else if (info.isMiniBoss) {
+      enemies = [
+        buildEnemyUnit(zoneMonsters[0], 0, 0.75 * cycleScale, 0.85 * cycleScale, spdBonus, '', rng),
+        buildEnemyUnit(info.monster, 1, 0.98 * cycleScale, 0.98 * cycleScale, spdBonus + 1, '', rng),
+        buildEnemyUnit(zoneMonsters[1], 2, 0.75 * cycleScale, 0.85 * cycleScale, spdBonus, '', rng),
       ];
     } else {
-      // 2-3 enemy team!
       const second = zoneMonsters[(stageIndex + 1) % 3];
       enemies = [
-        buildEnemyUnit(info.monster, 0, 0.85 * cycleScale, 0.9 * cycleScale, ' A', rng),
-        buildEnemyUnit(second, 1, 0.9 * cycleScale, 0.95 * cycleScale, '', rng),
+        buildEnemyUnit(info.monster, 0, 0.82 * cycleScale, 0.88 * cycleScale, spdBonus, ' A', rng),
+        buildEnemyUnit(second, 1, 0.88 * cycleScale, 0.92 * cycleScale, spdBonus, '', rng),
       ];
       if (stageIndex >= 1) {
         enemies.push(
-          buildEnemyUnit(info.monster, 2, 0.8 * cycleScale, 0.85 * cycleScale, ' B', rng)
+          buildEnemyUnit(info.monster, 2, 0.78 * cycleScale, 0.85 * cycleScale, spdBonus, ' B', rng)
         );
       }
     }
+  } else if (opts.mode === 'event') {
+    const eIdx = Math.min(FEATURED_EVENT_STAGES.length - 1, Math.max(0, opts.eventStageIndex ?? 0));
+    const eStage = FEATURED_EVENT_STAGES[eIdx];
+    zoneIndex = eStage.zoneVisualIndex;
+    stageIndex = eIdx;
+    bgAsset = ZONE_BG_ASSETS[eStage.zoneVisualIndex % ZONE_BG_ASSETS.length];
+    title = eStage.name;
+    subtitle = eStage.subtitle;
+    const spdBonus = eIdx * 4 + 2;
+
+    // Trial stage: Selena (Mythic Limited) with Signature Weapon joins Slot 0 so anyone can test her!
+    if (eStage.isTrialStage) {
+      const trialSelena = buildTrialFeaturedHeroUnit();
+      const rest = allies
+        .filter((a) => a.heroId !== FEATURED_EVENT_HERO_ID)
+        .slice(0, 2)
+        .map((a, i) => ({ ...a, slotIndex: i + 1 }));
+      allies = [trialSelena, ...rest];
+    }
+
+    const zMonsters = ZONES[eStage.zoneVisualIndex % ZONES.length].monsters;
+    enemies = [
+      buildEnemyUnit(zMonsters[0], 0, 0.85 * eStage.hpScale, 0.85 * eStage.atkScale, spdBonus, '', rng),
+      buildEnemyUnit(zMonsters[3], 1, 1.05 * eStage.hpScale, 1.0 * eStage.atkScale, spdBonus + 2, ' (สุริยคราส)', rng),
+      buildEnemyUnit(zMonsters[2], 2, 0.85 * eStage.hpScale, 0.85 * eStage.atkScale, spdBonus, '', rng),
+    ];
+  } else if (opts.mode === 'monthly') {
+    const mIdx = Math.min(MONTHLY_EVENT_STAGES.length - 1, Math.max(0, opts.monthlyStageIndex ?? 0));
+    const mStage = MONTHLY_EVENT_STAGES[mIdx];
+    zoneIndex = mStage.zoneVisualIndex;
+    stageIndex = mIdx;
+    bgAsset = ZONE_BG_ASSETS[mStage.zoneVisualIndex % ZONE_BG_ASSETS.length];
+    title = mStage.name;
+    subtitle = mStage.subtitle;
+    const spdBonus = mIdx * 4 + 2;
+
+    const zMonsters = ZONES[mStage.zoneVisualIndex % ZONES.length].monsters;
+    enemies = [
+      buildEnemyUnit(zMonsters[0], 0, 0.85 * mStage.hpScale, 0.85 * mStage.atkScale, spdBonus, '', rng),
+      buildEnemyUnit(zMonsters[3], 1, 1.05 * mStage.hpScale, 1.02 * mStage.atkScale, spdBonus + 3, ' (ประจำเดือน)', rng),
+      buildEnemyUnit(zMonsters[2], 2, 0.85 * mStage.hpScale, 0.85 * mStage.atkScale, spdBonus, '', rng),
+    ];
   } else if (opts.mode === 'dungeon') {
     const dungeon = DUNGEONS.find((d) => d.id === opts.dungeonId) ?? DUNGEONS[0];
-    const tierDef = dungeon.tiers.find((t) => t.tier === (opts.dungeonTier ?? 1)) ?? dungeon.tiers[0];
+    const tierDef =
+      dungeon.tiers.find((t) => t.tier === (opts.dungeonTier ?? 1)) ?? dungeon.tiers[0];
     zoneIndex = dungeon.zoneVisualIndex;
     stageIndex = tierDef.tier;
     bgAsset =
-      dungeon.id === 'gem_vault'
-        ? ZONE_BG_ASSETS[1]
-        : dungeon.id === 'gold_mine'
-          ? TOWER_DUNGEON_BG_ASSET
-          : ZONE_BG_ASSETS[4];
+      dungeon.id === 'potion_sanctum'
+        ? ZONE_BG_ASSETS[0]
+        : dungeon.id === 'gem_vault'
+          ? ZONE_BG_ASSETS[1]
+          : dungeon.id === 'forge_cavern'
+            ? ZONE_BG_ASSETS[2]
+            : dungeon.id === 'rune_sanctum'
+              ? ZONE_BG_ASSETS[4]
+              : ZONE_BG_ASSETS[3];
     title = `${dungeon.name} · ${tierDef.label}`;
     subtitle = dungeon.rewardTag;
+    const spdBonus = (tierDef.tier - 1) * 5;
 
     const zMonsters = ZONES[dungeon.zoneVisualIndex % ZONES.length].monsters;
     enemies = [
-      buildEnemyUnit(zMonsters[0], 0, 0.85 * tierDef.hpScale, 0.85 * tierDef.atkScale, '', rng),
-      buildEnemyUnit(zMonsters[3], 1, 0.95 * tierDef.hpScale, 0.95 * tierDef.atkScale, '', rng),
-      buildEnemyUnit(zMonsters[2], 2, 0.85 * tierDef.hpScale, 0.85 * tierDef.atkScale, '', rng),
+      buildEnemyUnit(zMonsters[0], 0, 0.82 * tierDef.hpScale, 0.85 * tierDef.atkScale, spdBonus, '', rng),
+      buildEnemyUnit(zMonsters[3], 1, 0.95 * tierDef.hpScale, 0.95 * tierDef.atkScale, spdBonus + 2, '', rng),
+      buildEnemyUnit(zMonsters[2], 2, 0.82 * tierDef.hpScale, 0.85 * tierDef.atkScale, spdBonus, '', rng),
     ];
   } else {
-    // Challenge Tower!
     const floor = Math.max(1, opts.towerFloor ?? state.highestTowerFloor + 1);
     const preview = getTowerFloorPreview(floor);
     const zIdx = (floor - 1) % ZONES.length;
     const zMonsters = ZONES[zIdx].monsters;
     const hpScale = 0.85 * Math.pow(1.13, floor - 1);
     const atkScale = 0.85 * Math.pow(1.09, floor - 1);
+    const spdBonus = Math.floor(floor * 0.8);
 
     zoneIndex = zIdx;
     stageIndex = preview.isBossFloor ? 3 : (floor - 1) % 3;
-    bgAsset = preview.isBossFloor ? ZONE_BG_ASSETS[zIdx] : TOWER_DUNGEON_BG_ASSET;
+    bgAsset = preview.isBossFloor ? ZONE_BG_ASSETS[zIdx % ZONE_BG_ASSETS.length] : TOWER_DUNGEON_BG_ASSET;
     title = `หอคอยท้าทาย ชั้น ${floor}`;
     subtitle = preview.isBossFloor
-      ? 'ชั้นบอส Milestone! ชนะรับเพชร+ตั๋ว+อุปกรณ์แรร์'
+      ? 'ชั้นบอส Milestone! ชนะรับของใหญ่ + รูนพิเศษ'
       : 'เอาชนะทีมศัตรูเพื่อไต่สู่ชั้นถัดไป';
 
     if (preview.isBossFloor) {
       enemies = [
-        buildEnemyUnit(zMonsters[1], 0, 0.8 * hpScale, 0.85 * atkScale, '', rng),
-        buildEnemyUnit(zMonsters[3], 1, 1.25 * hpScale, 1.05 * atkScale, ` (ชั้น ${floor})`, rng),
-        buildEnemyUnit(zMonsters[2], 2, 0.8 * hpScale, 0.85 * atkScale, '', rng),
+        buildEnemyUnit(zMonsters[1], 0, 0.8 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
+        buildEnemyUnit(zMonsters[3], 1, 1.25 * hpScale, 1.05 * atkScale, spdBonus + 3, ` (ชั้น ${floor})`, rng),
+        buildEnemyUnit(zMonsters[2], 2, 0.8 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
       ];
     } else {
       enemies = [
-        buildEnemyUnit(zMonsters[0], 0, 0.85 * hpScale, 0.85 * atkScale, '', rng),
-        buildEnemyUnit(zMonsters[1], 1, 0.95 * hpScale, 0.9 * atkScale, '', rng),
-        buildEnemyUnit(zMonsters[2], 2, 0.85 * hpScale, 0.85 * atkScale, '', rng),
+        buildEnemyUnit(zMonsters[0], 0, 0.85 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
+        buildEnemyUnit(zMonsters[1], 1, 0.95 * hpScale, 0.9 * atkScale, spdBonus + 1, '', rng),
+        buildEnemyUnit(zMonsters[2], 2, 0.85 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
       ];
     }
   }
+
+  // Advance Speed Gauge immediately to find the fastest first actor!
+  const firstTurn = advanceSpeedQueue(allies, enemies, 0);
+  const firstActorName =
+    firstTurn.activeAllyId
+      ? allies.find((a) => a.id === firstTurn.activeAllyId)?.name
+      : enemies.find((e) => e.id === firstTurn.activeEnemyId)?.name;
 
   return {
     mode: opts.mode,
@@ -207,15 +452,17 @@ export function createBattle(
     dungeonId: opts.dungeonId,
     dungeonTier: opts.dungeonTier,
     towerFloor: opts.towerFloor,
+    monthlyStageIndex: opts.monthlyStageIndex,
+    eventStageIndex: opts.eventStageIndex,
     allies,
     enemies,
     turnNumber: 1,
-    phase: 'player_turn',
-    activeAllyId: allies[0]?.id ?? null,
-    actedAllyIds: [],
-    pendingEnemyIds: [],
+    phase: firstTurn.phase,
+    activeAllyId: firstTurn.activeAllyId,
+    activeEnemyId: firstTurn.activeEnemyId,
+    turnOrderPreview: firstTurn.turnOrderPreview,
     selectedEnemyId: enemies.find((e) => e.isBoss)?.id ?? enemies[0]?.id ?? null,
-    logs: [`เริ่มการต่อสู้: ${title}! เลือกเป้าหมายและสกิลให้ ${allies[0]?.name}`],
+    logs: [`เริ่มศึก ${title}! ${firstActorName ?? ''} สปีดเร็วสุด ออกตัวก่อน!`],
     lastAction: null,
     rewards: null,
   };
@@ -252,7 +499,7 @@ function applyDamageToUnit(unit: BattleUnit, dmg: number): { next: BattleUnit; a
       ...unit,
       shield: Math.max(0, unit.shield - absorbed),
       hp: Math.max(0, unit.hp - remaining),
-      ult: unit.hp > 0 ? Math.min(100, unit.ult + 12) : unit.ult,
+      ult: unit.hp > 0 ? Math.min(100, unit.ult + 14) : unit.ult,
     },
     absorbed,
   };
@@ -273,53 +520,56 @@ export function executeAllySkill(
   if (battle.phase !== 'player_turn' || !battle.activeAllyId) return battle;
 
   const actor = battle.allies.find((a) => a.id === battle.activeAllyId && a.hp > 0);
-  if (!actor || !actor.heroClass) return battle;
+  if (!actor || !actor.heroId) return battle;
 
-  const skills = HERO_SKILLS[actor.heroClass];
-  const skill = skills.find((s) => s.id === skillId) ?? skills[0];
+  const heroDef = HERO_MAP[actor.heroId];
+  if (!heroDef) return battle;
+
+  const skill = heroDef.skills.find((s) => s.id === skillId) ?? heroDef.skills[0];
   if (!canUseSkill(actor, skill)) return battle;
 
-  let nextAllies = battle.allies.map((a) => ({ ...a }));
-  let nextEnemies = battle.enemies.map((e) => ({ ...e }));
+  const nextAllies = battle.allies.map((a) => ({ ...a }));
+  const nextEnemies = battle.enemies.map((e) => ({ ...e }));
 
   const actorIdx = nextAllies.findIndex((a) => a.id === actor.id);
   const updatedActor = nextAllies[actorIdx];
 
-  // Spend & gain MP / ULT
   updatedActor.mp = Math.min(
     updatedActor.maxMp,
     Math.max(0, updatedActor.mp - skill.mpCost + skill.mpGain)
   );
-  updatedActor.ult =
-    skill.ultCost > 0
-      ? 0
-      : Math.min(100, updatedActor.ult + skill.ultGain);
+  updatedActor.ult = skill.ultCost > 0 ? 0 : Math.min(100, updatedActor.ult + skill.ultGain);
 
   const popups: BattleHitPopup[] = [];
   const targetIds: string[] = [];
-  let logText = `${actor.name} ใช้ [${skill.name}]`;
+  const sigBonus = updatedActor.signatureActive ? updatedActor.signatureBonus : undefined;
+  const sigMult = sigBonus ? 1 + sigBonus.skillDmgPct / 100 : 1.0;
+  let logText = `${actor.name} (SPD ${actor.spd}) ใช้ [${skill.name}]${sigBonus ? ` ✦[${sigBonus.title}]` : ''}`;
+  let totalDmg = 0;
 
-  // Damage targets
-  if (skill.dmgMultiplier && (skill.targetType === 'single_enemy' || skill.targetType === 'all_enemies')) {
+  if (
+    skill.dmgMultiplier &&
+    (skill.targetType === 'single_enemy' || skill.targetType === 'all_enemies')
+  ) {
     const aliveEnemies = nextEnemies.filter((e) => e.hp > 0);
     const targets =
       skill.targetType === 'all_enemies'
         ? aliveEnemies
-        : [
-            aliveEnemies.find((e) => e.id === battle.selectedEnemyId) ?? aliveEnemies[0],
-          ].filter(Boolean);
+        : [aliveEnemies.find((e) => e.id === battle.selectedEnemyId) ?? aliveEnemies[0]].filter(
+            Boolean
+          );
 
-    let totalDmg = 0;
     for (const target of targets) {
       const idx = nextEnemies.findIndex((e) => e.id === target.id);
       if (idx < 0) continue;
+      const extraExec = sigBonus?.extraEffect === 'execute_nova' ? 0.35 : 0;
       const { damage, isCrit } = calcDamage(
         updatedActor,
         nextEnemies[idx],
-        skill.dmgMultiplier,
-        skill.bonusCrit ?? 0,
+        skill.dmgMultiplier * sigMult,
+        (skill.bonusCrit ?? 0) + (sigBonus?.extraEffect === 'execute_nova' ? 15 : 0),
         skill.armorPierce ?? 0,
-        skill.executeBonus ?? 0,
+        (skill.executeBonus ?? 0) + extraExec,
         rng
       );
       const applied = applyDamageToUnit(nextEnemies[idx], damage);
@@ -332,105 +582,150 @@ export function executeAllySkill(
         color: isCrit ? '#ffd166' : '#ffffff',
         isCrit,
       });
+
+      // Signature Extra Effect: Burn Burst true bonus hit!
+      if (sigBonus?.extraEffect === 'burn_burst' && nextEnemies[idx].hp > 0) {
+        const burnDmg = Math.max(8, Math.round(damage * 0.25));
+        const burnApplied = applyDamageToUnit(nextEnemies[idx], burnDmg);
+        nextEnemies[idx] = burnApplied.next;
+        totalDmg += burnDmg;
+        popups.push({
+          unitId: target.id,
+          text: `✦ -${burnDmg}`,
+          color: sigBonus.vfxColor,
+          isCrit: true,
+        });
+      }
     }
-    logText += ` สร้างความเสียหายรวม ${totalDmg}!`;
+    logText += ` ดาเมจ ${totalDmg}!`;
+
+    const totalLifesteal =
+      (skill.lifestealRatio ?? 0) + (sigBonus?.extraEffect === 'lifesteal' ? 0.22 : 0);
+    if (totalLifesteal > 0 && totalDmg > 0) {
+      const steal = Math.round(totalDmg * totalLifesteal);
+      updatedActor.hp = Math.min(updatedActor.maxHp, updatedActor.hp + steal);
+      popups.push({ unitId: updatedActor.id, text: `+${steal} ดูดเลือด`, color: '#56e39f' });
+    }
+
+    // Signature Extra Effect: Storm Chain splash + MP restore!
+    if (sigBonus?.extraEffect === 'storm_chain') {
+      const chainDmg = Math.max(10, Math.round(updatedActor.atk * 0.65));
+      for (let idx = 0; idx < nextEnemies.length; idx += 1) {
+        if (nextEnemies[idx].hp <= 0) continue;
+        const chained = applyDamageToUnit(nextEnemies[idx], chainDmg);
+        nextEnemies[idx] = chained.next;
+        totalDmg += chainDmg;
+        if (!targetIds.includes(nextEnemies[idx].id)) targetIds.push(nextEnemies[idx].id);
+        popups.push({ unitId: nextEnemies[idx].id, text: `✦สายฟ้า -${chainDmg}`, color: sigBonus.vfxColor });
+      }
+      updatedActor.mp = Math.min(updatedActor.maxMp, updatedActor.mp + 12);
+      popups.push({ unitId: updatedActor.id, text: '+12 MP', color: '#38bdf8' });
+    }
   }
 
-  // Team heal / shield / buffs
-  if (skill.healMultiplier || skill.shieldMultiplier || skill.buffAtkTurns || skill.buffCritTurns) {
-    const aliveAllies = nextAllies.filter((a) => a.hp > 0);
-    for (const ally of aliveAllies) {
-      const idx = nextAllies.findIndex((a) => a.id === ally.id);
-      if (idx < 0) continue;
+  // Signature Extra Effect: Shield Wave grants protective aura shield to all allies!
+  if (sigBonus?.extraEffect === 'shield_wave') {
+    const waveShield = Math.max(15, Math.round(updatedActor.atk * 0.55));
+    for (const ally of nextAllies) {
+      if (ally.hp <= 0) continue;
+      ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + waveShield);
+      popups.push({ unitId: ally.id, text: `✦+${waveShield} โล่`, color: sigBonus.vfxColor });
+    }
+  }
+
+  if (
+    skill.healMultiplier ||
+    skill.shieldMultiplier ||
+    skill.buffAtkTurns ||
+    skill.buffCritTurns ||
+    skill.reviveAllies ||
+    skill.teamMpRestore
+  ) {
+    for (let idx = 0; idx < nextAllies.length; idx += 1) {
+      const ally = nextAllies[idx];
+      if (ally.hp <= 0) {
+        if (skill.reviveAllies) {
+          const revHp = Math.round(ally.maxHp * 0.65);
+          ally.hp = revHp;
+          ally.actionGauge = 0;
+          popups.push({ unitId: ally.id, text: `ชุบชีวิต! +${revHp}`, color: '#ffe066' });
+          if (!targetIds.includes(ally.id)) targetIds.push(ally.id);
+        } else {
+          continue;
+        }
+      }
       if (skill.healMultiplier) {
-        const healAmt = Math.round(updatedActor.atk * skill.healMultiplier);
-        nextAllies[idx].hp = Math.min(nextAllies[idx].maxHp, nextAllies[idx].hp + healAmt);
+        const healAmt = Math.round(updatedActor.atk * skill.healMultiplier * sigMult);
+        ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
         popups.push({ unitId: ally.id, text: `+${healAmt} HP`, color: '#56e39f' });
       }
       if (skill.shieldMultiplier) {
-        const shieldAmt = Math.round(updatedActor.atk * skill.shieldMultiplier);
-        nextAllies[idx].shield = Math.min(
-          Math.round(nextAllies[idx].maxHp * 0.8),
-          nextAllies[idx].shield + shieldAmt
-        );
+        const shieldAmt = Math.round(updatedActor.atk * skill.shieldMultiplier * sigMult);
+        ally.shield = Math.min(Math.round(ally.maxHp * 0.85), ally.shield + shieldAmt);
         popups.push({ unitId: ally.id, text: `+${shieldAmt} โล่`, color: '#67e8f9' });
       }
+      if (skill.teamMpRestore) {
+        ally.mp = Math.min(ally.maxMp, ally.mp + skill.teamMpRestore);
+        popups.push({ unitId: ally.id, text: `+${skill.teamMpRestore} MP`, color: '#38bdf8' });
+      }
       if (skill.buffAtkTurns) {
-        nextAllies[idx].atkBuffTurns = Math.max(nextAllies[idx].atkBuffTurns, skill.buffAtkTurns);
+        ally.atkBuffTurns = Math.max(ally.atkBuffTurns, skill.buffAtkTurns);
         popups.push({ unitId: ally.id, text: 'ATK+30%', color: '#ffd166' });
       }
       if (skill.buffCritTurns) {
-        nextAllies[idx].critBuffTurns = Math.max(nextAllies[idx].critBuffTurns, skill.buffCritTurns);
+        ally.critBuffTurns = Math.max(ally.critBuffTurns, skill.buffCritTurns);
       }
       if (!targetIds.includes(ally.id)) targetIds.push(ally.id);
     }
-    if (!skill.dmgMultiplier) {
-      logText += ` เสริมพลังให้ทีม!`;
-    }
+    if (!skill.dmgMultiplier) logText += ' เสริมพลังทั้งทีม!';
   }
 
-  // Decay buffs on actor after acting
   if (updatedActor.atkBuffTurns > 0) updatedActor.atkBuffTurns -= 1;
   if (updatedActor.critBuffTurns > 0) updatedActor.critBuffTurns -= 1;
 
   actionSeqCounter += 1;
+  const isBigUltCutIn = skill.ultCost > 0 && heroDef.hasBigUltCutIn;
   const lastAction = {
     seq: actionSeqCounter,
     actorId: actor.id,
+    actorHeroId: actor.heroId,
+    actorVisualTier: actor.visualTier ?? 0,
     actorSide: 'ally' as const,
     targetIds,
     vfxType: skill.vfxType,
-    accentColor: skill.accentColor,
+    accentColor: sigBonus ? sigBonus.vfxColor : skill.accentColor,
     skillName: skill.name,
+    isBigUltCutIn,
+    isSignatureBurst: Boolean(sigBonus),
+    signatureWeaponName: updatedActor.signatureWeaponName,
+    signatureVfxColor: sigBonus?.vfxColor,
+    ultCatchphrase: isBigUltCutIn ? heroDef.ultCatchphrase : undefined,
     popups,
   };
 
-  // Check Victory!
   const remainingEnemies = nextEnemies.filter((e) => e.hp > 0);
-  if (remainingEnemies.length === 0) {
-    return {
-      ...battle,
-      allies: nextAllies,
-      enemies: nextEnemies,
-      phase: 'victory',
-      activeAllyId: null,
-      selectedEnemyId: null,
-      logs: [`ชัยชนะ! ${logText}`, ...battle.logs].slice(0, 6),
-      lastAction,
-    };
-  }
-
   const nextSelectedEnemy =
-    remainingEnemies.find((e) => e.id === battle.selectedEnemyId)?.id ?? remainingEnemies[0].id;
+    remainingEnemies.find((e) => e.id === battle.selectedEnemyId)?.id ??
+    remainingEnemies[0]?.id ??
+    null;
 
-  // Determine next living ally who hasn't acted this round
-  const nextActed = [...battle.actedAllyIds, actor.id];
-  const nextAlly = nextAllies.find((a) => a.hp > 0 && !nextActed.includes(a.id));
+  // Advance Speed Queue to the next fastest unit (ally OR enemy!)
+  const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
 
-  if (nextAlly) {
-    return {
-      ...battle,
-      allies: nextAllies,
-      enemies: nextEnemies,
-      actedAllyIds: nextActed,
-      activeAllyId: nextAlly.id,
-      selectedEnemyId: nextSelectedEnemy,
-      logs: [logText, ...battle.logs].slice(0, 6),
-      lastAction,
-    };
-  }
-
-  // All allies acted -> Transition to Enemy Turn!
   return {
     ...battle,
     allies: nextAllies,
     enemies: nextEnemies,
-    phase: 'enemy_turn',
-    actedAllyIds: [],
-    activeAllyId: null,
-    pendingEnemyIds: remainingEnemies.map((e) => e.id),
+    turnNumber: nextQ.nextTurnNumber,
+    phase: nextQ.phase,
+    activeAllyId: nextQ.activeAllyId,
+    activeEnemyId: nextQ.activeEnemyId,
+    turnOrderPreview: nextQ.turnOrderPreview,
     selectedEnemyId: nextSelectedEnemy,
-    logs: [logText, ...battle.logs].slice(0, 6),
+    logs: [
+      nextQ.phase === 'victory' ? `ชัยชนะ! ${logText}` : logText,
+      ...battle.logs,
+    ].slice(0, 6),
     lastAction,
   };
 }
@@ -439,54 +734,40 @@ export function executeNextEnemyTurn(
   battle: BattleState,
   rng: () => number = Math.random
 ): BattleState {
-  if (battle.phase !== 'enemy_turn') return battle;
+  if (battle.phase !== 'enemy_turn' || !battle.activeEnemyId) return battle;
 
   const nextAllies = battle.allies.map((a) => ({ ...a }));
   const nextEnemies = battle.enemies.map((e) => ({ ...e }));
 
-  // Find next alive pending enemy
-  const alivePending = battle.pendingEnemyIds.filter((id) =>
-    nextEnemies.some((e) => e.id === id && e.hp > 0)
-  );
-
-  if (alivePending.length === 0) {
-    // Back to Player Turn (New Round!)
-    const nextTurn = battle.turnNumber + 1;
-    for (const enemy of nextEnemies) {
-      if (enemy.hp > 0) {
-        enemy.intent = pickEnemyIntent(enemy, nextTurn, rng);
-      }
-    }
-    const firstAliveAlly = nextAllies.find((a) => a.hp > 0);
+  const enemy = nextEnemies.find((e) => e.id === battle.activeEnemyId && e.hp > 0);
+  if (!enemy) {
+    const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
     return {
       ...battle,
       allies: nextAllies,
       enemies: nextEnemies,
-      turnNumber: nextTurn,
-      phase: firstAliveAlly ? 'player_turn' : 'defeat',
-      activeAllyId: firstAliveAlly?.id ?? null,
-      actedAllyIds: [],
-      pendingEnemyIds: [],
-      logs: [`เทิร์นที่ ${nextTurn}: ถึงตาทีมของคุณ!`, ...battle.logs].slice(0, 6),
+      turnNumber: nextQ.nextTurnNumber,
+      phase: nextQ.phase,
+      activeAllyId: nextQ.activeAllyId,
+      activeEnemyId: nextQ.activeEnemyId,
+      turnOrderPreview: nextQ.turnOrderPreview,
     };
   }
 
-  const enemyId = alivePending[0];
-  const restEnemies = alivePending.slice(1);
-  const enemy = nextEnemies.find((e) => e.id === enemyId)!;
   const intent = enemy.intent ?? { type: 'single', label: 'โจมตี', multiplier: 1.0 };
-
   const aliveAllies = nextAllies.filter((a) => a.hp > 0);
   if (aliveAllies.length === 0) {
-    return { ...battle, phase: 'defeat', activeAllyId: null };
+    return { ...battle, phase: 'defeat', activeAllyId: null, activeEnemyId: null };
   }
 
-  // Pick targets (Knight has higher taunt weight for single-target hits!)
   let targets: BattleUnit[] = [];
   if (intent.type === 'aoe') {
     targets = aliveAllies;
   } else {
-    const weights = aliveAllies.map((a) => (a.heroClass === 'knight' ? 2.2 : 1.0));
+    const weights = aliveAllies.map((a) => {
+      const role = a.heroId ? HERO_MAP[a.heroId]?.role : undefined;
+      return role === 'tank' ? 2.4 : 1.0;
+    });
     const totalW = weights.reduce((s, w) => s + w, 0);
     let cursor = rng() * totalW;
     let picked = aliveAllies[0];
@@ -507,15 +788,7 @@ export function executeNextEnemyTurn(
   for (const target of targets) {
     const idx = nextAllies.findIndex((a) => a.id === target.id);
     if (idx < 0) continue;
-    const { damage, isCrit } = calcDamage(
-      enemy,
-      nextAllies[idx],
-      intent.multiplier,
-      0,
-      0,
-      0,
-      rng
-    );
+    const { damage, isCrit } = calcDamage(enemy, nextAllies[idx], intent.multiplier, 0, 0, 0, rng);
     const applied = applyDamageToUnit(nextAllies[idx], damage);
     nextAllies[idx] = applied.next;
     totalDmg += damage;
@@ -533,6 +806,9 @@ export function executeNextEnemyTurn(
     });
   }
 
+  // Pick next intent for this enemy
+  enemy.intent = pickEnemyIntent(enemy, battle.turnNumber + 1, rng);
+
   actionSeqCounter += 1;
   const lastAction = {
     seq: actionSeqCounter,
@@ -545,53 +821,24 @@ export function executeNextEnemyTurn(
     popups,
   };
 
-  const logText = `${enemy.name} ${intent.label} ใส่ทีมเรา (${totalDmg} ดาเมจ)!`;
-
-  // Check Defeat
-  const stillAliveAllies = nextAllies.filter((a) => a.hp > 0);
-  if (stillAliveAllies.length === 0) {
-    return {
-      ...battle,
-      allies: nextAllies,
-      enemies: nextEnemies,
-      phase: 'defeat',
-      activeAllyId: null,
-      pendingEnemyIds: [],
-      logs: [`ทีมของคุณพ่ายแพ้! ลองอัปเกรดหรือสุ่มอุปกรณ์แล้วสู้ใหม่`, logText, ...battle.logs].slice(0, 6),
-      lastAction,
-    };
-  }
-
-  // If more enemies remain this round, stay in enemy_turn
-  if (restEnemies.length > 0) {
-    return {
-      ...battle,
-      allies: nextAllies,
-      enemies: nextEnemies,
-      pendingEnemyIds: restEnemies,
-      logs: [logText, ...battle.logs].slice(0, 6),
-      lastAction,
-    };
-  }
-
-  // Otherwise start next Player Turn!
-  const nextTurn = battle.turnNumber + 1;
-  for (const e of nextEnemies) {
-    if (e.hp > 0) {
-      e.intent = pickEnemyIntent(e, nextTurn, rng);
-    }
-  }
+  const logText = `${enemy.name} (SPD ${enemy.spd}) ${intent.label} (${totalDmg} ดาเมจ)!`;
+  const nextQ = advanceSpeedQueue(nextAllies, nextEnemies, battle.turnNumber);
 
   return {
     ...battle,
     allies: nextAllies,
     enemies: nextEnemies,
-    turnNumber: nextTurn,
-    phase: 'player_turn',
-    activeAllyId: stillAliveAllies[0].id,
-    actedAllyIds: [],
-    pendingEnemyIds: [],
-    logs: [logText, ...battle.logs].slice(0, 6),
+    turnNumber: nextQ.nextTurnNumber,
+    phase: nextQ.phase,
+    activeAllyId: nextQ.activeAllyId,
+    activeEnemyId: nextQ.activeEnemyId,
+    turnOrderPreview: nextQ.turnOrderPreview,
+    logs: [
+      nextQ.phase === 'defeat'
+        ? 'ทีมพ่ายแพ้! ลองใส่รูนเพิ่ม SPD, อัปเวล หรือตีบวกอาวุธแล้วแก้มือใหม่'
+        : logText,
+      ...battle.logs,
+    ].slice(0, 6),
     lastAction,
   };
 }
@@ -599,30 +846,17 @@ export function executeNextEnemyTurn(
 export function pickAutoSkillId(battle: BattleState): string | null {
   if (battle.phase !== 'player_turn' || !battle.activeAllyId) return null;
   const actor = battle.allies.find((a) => a.id === battle.activeAllyId && a.hp > 0);
-  if (!actor || !actor.heroClass) return null;
+  if (!actor || !actor.heroId) return null;
+  const heroDef = HERO_MAP[actor.heroId];
+  if (!heroDef) return null;
 
-  const skills = HERO_SKILLS[actor.heroClass];
-  // 1. Always fire Ultimate if ready!
+  const skills = heroDef.skills;
   if (canUseSkill(actor, skills[3])) return skills[3].id;
-  // 2. If Mage & any ally < 65% HP, cast Heal!
-  if (actor.heroClass === 'mage') {
-    const needsHeal = battle.allies.some((a) => a.hp > 0 && a.hp < a.maxHp * 0.65);
-    if (needsHeal && canUseSkill(actor, skills[2])) return skills[2].id;
-    if (canUseSkill(actor, skills[1])) return skills[1].id;
-  }
-  // 3. If Knight & team low on shields/HP, cast Shield
-  if (actor.heroClass === 'knight') {
-    const lowShield = battle.allies.some((a) => a.hp > 0 && a.shield === 0);
-    if (lowShield && battle.turnNumber % 2 === 1 && canUseSkill(actor, skills[1])) {
-      return skills[1].id;
-    }
-    if (canUseSkill(actor, skills[2])) return skills[2].id;
-  }
-  // 4. If Assassin, buff on turn 1 or assassinate
-  if (actor.heroClass === 'assassin') {
-    if (actor.atkBuffTurns === 0 && canUseSkill(actor, skills[2])) return skills[2].id;
-    if (canUseSkill(actor, skills[1])) return skills[1].id;
-  }
+  const needsHeal = battle.allies.some((a) => a.hp <= 0 || a.hp < a.maxHp * 0.65);
+  const healSkill = skills.find((s) => (s.healMultiplier || s.reviveAllies) && s.ultCost === 0);
+  if (needsHeal && healSkill && canUseSkill(actor, healSkill)) return healSkill.id;
+  const mpSkills = skills.filter((s) => s.mpCost > 0 && canUseSkill(actor, s));
+  if (mpSkills.length > 0) return mpSkills[mpSkills.length - 1].id;
   return skills[0].id;
 }
 
@@ -631,38 +865,58 @@ export function applyBattleVictoryRewards(
   battle: BattleState,
   rng: () => number = Math.random
 ): { nextState: SaveState; rewards: BattleRewardSummary } {
-  const partyStats = computePartyStats(state);
-  const luckMult = 1 + Math.min(0.6, partyStats.partyLuck * 0.006);
+  const synced = ensureCurrentMonth(state);
+  const { partyLuck } = computeActiveTeamPower(synced);
+  const luckMult = 1 + Math.min(0.6, partyLuck * 0.006);
 
   let coins = 0;
   let gems = 0;
   let tickets = 0;
-  let exp = 0;
+  let expPotions = 0;
+  let ascensionShards = 0;
+  let forgeStones = 0;
   let unlockedNewZone: string | undefined;
   let newTowerRecord: number | undefined;
   let guaranteedGearRarity: 'rare' | 'epic' | 'legendary' | undefined;
+  let runeDropCount = 0;
+  let runeDropRarity: 'rare' | 'epic' | 'legendary' | 'mythic' = 'rare';
 
+  const defeatedBoss = battle.enemies.some((e) => e.isBoss);
   let nextState: SaveState = {
-    ...state,
-    totalBattlesWon: state.totalBattlesWon + 1,
-    totalBossesDefeated:
-      state.totalBossesDefeated + (battle.enemies.some((e) => e.isBoss) ? 1 : 0),
+    ...synced,
+    totalBattlesWon: synced.totalBattlesWon + 1,
+    totalBossesDefeated: synced.totalBossesDefeated + (defeatedBoss ? 1 : 0),
+    questCounters: {
+      ...synced.questCounters,
+      dungeonsCleared: synced.questCounters.dungeonsCleared + (battle.mode === 'dungeon' ? 1 : 0),
+    },
+    monthly: {
+      ...synced.monthly,
+      battlesWon: synced.monthly.battlesWon + 1,
+      bossesDefeated: synced.monthly.bossesDefeated + (defeatedBoss ? 1 : 0),
+    },
   };
 
   if (battle.mode === 'campaign') {
-    const isBoss = battle.stageIndex === 3;
-    coins = Math.round((45 + battle.zoneIndex * 28 + (isBoss ? 75 : 0)) * luckMult);
-    gems = Math.round(55 + battle.zoneIndex * 18 + (isBoss ? 140 : 0));
-    tickets = isBoss ? 2 : rng() < 0.25 ? 1 : 0;
-    exp = Math.round(45 + battle.zoneIndex * 22 + (isBoss ? 55 : 0));
+    const isZoneBoss = battle.stageIndex === STAGES_PER_ZONE - 1;
+    const isMiniBoss = battle.stageIndex === 2;
+    coins = Math.round(
+      (55 + battle.zoneIndex * 38 + battle.stageIndex * 14 + (isZoneBoss ? 110 : isMiniBoss ? 50 : 0)) *
+        luckMult
+    );
+    gems = Math.round(60 + battle.zoneIndex * 20 + (isZoneBoss ? 180 : isMiniBoss ? 80 : 0));
+    tickets = isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.25 ? 1 : 0;
+    expPotions = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
+    ascensionShards = 1 + battle.zoneIndex + (isZoneBoss ? 4 : isMiniBoss ? 2 : 0);
+    forgeStones = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
+    if (isZoneBoss) {
+      runeDropCount = 1;
+      runeDropRarity = battle.zoneIndex >= 5 ? 'legendary' : battle.zoneIndex >= 2 ? 'epic' : 'rare';
+    }
 
-    // Advance campaign frontier if cleared current stage
-    if (
-      battle.zoneIndex === state.campaignZone &&
-      battle.stageIndex === state.campaignStage
-    ) {
-      if (isBoss) {
-        const nextZone = state.campaignZone + 1;
+    if (battle.zoneIndex === synced.campaignZone && battle.stageIndex === synced.campaignStage) {
+      if (isZoneBoss) {
+        const nextZone = synced.campaignZone + 1;
         nextState.campaignZone = nextZone;
         nextState.campaignStage = 0;
         if (nextZone > nextState.highestZoneUnlocked) {
@@ -670,8 +924,53 @@ export function applyBattleVictoryRewards(
           unlockedNewZone = resolveEncounterInfo(nextZone, 0).displayZoneName;
         }
       } else {
-        nextState.campaignStage = state.campaignStage + 1;
+        nextState.campaignStage = synced.campaignStage + 1;
       }
+    }
+  } else if (battle.mode === 'event') {
+    const eIdx = battle.eventStageIndex ?? 0;
+    const eStage = FEATURED_EVENT_STAGES[eIdx] ?? FEATURED_EVENT_STAGES[0];
+    const isFirstClear = !nextState.featuredEvent.clearedStageIndices.includes(eIdx);
+
+    coins = Math.round((120 + eIdx * 80) * luckMult);
+    gems = isFirstClear ? eStage.firstClearGems : Math.round(eStage.firstClearGems * 0.2);
+    tickets = isFirstClear ? eStage.firstClearTickets : rng() < 0.25 ? 1 : 0;
+    expPotions = eStage.repeatPotions;
+    ascensionShards = 2 + eIdx * 2;
+    forgeStones = eStage.repeatForgeStones;
+    if (eStage.runeDropRarity) {
+      runeDropCount = 1;
+      runeDropRarity = eStage.runeDropRarity;
+    }
+
+    if (isFirstClear) {
+      nextState.featuredEvent = {
+        ...nextState.featuredEvent,
+        clearedStageIndices: [...nextState.featuredEvent.clearedStageIndices, eIdx],
+      };
+    }
+  } else if (battle.mode === 'monthly') {
+    const mIdx = battle.monthlyStageIndex ?? 0;
+    const mStage = MONTHLY_EVENT_STAGES[mIdx] ?? MONTHLY_EVENT_STAGES[0];
+    const isFirstClear = !nextState.monthly.clearedStageIndices.includes(mIdx);
+
+    coins = Math.round(mStage.repeatCoins * luckMult);
+    gems = isFirstClear ? mStage.firstClearGems : Math.round(mStage.firstClearGems * 0.25);
+    tickets = isFirstClear ? mStage.firstClearTickets : rng() < 0.2 ? 1 : 0;
+    expPotions = mStage.repeatPotions;
+    ascensionShards = mStage.repeatShards;
+    forgeStones = mStage.repeatForgeStones;
+    guaranteedGearRarity = isFirstClear ? mStage.guaranteedGearRarity : undefined;
+    if (mIdx >= 2) {
+      runeDropCount = 1;
+      runeDropRarity = mIdx >= 4 ? 'mythic' : mIdx >= 3 ? 'legendary' : 'epic';
+    }
+
+    if (isFirstClear) {
+      nextState.monthly = {
+        ...nextState.monthly,
+        clearedStageIndices: [...nextState.monthly.clearedStageIndices, mIdx],
+      };
     }
   } else if (battle.mode === 'dungeon') {
     const dungeon = DUNGEONS.find((d) => d.id === battle.dungeonId) ?? DUNGEONS[0];
@@ -679,43 +978,68 @@ export function applyBattleVictoryRewards(
       dungeon.tiers.find((t) => t.tier === (battle.dungeonTier ?? 1)) ?? dungeon.tiers[0];
     coins = Math.round(tierDef.rewardCoins * luckMult);
     gems = tierDef.rewardGems;
-    exp = tierDef.rewardExp;
-    tickets = rng() * 100 < tierDef.ticketChancePct + partyStats.partyLuck * 0.3 ? 1 : 0;
+    expPotions = tierDef.rewardPotions;
+    ascensionShards = tierDef.rewardShards;
+    forgeStones = tierDef.rewardForgeStones;
+    tickets = rng() * 100 < tierDef.ticketChancePct + partyLuck * 0.3 ? 1 : 0;
     guaranteedGearRarity = tierDef.gearDropRarity;
+    if (tierDef.runeDropCount && tierDef.runeDropRarity) {
+      runeDropCount = tierDef.runeDropCount;
+      runeDropRarity = tierDef.runeDropRarity;
+    }
   } else {
     const floor = battle.towerFloor ?? 1;
     const preview = getTowerFloorPreview(floor);
     coins = Math.round(preview.rewardCoins * luckMult);
     gems = preview.rewardGems;
     tickets = preview.rewardTickets;
-    exp = preview.rewardExp;
+    expPotions = preview.rewardPotions;
+    ascensionShards = preview.rewardShards;
+    forgeStones = preview.rewardForgeStones;
     guaranteedGearRarity = preview.guaranteedGearRarity;
+    if (preview.isBossFloor) {
+      runeDropCount = 1;
+      runeDropRarity = floor >= 20 ? 'mythic' : floor >= 10 ? 'legendary' : 'epic';
+    }
     if (floor > nextState.highestTowerFloor) {
       nextState.highestTowerFloor = floor;
       newTowerRecord = floor;
     }
   }
 
-  nextState.coins += coins;
-  nextState.gems += gems;
-  nextState.tickets += tickets;
+  // Generate Farm-Only Runes!
+  const droppedRunes: OwnedRune[] = [];
+  const nextRunes = { ...(nextState.ownedRunes ?? {}) };
+  for (let i = 0; i < runeDropCount; i += 1) {
+    // 22% lucky upgrade to Mythic on Legendary drops!
+    const actualRarity =
+      runeDropRarity === 'legendary' && rng() < 0.22 ? 'mythic' : runeDropRarity;
+    const rune = generateFarmedRune(actualRarity, rng);
+    nextRunes[rune.id] = rune;
+    droppedRunes.push(rune);
+  }
 
-  const expResult = addPartyExp(nextState, exp);
-  nextState = expResult.nextState;
-  gems += expResult.levelGems;
+  nextState = {
+    ...nextState,
+    coins: nextState.coins + coins,
+    gems: nextState.gems + gems,
+    tickets: nextState.tickets + tickets,
+    materials: {
+      expPotions: nextState.materials.expPotions + expPotions,
+      ascensionShards: nextState.materials.ascensionShards + ascensionShards,
+      forgeStones: nextState.materials.forgeStones + forgeStones,
+    },
+    ownedRunes: nextRunes,
+    updatedAtMs: Date.now(),
+  };
 
   let droppedItem: BattleRewardSummary['droppedItem'];
   if (guaranteedGearRarity) {
     const pool = GEAR_ITEMS.filter((i) => i.rarity === guaranteedGearRarity);
     const picked = pool[Math.floor(rng() * pool.length)] ?? GEAR_ITEMS[0];
-    const granted = grantItemToInventory(nextState, picked);
+    const granted = grantItemToInventory(nextState, picked, rng);
     nextState = granted.nextState;
-    droppedItem = {
-      item: picked,
-      outcome: granted.outcome,
-      newStars: granted.newStars,
-      bonusCoins: granted.bonusCoins,
-    };
+    droppedItem = { item: picked, isNew: granted.isNew };
   }
 
   return {
@@ -724,12 +1048,13 @@ export function applyBattleVictoryRewards(
       coins,
       gems,
       tickets,
-      exp,
-      leveledUp: expResult.leveledUp,
-      newLevel: expResult.newLevel,
+      expPotions,
+      ascensionShards,
+      forgeStones,
       unlockedNewZone,
       newTowerRecord,
       droppedItem,
+      droppedRunes: droppedRunes.length > 0 ? droppedRunes : undefined,
     },
   };
 }

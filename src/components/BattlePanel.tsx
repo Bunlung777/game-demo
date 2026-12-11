@@ -1,9 +1,17 @@
 import React from 'react';
+import { HERO_MAP } from '../data/heroes';
 import { RARITY_META } from '../data/items';
-import { HERO_PORTRAITS, HERO_SKILLS } from '../data/skills';
+import {
+  getEffectiveRuneMainValue,
+  RUNE_MAIN_LABELS,
+  RUNE_SETS,
+  SUBSTAT_LABELS,
+} from '../data/runes';
 import { canUseSkill } from '../engine/battleEngine';
-import type { BattleState } from '../types/game';
+import type { BattleState, RuneMainStatType } from '../types/game';
 import { GearIconCanvas } from './PixelPreviews';
+
+const isPctMain = (t: RuneMainStatType) => t === 'crit' || t === 'atkPct';
 
 interface BattlePanelProps {
   battle: BattleState;
@@ -32,11 +40,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
 }) => {
   const activeAlly =
     battle.allies.find((a) => a.id === battle.activeAllyId && a.hp > 0) ?? null;
-  const activeSkills = activeAlly?.heroClass ? HERO_SKILLS[activeAlly.heroClass] : [];
+  const activeHeroDef = activeAlly?.heroId ? HERO_MAP[activeAlly.heroId] : null;
+  const activeSkills = activeHeroDef?.skills ?? [];
 
   return (
     <section className="pixel-panel battle-deck" aria-label="แผงควบคุมการต่อสู้ Turn-Based">
-      {/* Control Bar: AUTO, 2x, Retry */}
       <div className="battle-controls-top">
         <div className="battle-controls-left">
           <button
@@ -59,32 +67,61 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
         </button>
       </div>
 
-      {/* Party Status Strip (3 Heroes with 16-bit Portraits) */}
+      {/* True Speed Turn Order Queue */}
+      {battle.phase !== 'victory' &&
+        battle.phase !== 'defeat' &&
+        battle.turnOrderPreview.length > 0 && (
+          <div className="turn-order-bar" aria-label="ลำดับการออกสกิลตามค่าความเร็ว">
+            <span className="turn-order-label">คิวสกิล (SPD):</span>
+            <div className="turn-order-list">
+              {battle.turnOrderPreview.map((entry, idx) => (
+                <span
+                  key={`${entry.unitId}-${idx}`}
+                  className={`turn-order-chip ${
+                    entry.side === 'ally' ? 'turn-chip-ally' : 'turn-chip-enemy'
+                  } ${idx === 0 ? 'turn-chip-active' : ''}`}
+                >
+                  <span className="turn-chip-idx">{idx === 0 ? 'NOW' : idx + 1}</span>
+                  <span className="turn-chip-name">{entry.name}</span>
+                  <small className="turn-chip-spd">{entry.spd}</small>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
       <div className="party-hud-grid">
         {battle.allies.map((ally) => {
+          const heroDef = ally.heroId ? HERO_MAP[ally.heroId] : null;
           const isTurn = battle.phase === 'player_turn' && battle.activeAllyId === ally.id;
           const isDead = ally.hp <= 0;
           const hpPct = Math.max(0, Math.min(100, (ally.hp / ally.maxHp) * 100));
           const mpPct = Math.max(0, Math.min(100, (ally.mp / ally.maxMp) * 100));
+          const rarity = heroDef ? RARITY_META[heroDef.rarity] : null;
+
           return (
             <div
               key={ally.id}
               className={`ally-hud-card ${isTurn ? 'ally-hud-active' : ''} ${isDead ? 'ally-hud-dead' : ''}`}
             >
               <div className="ally-hud-head">
-                {ally.heroClass && (
+                {heroDef && (
                   <img
-                    src={HERO_PORTRAITS[ally.heroClass]}
+                    src={heroDef.appearance.portraitAsset}
                     alt={ally.name}
                     className="hero-portrait-thumb"
+                    style={rarity ? { borderColor: rarity.border } : undefined}
                   />
                 )}
                 <div className="ally-hud-meta">
-                  <div className="ally-hud-name">{ally.name}</div>
+                  <div className="ally-hud-name">
+                    {ally.name} {ally.signatureActive ? '✦' : ''}
+                  </div>
                   <div className="ally-hud-nums">
                     HP {ally.hp}/{ally.maxHp}
                     {ally.shield > 0 && <span className="shield-num"> (+{ally.shield})</span>}
                   </div>
+                  <div className="ally-hud-spd">SPD {ally.spd}</div>
                 </div>
               </div>
               <div className="mini-bar-track">
@@ -103,10 +140,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
         })}
       </div>
 
-      {/* Enemy Target Quick-Selector */}
       {battle.phase !== 'victory' && battle.phase !== 'defeat' && (
         <div className="enemy-target-bar">
-          <span className="target-bar-label">เป้าหมาย:</span>
+          <span className="target-bar-label">เป้าหมายศัตรู:</span>
           <div className="enemy-target-pills">
             {battle.enemies.map((enemy) => {
               const dead = enemy.hp <= 0;
@@ -128,10 +164,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
         </div>
       )}
 
-      {/* Active Hero Skill Buttons OR Enemy Turn Banner OR Victory/Defeat Card */}
       {battle.phase === 'victory' ? (
         <div className="battle-result-box result-victory">
-          <h3>ชัยชนะ! ทีมของคุณเคลียร์ด่านสำเร็จ</h3>
+          <h3>ชัยชนะ! ได้รับของรางวัล</h3>
           {battle.rewards && (
             <>
               <div className="reward-pills-row">
@@ -142,13 +177,22 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     +{battle.rewards.tickets} ตั๋วสุ่ม!
                   </span>
                 )}
-                <span className="reward-pill">+{battle.rewards.exp} EXP</span>
+                {battle.rewards.expPotions > 0 && (
+                  <span className="reward-pill mat-potion">
+                    +{battle.rewards.expPotions} น้ำยา EXP
+                  </span>
+                )}
+                {battle.rewards.ascensionShards > 0 && (
+                  <span className="reward-pill mat-shard">
+                    +{battle.rewards.ascensionShards} ชิ้นส่วนเลื่อนขั้น
+                  </span>
+                )}
+                {battle.rewards.forgeStones > 0 && (
+                  <span className="reward-pill mat-forge">
+                    +{battle.rewards.forgeStones} หินตีบวก
+                  </span>
+                )}
               </div>
-              {battle.rewards.leveledUp && (
-                <div className="outcome-banner outcome-upgrade">
-                  เลเวลปาร์ตี้อัปเป็น LV.{battle.rewards.newLevel}! ทั้งทีมเก่งขึ้น + รับ 80 เพชร!
-                </div>
-              )}
               {battle.rewards.unlockedNewZone && (
                 <div className="outcome-banner outcome-new">
                   ปลดล็อกโซนใหม่: {battle.rewards.unlockedNewZone}!
@@ -156,7 +200,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               )}
               {battle.rewards.newTowerRecord && (
                 <div className="outcome-banner outcome-upgrade">
-                  ทำลายสถิติใหม่ หอคอยชั้น {battle.rewards.newTowerRecord}!
+                  สถิติใหม่! ผ่านหอคอยชั้น {battle.rewards.newTowerRecord} แล้ว
                 </div>
               )}
               {battle.rewards.droppedItem && (
@@ -172,31 +216,70 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     <strong
                       style={{ color: RARITY_META[battle.rewards.droppedItem.item.rarity].color }}
                     >
-                      ดรอปอุปกรณ์: {battle.rewards.droppedItem.item.name} (
-                      {'★'.repeat(battle.rewards.droppedItem.newStars)})
+                      ดรอปอุปกรณ์: {battle.rewards.droppedItem.item.name}
                     </strong>
                     <small className="subtle-copy">
-                      {battle.rewards.droppedItem.outcome === 'new'
-                        ? 'ของใหม่! เก็บเข้ากระเป๋าแล้ว'
-                        : battle.rewards.droppedItem.outcome === 'upgraded'
-                          ? `หลอมอัปดาวเป็น ${battle.rewards.droppedItem.newStars}★ อัตโนมัติ`
-                          : `ดาวเต็ม 5★ รับโบนัส +${battle.rewards.droppedItem.bonusCoins}G`}
+                      {battle.rewards.droppedItem.isNew
+                        ? 'ไอเทมใหม่พร้อมสุ่มค่ารองติดตัว! นำไปตีบวกที่แท็บตีบวกได้เลย'
+                        : 'ได้ใบซ้ำ +1! นำไปหลอมอัปขั้นเปลี่ยนหน้าตาที่แท็บตีบวกได้'}
                     </small>
                   </div>
+                </div>
+              )}
+              {battle.rewards.droppedRunes && battle.rewards.droppedRunes.length > 0 && (
+                <div className="dropped-runes-list">
+                  <strong className="dropped-runes-title">
+                    ดรอปรูนจากการฟาร์ม ({battle.rewards.droppedRunes.length} ชิ้น):
+                  </strong>
+                  {battle.rewards.droppedRunes.map((rune) => {
+                    const setDef = RUNE_SETS[rune.setId];
+                    const rMeta = RARITY_META[rune.rarity];
+                    const mainVal = getEffectiveRuneMainValue(rune);
+                    return (
+                      <div
+                        key={rune.id}
+                        className="dropped-rune-row"
+                        style={{ borderColor: rMeta.border, backgroundColor: rMeta.bg }}
+                      >
+                        <div className="dropped-rune-head">
+                          <strong style={{ color: setDef.color }}>
+                            {setDef.name} (ช่อง {rune.slot})
+                          </strong>
+                          <span style={{ color: rMeta.color }}>{rMeta.label}</span>
+                        </div>
+                        <div className="dropped-rune-main">
+                          ค่าหลัก: {RUNE_MAIN_LABELS[rune.mainStat.type]} +{mainVal}
+                          {isPctMain(rune.mainStat.type) ? '%' : ''}
+                        </div>
+                        <div className="dropped-rune-subs">
+                          {rune.subStats.map((s, idx) => (
+                            <span key={idx} className="mini-sub-chip">
+                              {SUBSTAT_LABELS[s.type]}+{s.value}
+                              {s.type !== 'defFlat' && s.type !== 'spd' ? '%' : ''}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </>
           )}
           <div className="result-actions-row">
             <button type="button" className="pixel-btn pixel-btn-ghost" onClick={onRetryBattle}>
-              ฟาร์มด่านนี้อีกครั้ง
+              ฟาร์มรอบนี้อีกครั้ง
             </button>
             <button type="button" className="pixel-btn pixel-btn-success" onClick={onNextStage}>
               {battle.mode === 'tower'
                 ? 'ไต่หอคอยชั้นถัดไป!'
-                : battle.mode === 'dungeon'
-                  ? 'ลงดันเจี้ยนอีกรอบ'
-                  : 'ลุยด่านถัดไป!'}
+                : battle.mode === 'event'
+                  ? 'ด่านอีเวนต์ถัดไป!'
+                  : battle.mode === 'monthly'
+                    ? 'ด่านประจำเดือนถัดไป!'
+                    : battle.mode === 'dungeon'
+                      ? 'ลงดันเจี้ยนอีกรอบ'
+                      : 'ลุยเนื้อเรื่องด่านถัดไป!'}
             </button>
           </div>
         </div>
@@ -204,11 +287,11 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
         <div className="battle-result-box result-defeat">
           <h3>ทีมพ่ายแพ้ในการต่อสู้</h3>
           <p className="subtle-copy">
-            ไม่เสียของหรือค่าพลังใดๆ ลองไปสุ่มกาชา ใส่ชุดเซ็ต หรือฟาร์มดันเจี้ยนอัปพลังแล้วมาแก้มือใหม่!
+            ลองนำน้ำยา EXP ไปอัปเลเวลฮีโร่ เลื่อนขั้น หรือตีบวกอาวุธในโรงตีเหล็กแล้วกลับมาแก้มือ!
           </p>
           <div className="result-actions-row">
             <button type="button" className="pixel-btn pixel-btn-primary" onClick={onGoToGacha}>
-              ไปสุ่มกาชาหาของ
+              ไปสุ่มฮีโร่/อาวุธ
             </button>
             <button type="button" className="pixel-btn pixel-btn-success" onClick={onRetryBattle}>
               ลองสู้ใหม่อีกครั้ง
@@ -216,14 +299,17 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
           </div>
         </div>
       ) : battle.phase === 'enemy_turn' ? (
-        <div className="enemy-turn-banner">
-          ศัตรูกำลังโจมตีสวนกลับ...
-        </div>
+        <div className="enemy-turn-banner">ศัตรูกำลังโจมตีสวนกลับ...</div>
       ) : (
         <div className="skills-section">
           <div className="skills-header">
             <span>
-              เลือกสกิลให้ <strong>{activeAlly?.name}</strong>
+              เลือกสกิลให้ <strong>{activeAlly?.name}</strong>{' '}
+              {activeAlly?.signatureActive ? (
+                <small className="sig-active-inline">✦ อาวุธประจำตัวทำงาน!</small>
+              ) : (
+                activeHeroDef && <small className="subtle-copy">({activeHeroDef.title})</small>
+              )}
             </span>
             <span className="mp-readout">
               MP {activeAlly?.mp ?? 0}/100 · ULT {activeAlly?.ult ?? 0}%

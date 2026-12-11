@@ -2,6 +2,7 @@ import type { GachaBannerDef } from '../types/game';
 
 export const GACHA_SINGLE_GEM_COST = 100;
 export const GACHA_TEN_GEM_COST = 900;
+export const SECRET_DROP_RATE = 0.05; // Exact 0.05% for Secret Heroes & Secret Gear!
 export const PITY_EPIC_LIMIT = 10;
 export const PITY_LEGENDARY_LIMIT = 30;
 export const PITY_MYTHIC_LIMIT = 60;
@@ -9,34 +10,58 @@ export const CODEX_CLAIM_GEMS = 30;
 
 export const GACHA_BANNERS: GachaBannerDef[] = [
   {
-    id: 'standard',
-    name: 'ตู้ผจญภัยรวมตำนาน',
-    subtitle: 'รวมอุปกรณ์ครบทั้ง 6 ช่อง 60 ชิ้น โอกาสออกสมดุลทุกสาย',
-    tag: 'ALL 60 ITEMS',
+    id: 'hero_limited',
+    kind: 'hero',
+    isLimited: true,
+    name: 'ตู้ลิมิเต็ดหน้าตู้: จักรพรรดินีสุริยคราส',
+    subtitle:
+      'Rate-Up เซเลน่า (Mythic Limited) + ฮีโร่ Limited พิเศษ + ลุ้นตัวลับ 0.05%! ไม่มีสัตว์เลี้ยง สุ่มได้ตัวละครล้วน!',
+    tag: 'EVENT LIMITED',
+    accentColor: '#ffd166',
+    bgGradient: 'linear-gradient(135deg, #4a154b 0%, #1c103b 100%)',
+    rateUpSlots: [],
+    featuredIds: ['h_selena_eclipse', 'h_myth_valkyria', 'h_sec_aether'],
+    rateUpHeroOrGearId: 'h_selena_eclipse',
+  },
+  {
+    id: 'hero_standard',
+    kind: 'hero',
+    isLimited: false,
+    name: 'ตู้ฮีโร่ถาวร (100 ฮีโร่)',
+    subtitle:
+      'รวมฮีโร่ถาวรทุกสาย (ธรรมดา–เทพเจ้า) พร้อมโอกาสลับสุดยอด 0.05% ตัวลับ! ได้ซ้ำรับเศษปลุกพลังเปลี่ยนหน้าตา',
+    tag: 'ฮีโร่ถาวร',
+    accentColor: '#ff4d8d',
+    bgGradient: 'linear-gradient(135deg, #3e113d 0%, #1d143d 100%)',
+    rateUpSlots: [],
+    featuredIds: ['h_obsidian', 'h_chronos', 'h_sec_nyx'],
+  },
+  {
+    id: 'gear_limited',
+    kind: 'gear',
+    isLimited: true,
+    name: 'ตู้อาวุธประจำตัว & อุปกรณ์ลิมิเต็ด',
+    subtitle:
+      'Rate-Up ดาบจันทราสุริยคราส (อาวุธประจำตัวเซเลน่า!) + อุปกรณ์ Limited 5 ช่อง + ลุ้นอุปกรณ์ลับ 0.05% (ไม่มีสัตว์เลี้ยง)',
+    tag: 'SIGNATURE LIMITED',
+    accentColor: '#00f5d4',
+    bgGradient: 'linear-gradient(135deg, #0c3547 0%, #2b1445 100%)',
+    rateUpSlots: ['weapon'],
+    featuredIds: ['w_eclipse_solblade', 'c_lim_eclipse_wings', 'w_sig_sec_aether'],
+    rateUpHeroOrGearId: 'w_eclipse_solblade',
+  },
+  {
+    id: 'gear_standard',
+    kind: 'gear',
+    isLimited: false,
+    name: 'ตู้อุปกรณ์ถาวร 5 ช่อง',
+    subtitle:
+      'รวมอาวุธประจำตัวสายถาวร โล่ หมวก เกราะ และปีก (ไม่มีสัตว์เลี้ยง) พร้อมสุ่มค่ารองติดตัว + ลุ้นอุปกรณ์ลับ 0.05%',
+    tag: 'อุปกรณ์ถาวร',
     accentColor: '#5ec8ff',
     bgGradient: 'linear-gradient(135deg, #162947 0%, #241b4a 100%)',
     rateUpSlots: [],
-    featuredItemIds: ['w_excalibur_prism', 'c_abyss_wings', 'p_azure_dragon'],
-  },
-  {
-    id: 'armory',
-    name: 'ตู้คลังศาสตราและชุดเกราะ',
-    subtitle: 'Rate-Up x2.5 อาวุธหลัก · โล่/อาวุธรอง · ชุดเกราะ ล่าเซ็ตตีแรง!',
-    tag: 'RATE UP อาวุธ/เกราะ',
-    accentColor: '#ff7b3b',
-    bgGradient: 'linear-gradient(135deg, #421722 0%, #2b1838 100%)',
-    rateUpSlots: ['weapon', 'offhand', 'armor'],
-    featuredItemIds: ['w_abyss_scythe', 'a_abyss_armor', 'o_abyss_grimoire'],
-  },
-  {
-    id: 'celestial_pets',
-    name: 'ตู้ปีกเทพและสัตว์อสูร',
-    subtitle: 'Rate-Up x2.5 ปีก/ผ้าคลุม · สัตว์เลี้ยงเทพ · หมวก/มงกุฎ สุดอลังการ!',
-    tag: 'RATE UP ปีก/สัตว์เทพ',
-    accentColor: '#ffd166',
-    bgGradient: 'linear-gradient(135deg, #3d2c10 0%, #2e1945 100%)',
-    rateUpSlots: ['wings', 'pet', 'hat'],
-    featuredItemIds: ['c_phoenix_wings', 'p_abyss_eye', 'h_seraph_halo'],
+    featuredIds: ['w_excalibur_prism', 'w_abyss_scythe', 'w_sig_sec_ignis'],
   },
 ];
 

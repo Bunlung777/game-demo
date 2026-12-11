@@ -4,142 +4,309 @@ import {
   createBattle,
   executeAllySkill,
   executeNextEnemyTurn,
-  pickAutoSkillId,
 } from './battleEngine';
 import {
-  autoEquipBestParty,
-  claimCodexReward,
-  computePartyStats,
+  ALL_SLOTS,
+  ascendHero,
+  awakenHeroWithShard,
+  claimBeginnerGrandReward,
+  claimBeginnerQuest,
+  claimFeaturedEventMission,
+  claimMonthlyQuest,
+  computeHeroStats,
   createInitialSave,
+  enhanceItem,
+  enhanceRune,
   equipItemForHero,
+  equipRuneForHero,
+  evolveItemWithDuplicate,
+  feedHeroPotion,
+  getClaimableQuestCount,
+  getHeroLevelCap,
+  grantHeroToRoster,
+  grantItemToInventory,
   pullGacha,
-  upgradeStat,
+  rerollItemSubStats,
+  toggleHeroInActiveTeam,
 } from './gameEngine';
-import { CODEX_CLAIM_GEMS, PITY_LEGENDARY_LIMIT, PITY_MYTHIC_LIMIT } from '../data/banners';
-import { GEAR_ITEMS, RARITY_ORDER } from '../data/items';
-import { HERO_SKILLS } from '../data/skills';
+import { PITY_MYTHIC_LIMIT } from '../data/banners';
+import { HERO_MAP, HERO_ROSTER } from '../data/heroes';
+import { GEAR_ITEMS, GEAR_MAP, RARITY_ORDER } from '../data/items';
+import { generateFarmedRune } from '../data/runes';
+import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
 
-describe('QuestBit V3 Turn-Based Party RPG & Gacha Engine', () => {
-  it('runs full 3v3 turn-based round: all 3 allies act, then enemy team attacks back', () => {
-    const state = createInitialSave();
-    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 1 }, () => 0.5);
-
-    expect(battle.allies).toHaveLength(3);
-    expect(battle.enemies.length).toBeGreaterThanOrEqual(2);
-    expect(battle.phase).toBe('player_turn');
-    expect(battle.activeAllyId).toBe('ally_knight');
-
-    // Ally 1 (Knight) casts basic slash
-    battle = executeAllySkill(battle, HERO_SKILLS.knight[0].id, () => 0.5);
-    if (battle.phase === 'player_turn') {
-      expect(battle.activeAllyId).toBe('ally_mage');
-      // Ally 2 (Mage) casts AoE Fire Rain
-      battle = executeAllySkill(battle, HERO_SKILLS.mage[1].id, () => 0.5);
-    }
-    if (battle.phase === 'player_turn') {
-      expect(battle.activeAllyId).toBe('ally_assassin');
-      // Ally 3 (Assassin) casts Shadow Buff
-      battle = executeAllySkill(battle, HERO_SKILLS.assassin[2].id, () => 0.5);
-    }
-
-    // If enemies survived, it transitions to enemy_turn and enemies strike back!
-    if (battle.phase === 'enemy_turn') {
-      const startHpSum = battle.allies.reduce((s, a) => s + a.hp + a.shield, 0);
-      while (battle.phase === 'enemy_turn') {
-        battle = executeNextEnemyTurn(battle, () => 0.5);
-      }
-      const endHpSum = battle.allies.reduce((s, a) => s + a.hp + a.shield, 0);
-      expect(endHpSum).toBeLessThan(startHpSum);
-      expect(battle.phase).toBe('player_turn');
-      expect(battle.turnNumber).toBe(2);
-    }
-  });
-
-  it('auto-battle skill picker selects valid skills until victory', () => {
+describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', () => {
+  it('pulls heroes from Hero Gacha, adds new heroes, and grants shards on duplicates for Awakening', () => {
     let state = createInitialSave();
-    state = { ...state, partyLevel: 8 };
-    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } };
 
-    let steps = 0;
-    while ((battle.phase === 'player_turn' || battle.phase === 'enemy_turn') && steps < 60) {
-      if (battle.phase === 'player_turn') {
-        const sk = pickAutoSkillId(battle);
-        expect(sk).not.toBeNull();
-        battle = executeAllySkill(battle, sk!, () => 0.5);
-      } else {
-        battle = executeNextEnemyTurn(battle, () => 0.5);
-      }
-      steps += 1;
-    }
-    expect(battle.phase).toBe('victory');
+    // First pull hits Mythic pity (rng 0.01 > 0.0005 secret threshold) -> unlocks Mythic hero!
+    const p1 = pullGacha(state, 'hero_standard', 1, () => 0.01);
+    expect(p1).not.toBeNull();
+    const mythicHero = p1!.result.entries[0].hero!;
+    expect(mythicHero.rarity).toBe('mythic');
+    expect(mythicHero.pool).toBe('standard');
+    expect(p1!.result.entries[0].isNew).toBe(true);
+    expect(p1!.nextState.ownedHeroes[mythicHero.id]).toBeDefined();
+
+    // Put Mythic hero into active team!
+    state = toggleHeroInActiveTeam(p1!.nextState, mythicHero.id);
+    expect(state.activeTeamIds).toContain(mythicHero.id);
+
+    // Pull same Mythic hero again -> grants duplicate shard -> Awaken to 2★ & visualTier rises!
+    state = { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } };
+    const p2 = pullGacha(state, 'hero_standard', 1, () => 0.01);
+    expect(p2!.result.entries[0].isNew).toBe(false);
+    expect(p2!.nextState.ownedHeroes[mythicHero.id].shards).toBe(1);
+
+    const beforeStats = computeHeroStats(p2!.nextState, mythicHero.id)!;
+    const awakened = awakenHeroWithShard(p2!.nextState, mythicHero.id);
+    const afterStats = computeHeroStats(awakened, mythicHero.id)!;
+    expect(awakened.ownedHeroes[mythicHero.id].stars).toBe(2);
+    expect(afterStats.visualTier).toBeGreaterThan(beforeStats.visualTier);
+    expect(afterStats.atk).toBeGreaterThan(beforeStats.atk);
   });
 
-  it('awards Relic Armory dungeon gear drops and Challenge Tower boss milestones', () => {
+  it('levels hero with EXP Potions and ascends with Dungeon Shards raising level cap & visualTier', () => {
+    let state = createInitialSave();
+    const before = computeHeroStats(state, 'h_kaelos')!;
+
+    state = feedHeroPotion(state, 'h_kaelos', 5);
+    expect(state.ownedHeroes.h_kaelos.level).toBeGreaterThan(1);
+    expect(state.materials.expPotions).toBe(7);
+
+    const ascended = ascendHero(state, 'h_kaelos');
+    expect(ascended.ownedHeroes.h_kaelos.ascension).toBe(1);
+    expect(getHeroLevelCap(ascended.ownedHeroes.h_kaelos.ascension)).toBe(40);
+    const after = computeHeroStats(ascended, 'h_kaelos')!;
+    expect(after.visualTier).toBeGreaterThan(before.visualTier);
+    expect(after.atk).toBeGreaterThan(before.atk);
+  });
+
+  it('enhances weapons to +3 unlocking sub-stats, rerolls sub-stats, and evolves duplicate star tier', () => {
+    let state = createInitialSave();
+    state = {
+      ...state,
+      coins: 2000,
+      materials: { ...state.materials, forgeStones: 50 },
+    };
+
+    // Enhance starter sword 3 times (+3 adds/upgrades sub-stat)
+    const initialSubCount = state.ownedItems.w_iron_sword.subStats.length;
+    expect(initialSubCount).toBeGreaterThanOrEqual(1);
+    state = enhanceItem(state, 'w_iron_sword', () => 0.1);
+    state = enhanceItem(state, 'w_iron_sword', () => 0.1);
+    state = enhanceItem(state, 'w_iron_sword', () => 0.1);
+    expect(state.ownedItems.w_iron_sword.enhanceLevel).toBe(3);
+    expect(state.ownedItems.w_iron_sword.subStats.length).toBeGreaterThanOrEqual(initialSubCount + 1);
+
+    // Reroll sub-stat
+    const countBeforeReroll = state.ownedItems.w_iron_sword.subStats.length;
+    state = rerollItemSubStats(state, 'w_iron_sword', () => 0.9);
+    expect(state.ownedItems.w_iron_sword.subStats).toHaveLength(countBeforeReroll);
+
+    // Duplicate star evolution
+    state.ownedItems.w_iron_sword.duplicates = 1;
+    state = evolveItemWithDuplicate(state, 'w_iron_sword');
+    expect(state.ownedItems.w_iron_sword.stars).toBe(2);
+    expect(state.ownedItems.w_iron_sword.duplicates).toBe(0);
+  });
+
+  it('triggers Big Ultimate Cut-In flag for Epic/Legendary/Mythic hero ultimates in Turn-Based battle', () => {
+    let state = createInitialSave();
+    const mythPull = pullGacha(
+      { ...state, heroPity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 } },
+      'hero_standard',
+      1,
+      () => 0.01
+    )!;
+    const mythicId = mythPull.result.entries[0].hero!.id;
+    state = { ...mythPull.nextState, activeTeamIds: [mythicId, 'h_kaelos', 'h_seraphina'] };
+
+    let battle = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 1 }, () => 0.5);
+    // Force mythic hero to be active actor & charge ULT to 100
+    battle.phase = 'player_turn';
+    battle.activeAllyId = `ally_${mythicId}`;
+    battle.allies[0].ult = 100;
+    const ultSkill = HERO_MAP[mythicId].skills[3];
+
+    battle = executeAllySkill(battle, ultSkill.id, () => 0.5);
+    expect(battle.lastAction?.isBigUltCutIn).toBe(true);
+    expect(battle.lastAction?.ultCatchphrase).toBeTruthy();
+  });
+
+  it('awards dungeon-specific farming materials (potions, ascension shards, forge stones) and 10x gacha works', () => {
     const state = createInitialSave();
-    const relicBattle = createBattle(state, {
+    const potionBattle = createBattle(state, {
       mode: 'dungeon',
-      dungeonId: 'relic_armory',
+      dungeonId: 'potion_sanctum',
+      dungeonTier: 1,
+    });
+    const res = applyBattleVictoryRewards(state, potionBattle, () => 0.2);
+    expect(res.rewards.expPotions).toBeGreaterThanOrEqual(8);
+
+    const forgeBattle = createBattle(res.nextState, {
+      mode: 'dungeon',
+      dungeonId: 'forge_cavern',
       dungeonTier: 2,
     });
-    const relicOutcome = applyBattleVictoryRewards(state, relicBattle, () => 0.2);
-    expect(relicOutcome.rewards.droppedItem).toBeDefined();
-    expect(relicOutcome.rewards.droppedItem!.item.rarity).toBe('epic');
+    const fRes = applyBattleVictoryRewards(res.nextState, forgeBattle, () => 0.2);
+    expect(fRes.rewards.forgeStones).toBeGreaterThanOrEqual(18);
+    expect(fRes.rewards.droppedItem?.item.rarity).toBe('epic');
 
-    const towerBattle = createBattle(state, { mode: 'tower', towerFloor: 5 });
-    const towerOutcome = applyBattleVictoryRewards(state, towerBattle, () => 0.2);
-    expect(towerOutcome.nextState.highestTowerFloor).toBe(5);
-    expect(towerOutcome.rewards.tickets).toBeGreaterThanOrEqual(2);
-    expect(towerOutcome.rewards.droppedItem?.item.rarity).toBe('epic');
+    // Verify enemy turn executes cleanly
+    let b = createBattle(fRes.nextState, { mode: 'tower', towerFloor: 1 }, () => 0.5);
+    b.phase = 'enemy_turn';
+    b.activeEnemyId = b.enemies[0].id;
+    b = executeNextEnemyTurn(b, () => 0.5);
+    expect(b.lastAction?.actorSide).toBe('enemy');
+
+    // Verify 10x Hero Gacha
+    const tenHero = pullGacha(fRes.nextState, 'hero_limited', 10, () => 0.99);
+    expect(tenHero).not.toBeNull();
+    expect(tenHero!.result.entries).toHaveLength(10);
+    expect(RARITY_ORDER[tenHero!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.epic);
   });
 
-  it('distributes gear cleanly across all 3 heroes with autoEquipBestParty and no duplicate wearer', () => {
+  it('tracks Beginner Quests, Monthly Event Stages, Monthly Quests, and 10 Story Zones (60 stages)', () => {
+    expect(ZONES).toHaveLength(10);
+    expect(STAGES_PER_ZONE).toBe(6);
+    expect(resolveEncounterInfo(9, 5).isZoneBoss).toBe(true);
+    expect(resolveEncounterInfo(9, 5).scaledMaxHp).toBeGreaterThan(
+      resolveEncounterInfo(0, 5).scaledMaxHp * 100
+    );
+
     let state = createInitialSave();
-    const weapons = GEAR_ITEMS.filter((i) => i.slot === 'weapon').slice(0, 3);
-    for (const w of weapons) {
-      state.ownedItems[w.id] = { itemId: w.id, stars: 1, count: 1 };
+    // Win Monthly Event Stage 1 -> clears monthly stage 0 & counts toward beginner/monthly quests
+    const monthlyBattle = createBattle(state, { mode: 'monthly', monthlyStageIndex: 0 });
+    const monthlyOutcome = applyBattleVictoryRewards(state, monthlyBattle, () => 0.5);
+    state = monthlyOutcome.nextState;
+    expect(state.monthly.clearedStageIndices).toContain(0);
+    expect(monthlyOutcome.rewards.gems).toBe(220);
+    expect(getClaimableQuestCount(state)).toBeGreaterThanOrEqual(1);
+
+    // Claim Beginner first win quest
+    const beforeGems = state.gems;
+    state = claimBeginnerQuest(state, 'bq_first_win');
+    expect(state.gems).toBe(beforeGems + 180);
+    expect(state.claimedBeginnerQuestIds).toContain('bq_first_win');
+
+    // Simulate clearing all 5 monthly event stages -> claim mq_event_5
+    state.monthly.clearedStageIndices = [0, 1, 2, 3, 4];
+    const beforeMonthlyGems = state.gems;
+    state = claimMonthlyQuest(state, 'mq_event_5');
+    expect(state.gems).toBe(beforeMonthlyGems + 900);
+
+    // Simulate meeting 8 beginner quests -> claim Grand Legendary/Mythic Hero reward!
+    state = {
+      ...state,
+      totalBattlesWon: 25,
+      totalPulls: 25,
+      highestZoneUnlocked: 2,
+      highestTowerFloor: 6,
+      questCounters: { dungeonsCleared: 5, enhancesDone: 5, ascensionsDone: 2 },
+    };
+    state.ownedHeroes.h_kaelos.level = 10;
+    state.ownedHeroes.h_kaelos.ascension = 1;
+    state.ownedItems.w_iron_sword.enhanceLevel = 3;
+    const grand = claimBeginnerGrandReward(state, () => 0.2);
+    expect(grand).not.toBeNull();
+    expect(['legendary', 'mythic']).toContain(grand!.hero.rarity);
+    expect(grand!.nextState.claimedBeginnerGrandReward).toBe(true);
+  });
+
+  it('orders turns strictly by Speed (SPD), drops farm-only Runes in Rune Sanctum, and applies Swift Rune +25% SPD set bonus', () => {
+    let state = createInitialSave();
+    // Every starter item has random initial sub-stats rolled on creation
+    expect(state.ownedItems.w_iron_sword.subStats.length).toBeGreaterThanOrEqual(1);
+    // Normalize starter sub-stats for deterministic base-SPD ordering check (Kai 20 > Seraphina 16 > Kaelos 14)
+    for (const key of Object.keys(state.ownedItems)) {
+      state.ownedItems[key] = { ...state.ownedItems[key], subStats: [{ type: 'atkPct', value: 3 }] };
     }
-    state = autoEquipBestParty(state);
-    const equippedWeapons = [
-      state.partyEquipped.knight.weapon,
-      state.partyEquipped.mage.weapon,
-      state.partyEquipped.assassin.weapon,
-    ].filter(Boolean);
-    expect(new Set(equippedWeapons).size).toBe(3);
+    const battle1 = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    expect(battle1.activeAllyId).toBe('ally_h_kai');
+    expect(battle1.turnOrderPreview.length).toBeGreaterThanOrEqual(4);
 
-    // Moving a weapon to knight unequips it from previous wearer
-    const mageWeapon = state.partyEquipped.mage.weapon!;
-    state = equipItemForHero(state, 'knight', mageWeapon);
-    expect(state.partyEquipped.knight.weapon).toBe(mageWeapon);
-    expect(state.partyEquipped.mage.weapon).toBeNull();
+    // Farm Rune Sanctum -> drops 2 runes directly into ownedRunes!
+    const runeBattle = createBattle(state, { mode: 'dungeon', dungeonId: 'rune_sanctum', dungeonTier: 2 });
+    const runeRes = applyBattleVictoryRewards(state, runeBattle, () => 0.4);
+    expect(runeRes.rewards.droppedRunes).toHaveLength(2);
+    state = runeRes.nextState;
+
+    // Equip 2 Swift Runes with high SPD onto slow Kaelos -> Kaelos SPD surpasses Kai & acts first!
+    const r1 = { ...generateFarmedRune('legendary', () => 0.2), id: 'test_swift_1', setId: 'swift' as const, slot: 1 as const, mainStat: { type: 'spd' as const, value: 14 } };
+    const r2 = { ...generateFarmedRune('legendary', () => 0.2), id: 'test_swift_2', setId: 'swift' as const, slot: 2 as const, mainStat: { type: 'spd' as const, value: 14 } };
+    state.ownedRunes[r1.id] = r1;
+    state.ownedRunes[r2.id] = r2;
+
+    const beforeSpd = computeHeroStats(state, 'h_kaelos')!.spd;
+    state = equipRuneForHero(state, 'h_kaelos', r1.id);
+    state = equipRuneForHero(state, 'h_kaelos', r2.id);
+    const afterStats = computeHeroStats(state, 'h_kaelos')!;
+    expect(afterStats.spd).toBeGreaterThan(beforeSpd + 25);
+    expect(afterStats.activeRuneSets.some((rs) => rs.set.id === 'swift')).toBe(true);
+
+    // Now Kaelos is the fastest unit in the entire battle and acts first!
+    const battle2 = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0 }, () => 0.5);
+    expect(battle2.activeAllyId).toBe('ally_h_kaelos');
+
+    // Enhance a rune -> raises enhanceLevel
+    state = { ...state, coins: 500, materials: { ...state.materials, forgeStones: 20 } };
+    const enhanced = enhanceRune(state, r1.id, () => 0.3);
+    expect(enhanced.ownedRunes[r1.id].enhanceLevel).toBe(1);
   });
 
-  it('supports 10x gacha pull, Epic/Legendary/Mythic pity, upgrades, and Codex rewards', () => {
-    let state = createInitialSave();
-    const pulled = pullGacha(state, 'armory', 10, () => 0.99);
-    expect(pulled).not.toBeNull();
-    expect(pulled!.result.entries).toHaveLength(10);
-    expect(RARITY_ORDER[pulled!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.epic);
+  it('has 100 heroes, zero pets, exact 0.05% secret rate, Limited vs Standard pools, Signature Weapon effects, and Featured Event', () => {
+    // 1. Exactly 100 unique heroes & zero pets!
+    expect(HERO_ROSTER).toHaveLength(100);
+    expect(new Set(HERO_ROSTER.map((h) => h.id)).size).toBe(100);
+    expect(ALL_SLOTS).toEqual(['weapon', 'offhand', 'hat', 'armor', 'wings']);
+    expect(GEAR_ITEMS.every((g) => (g.slot as string) !== 'pet')).toBe(true);
 
-    state = {
-      ...pulled!.nextState,
-      tickets: 5,
-      pity: { epic: 0, legendary: PITY_LEGENDARY_LIMIT - 1, mythic: 29 },
-    };
-    const leg = pullGacha(state, 'standard', 1, () => 0.99);
-    expect(leg!.result.entries[0].item.rarity).toBe('legendary');
+    // 2. Exact 0.05% Secret rate (0.0004 * 100 = 0.04% -> secret; 0.0006 * 100 = 0.06% -> mythic)
+    let state = { ...createInitialSave(), gems: 5000 };
+    const secHeroPull = pullGacha(state, 'hero_standard', 1, () => 0.0004)!;
+    expect(secHeroPull.result.entries[0].rarity).toBe('secret');
+    expect(secHeroPull.result.entries[0].hero?.pool).toBe('secret');
 
-    state = {
-      ...leg!.nextState,
-      pity: { epic: 0, legendary: 0, mythic: PITY_MYTHIC_LIMIT - 1 },
-    };
-    const myth = pullGacha(state, 'celestial_pets', 1, () => 0.99);
-    expect(myth!.result.entries[0].item.rarity).toBe('mythic');
+    const nonSecPull = pullGacha(state, 'hero_standard', 1, () => 0.0006)!;
+    expect(nonSecPull.result.entries[0].rarity).toBe('mythic');
+    expect(nonSecPull.result.entries[0].hero?.pool).toBe('standard'); // Standard NEVER drops Limited!
 
-    const codex = claimCodexReward(myth!.nextState);
-    expect(codex.gemsGained).toBe(codex.claimedCount * CODEX_CLAIM_GEMS);
+    // 3. Limited Banner hits Featured Selena + Limited Signature Weapon & increments limitedPullsDone
+    const limHeroPull = pullGacha(state, 'hero_limited', 1, () => 0.005)!;
+    expect(limHeroPull.result.entries[0].hero?.id).toBe('h_selena_eclipse');
+    expect(limHeroPull.nextState.featuredEvent.limitedPullsDone).toBe(1);
 
-    const beforeAtk = computePartyStats(codex.nextState).heroes.knight.atk;
-    const upgraded = upgradeStat({ ...codex.nextState, coins: 500 }, 'atk');
-    expect(computePartyStats(upgraded).heroes.knight.atk).toBeGreaterThan(beforeAtk);
+    const limGearPull = pullGacha(limHeroPull.nextState, 'gear_limited', 1, () => 0.005)!;
+    expect(limGearPull.result.entries[0].item?.id).toBe('w_eclipse_solblade');
+
+    // 4. Signature Weapon activates resonance stats & special battle VFX/extra damage!
+    state = grantHeroToRoster(state, HERO_MAP.h_selena_eclipse).nextState;
+    state = grantItemToInventory(state, GEAR_MAP.w_eclipse_solblade).nextState;
+    const beforeSig = computeHeroStats(state, 'h_selena_eclipse')!;
+    expect(beforeSig.signatureActive).toBe(false);
+
+    state = equipItemForHero(state, 'h_selena_eclipse', 'w_eclipse_solblade');
+    const afterSig = computeHeroStats(state, 'h_selena_eclipse')!;
+    expect(afterSig.signatureActive).toBe(true);
+    expect(afterSig.spd).toBeGreaterThan(beforeSig.spd);
+
+    // 5. Featured Event Trial Stage injects Selena with Signature Weapon & triggers signature VFX!
+    let evBattle = createBattle(state, { mode: 'event', eventStageIndex: 0 }, () => 0.5);
+    expect(evBattle.allies[0].heroId).toBe('h_selena_eclipse');
+    expect(evBattle.allies[0].signatureActive).toBe(true);
+    evBattle.phase = 'player_turn';
+    evBattle.activeAllyId = evBattle.allies[0].id;
+    evBattle = executeAllySkill(evBattle, HERO_MAP.h_selena_eclipse.skills[0].id, () => 0.5);
+    expect(evBattle.lastAction?.isSignatureBurst).toBe(true);
+    expect(evBattle.lastAction?.signatureWeaponName).toBe('ดาบจันทราสุริยคราส');
+
+    // Completing Event Stage 0 unlocks Event Mission ev_m1_trial!
+    const evWin = applyBattleVictoryRewards(state, evBattle, () => 0.5);
+    expect(evWin.nextState.featuredEvent.clearedStageIndices).toContain(0);
+    const claimedEv = claimFeaturedEventMission(evWin.nextState, 'ev_m1_trial');
+    expect(claimedEv.featuredEvent.claimedMissionIds).toContain('ev_m1_trial');
+    expect(claimedEv.gems).toBeGreaterThan(evWin.nextState.gems);
   });
 });

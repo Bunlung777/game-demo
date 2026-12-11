@@ -1,20 +1,33 @@
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'secret';
 
-export type GearSlot = 'weapon' | 'offhand' | 'hat' | 'armor' | 'wings' | 'pet';
+export type PoolType = 'standard' | 'limited' | 'secret';
 
-export type HeroClass = 'knight' | 'mage' | 'assassin';
+export type GearSlot = 'weapon' | 'offhand' | 'hat' | 'armor' | 'wings';
+
+export type HeroElement = 'fire' | 'ice' | 'light' | 'shadow' | 'storm';
+
+export type HeroRole = 'tank' | 'striker' | 'mage' | 'healer' | 'assassin';
 
 export type SetId = 'iron' | 'frost' | 'shadow' | 'flame' | 'celestial' | 'abyss';
 
-export type StatKey = 'atk' | 'luck' | 'crit';
+export type BannerId = 'hero_limited' | 'hero_standard' | 'gear_limited' | 'gear_standard';
 
-export type BannerId = 'standard' | 'armory' | 'celestial_pets';
+export type TabKey = 'battle' | 'modes' | 'gacha' | 'party' | 'forge';
 
-export type TabKey = 'battle' | 'modes' | 'gacha' | 'party' | 'upgrade';
+export type BattleMode = 'campaign' | 'dungeon' | 'tower' | 'monthly' | 'event';
 
-export type BattleMode = 'campaign' | 'dungeon' | 'tower';
+export type DungeonId =
+  | 'potion_sanctum'
+  | 'ascension_ruins'
+  | 'forge_cavern'
+  | 'gem_vault'
+  | 'rune_sanctum';
 
-export type DungeonId = 'gold_mine' | 'gem_vault' | 'relic_armory';
+export type RuneSetId = 'swift' | 'fatal' | 'rage' | 'guard' | 'vampire' | 'fortune';
+
+export type RuneSlot = 1 | 2 | 3 | 4;
+
+export type RuneMainStatType = 'atkFlat' | 'hpFlat' | 'defFlat' | 'spd' | 'crit' | 'atkPct';
 
 export type SkillTargetType = 'single_enemy' | 'all_enemies' | 'all_allies';
 
@@ -31,6 +44,11 @@ export type SkillVfxType =
   | 'assassinate'
   | 'buff'
   | 'blade_dance'
+  | 'blizzard'
+  | 'thunder'
+  | 'dragon_breath'
+  | 'void_hole'
+  | 'divine_beam'
   | 'enemy_hit'
   | 'enemy_aoe';
 
@@ -48,12 +66,99 @@ export type MonsterArchetype =
   | 'phoenix'
   | 'overlord';
 
+export interface HeroAppearance {
+  hair: string;
+  hairLight: string;
+  eye: string;
+  trim: string;
+  armorPrimary: string;
+  armorSecondary: string;
+  weaponShape: string;
+  auraColor: string;
+  portraitAsset: string;
+}
+
+export type SignatureExtraEffect =
+  | 'burn_burst'
+  | 'lifesteal'
+  | 'shield_wave'
+  | 'execute_nova'
+  | 'storm_chain';
+
+export interface SignatureWeaponBonus {
+  title: string;
+  desc: string;
+  skillDmgPct: number; // e.g., 25..45% bonus skill power
+  bonusCrit: number;
+  bonusSpd: number;
+  vfxColor: string;
+  extraEffect: SignatureExtraEffect;
+}
+
+export interface HeroDef {
+  id: string;
+  name: string;
+  title: string;
+  rarity: Rarity;
+  pool: PoolType;
+  element: HeroElement;
+  role: HeroRole;
+  description: string;
+  baseHp: number;
+  baseAtk: number;
+  baseDef: number;
+  baseCrit: number;
+  baseSpd: number;
+  hasBigUltCutIn: boolean;
+  ultCatchphrase: string;
+  signatureWeaponId?: string;
+  appearance: HeroAppearance;
+  skills: SkillDef[];
+}
+
+export interface OwnedHero {
+  heroId: string;
+  level: number; // 1..100
+  exp: number;
+  ascension: number; // 0..4 (raises level cap + evolves visual appearance!)
+  stars: number; // 1..5 (awaken from duplicate shards + evolves visual appearance!)
+  shards: number; // duplicate copies waiting to be used for Awakening
+  equipped: Record<GearSlot, string | null>;
+  equippedRunes: Record<RuneSlot, string | null>; // 4 Rune slots per hero!
+}
+
+export interface GearSubStat {
+  type: 'atkPct' | 'hpPct' | 'crit' | 'luck' | 'defFlat' | 'spd';
+  value: number;
+}
+
+export interface RuneSetBonusDef {
+  id: RuneSetId;
+  name: string;
+  color: string;
+  bonus2Text: string;
+  bonus2: { atkPct?: number; hpPct?: number; defPct?: number; crit?: number; luck?: number; spdPct?: number };
+}
+
+export interface OwnedRune {
+  id: string;
+  setId: RuneSetId;
+  slot: RuneSlot;
+  rarity: Exclude<Rarity, 'common'>;
+  mainStat: { type: RuneMainStatType; value: number };
+  subStats: GearSubStat[];
+  enhanceLevel: number; // +0..+15
+}
+
 export interface GearItem {
   id: string;
   name: string;
   slot: GearSlot;
   rarity: Rarity;
+  pool: PoolType;
   setId?: SetId;
+  signatureHeroId?: string;
+  signatureBonus?: SignatureWeaponBonus;
   description: string;
   atk: number;
   luck: number;
@@ -69,7 +174,10 @@ export interface GearItem {
 
 export interface OwnedItem {
   itemId: string;
-  stars: number; // 1 to 5
+  stars: number; // 1..5 (Refinement / Evolution tier — visibly evolves gear look!)
+  duplicates: number; // extra copies waiting to be fused to evolve star tier!
+  enhanceLevel: number; // +0..+15 (forged with Forge Stones + Coins)
+  subStats: GearSubStat[]; // unlocked at +3, +6, +9, +12, +15
   count: number;
 }
 
@@ -90,8 +198,14 @@ export interface ActiveSetStatus {
   active4: boolean;
 }
 
-export interface HeroStats {
-  heroClass: HeroClass;
+export interface ActiveRuneSetStatus {
+  set: RuneSetBonusDef;
+  pieces: number;
+  activeCount: number; // 1 for 2-piece, 2 for 4-piece!
+}
+
+export interface HeroComputedStats {
+  heroId: string;
   maxHp: number;
   atk: number;
   def: number;
@@ -99,18 +213,16 @@ export interface HeroStats {
   crit: number;
   spd: number;
   powerRating: number;
+  visualTier: number; // 0..4 visual evolution stage!
+  levelCap: number;
+  signatureActive: boolean;
+  signatureWeapon?: GearItem;
   activeSets: ActiveSetStatus[];
-}
-
-export interface PartyComputedStats {
-  heroes: Record<HeroClass, HeroStats>;
-  totalPower: number;
-  partyLuck: number;
+  activeRuneSets: ActiveRuneSetStatus[];
 }
 
 export interface SkillDef {
   id: string;
-  heroClass: HeroClass;
   name: string;
   shortDesc: string;
   mpCost: number;
@@ -122,8 +234,11 @@ export interface SkillDef {
   healMultiplier?: number;
   shieldMultiplier?: number;
   bonusCrit?: number;
-  armorPierce?: number; // 0..1
-  executeBonus?: number; // bonus multiplier when target HP < 50%
+  armorPierce?: number;
+  executeBonus?: number;
+  lifestealRatio?: number;
+  reviveAllies?: boolean;
+  teamMpRestore?: number;
   buffAtkTurns?: number;
   buffCritTurns?: number;
   vfxType: SkillVfxType;
@@ -139,9 +254,10 @@ export interface EnemyIntent {
 export interface BattleUnit {
   id: string;
   side: 'ally' | 'enemy';
-  slotIndex: number; // 0, 1, 2
+  slotIndex: number;
   name: string;
-  heroClass?: HeroClass;
+  heroId?: string;
+  visualTier?: number;
   monsterDef?: MonsterDef;
   isBoss?: boolean;
   maxHp: number;
@@ -149,11 +265,16 @@ export interface BattleUnit {
   shield: number;
   maxMp: number;
   mp: number;
-  ult: number; // 0..100
+  ult: number;
   atk: number;
   def: number;
   crit: number;
   spd: number;
+  actionGauge: number; // Speed-based turn gauge (reaches 1000 to act!)
+  signatureActive?: boolean;
+  signatureWeaponName?: string;
+  signatureBonus?: SignatureWeaponBonus;
+  isTrialGuest?: boolean;
   atkBuffTurns: number;
   critBuffTurns: number;
   intent?: EnemyIntent;
@@ -169,29 +290,50 @@ export interface BattleHitPopup {
 export interface BattleActionVisual {
   seq: number;
   actorId: string;
+  actorHeroId?: string;
+  actorVisualTier?: number;
   actorSide: 'ally' | 'enemy';
   targetIds: string[];
   vfxType: SkillVfxType;
   accentColor: string;
   skillName: string;
+  isBigUltCutIn?: boolean;
+  isSignatureBurst?: boolean;
+  signatureWeaponName?: string;
+  signatureVfxColor?: string;
+  ultCatchphrase?: string;
   popups: BattleHitPopup[];
+}
+
+export interface MaterialBag {
+  expPotions: number; // น้ำยาอัปเวลตัวละคร
+  ascensionShards: number; // ชิ้นส่วนเลื่อนขั้นตัวละคร
+  forgeStones: number; // หินตีบวกอาวุธ/อุปกรณ์
 }
 
 export interface BattleRewardSummary {
   coins: number;
   gems: number;
   tickets: number;
-  exp: number;
-  leveledUp: boolean;
-  newLevel: number;
+  expPotions: number;
+  ascensionShards: number;
+  forgeStones: number;
   unlockedNewZone?: string;
   newTowerRecord?: number;
   droppedItem?: {
     item: GearItem;
-    outcome: 'new' | 'upgraded' | 'maxed';
-    newStars: number;
-    bonusCoins: number;
+    isNew: boolean;
   };
+  droppedRunes?: OwnedRune[];
+}
+
+export interface TurnOrderEntry {
+  unitId: string;
+  name: string;
+  side: 'ally' | 'enemy';
+  spd: number;
+  heroId?: string;
+  isBoss?: boolean;
 }
 
 export interface BattleState {
@@ -204,13 +346,15 @@ export interface BattleState {
   dungeonId?: DungeonId;
   dungeonTier?: 1 | 2 | 3;
   towerFloor?: number;
+  monthlyStageIndex?: number; // 0..4
+  eventStageIndex?: number; // 0..2 (Featured Limited Hero Event!)
   allies: BattleUnit[];
   enemies: BattleUnit[];
   turnNumber: number;
   phase: 'player_turn' | 'enemy_turn' | 'victory' | 'defeat';
   activeAllyId: string | null;
-  actedAllyIds: string[];
-  pendingEnemyIds: string[];
+  activeEnemyId: string | null;
+  turnOrderPreview: TurnOrderEntry[];
   selectedEnemyId: string | null;
   logs: string[];
   lastAction: BattleActionVisual | null;
@@ -219,30 +363,34 @@ export interface BattleState {
 
 export interface GachaBannerDef {
   id: BannerId;
+  kind: 'hero' | 'gear';
+  isLimited: boolean;
   name: string;
   subtitle: string;
   tag: string;
   accentColor: string;
   bgGradient: string;
   rateUpSlots: GearSlot[];
-  featuredItemIds: string[];
+  featuredIds: string[];
+  rateUpHeroOrGearId?: string;
 }
 
 export interface GachaPullEntry {
-  item: GearItem;
-  outcome: 'new' | 'upgraded' | 'maxed';
-  newStars: number;
-  bonusCoins: number;
-  isStrongerThanEquipped: boolean;
+  kind: 'hero' | 'gear';
+  hero?: HeroDef;
+  item?: GearItem;
+  rarity: Rarity;
+  isNew: boolean;
+  shardsOrDupsGained: number;
 }
 
 export interface GachaPullResult {
   bannerId: BannerId;
+  kind: 'hero' | 'gear';
   entries: GachaPullEntry[];
   highestRarity: Rarity;
   usedTickets: number;
   usedGems: number;
-  totalBonusCoins: number;
 }
 
 export interface MonsterDef {
@@ -274,7 +422,7 @@ export interface ZoneDef {
     accent: string;
     decorType: 'forest' | 'crystal' | 'volcano' | 'celestial' | 'abyss';
   };
-  monsters: MonsterDef[]; // 3 normal + 1 boss
+  monsters: MonsterDef[];
 }
 
 export interface PityState {
@@ -283,24 +431,51 @@ export interface PityState {
   mythic: number;
 }
 
-export type PartyEquipment = Record<HeroClass, Record<GearSlot, string | null>>;
+export interface MonthlyProgress {
+  monthKey: string; // e.g. '2026-12'
+  battlesWon: number;
+  bossesDefeated: number;
+  pullsDone: number;
+  enhancesDone: number;
+  clearedStageIndices: number[]; // 0..4
+  claimedQuestIds: string[];
+}
+
+export interface QuestCounters {
+  dungeonsCleared: number;
+  enhancesDone: number;
+  ascensionsDone: number;
+}
+
+export interface FeaturedEventProgress {
+  eventId: string;
+  clearedStageIndices: number[]; // 0..2
+  claimedMissionIds: string[];
+  limitedPullsDone: number;
+}
 
 export interface SaveState {
   version: number;
-  partyLevel: number;
-  partyExp: number;
   coins: number;
   gems: number;
   tickets: number;
-  upgrades: Record<StatKey, number>;
+  materials: MaterialBag;
+  ownedHeroes: Record<string, OwnedHero>;
+  activeTeamIds: string[]; // up to 3 hero IDs!
   ownedItems: Record<string, OwnedItem>;
+  ownedRunes: Record<string, OwnedRune>; // Farm-only runes!
   claimedCodexIds: string[];
-  partyEquipped: PartyEquipment;
+  claimedBeginnerQuestIds: string[];
+  claimedBeginnerGrandReward: boolean;
+  questCounters: QuestCounters;
+  monthly: MonthlyProgress;
+  featuredEvent: FeaturedEventProgress;
   campaignZone: number;
-  campaignStage: number; // 0..3
+  campaignStage: number; // 0..5 (6 stages per zone!)
   highestZoneUnlocked: number;
-  highestTowerFloor: number; // 0 means hasn't cleared floor 1 yet
-  pity: PityState;
+  highestTowerFloor: number;
+  heroPity: PityState;
+  gearPity: PityState;
   totalPulls: number;
   totalBattlesWon: number;
   totalBossesDefeated: number;

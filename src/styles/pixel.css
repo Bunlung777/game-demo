@@ -2296,3 +2296,832 @@ body {
   padding: 8px;
   font-size: 12px;
 }
+
+/* =========================================
+   V4 HERO GACHA, EVOLUTION, FORGE +15 & ULTIMATE CUT-IN STYLES
+   ========================================= */
+.hud-cp-tag {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--accent-gold);
+  background: #151126;
+  border: 1px solid var(--border-pixel);
+  padding: 3px 6px;
+}
+
+.materials-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.mat-chip {
+  background: #141126;
+  border: 2px solid var(--border-pixel);
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mat-chip small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.mat-potion {
+  color: #56e39f;
+}
+
+.mat-shard {
+  color: #d494ff;
+}
+
+.mat-forge {
+  color: #ff9f43;
+}
+
+.banner-tabs-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.banner-tabs-grid-4 .banner-tab-btn {
+  font-size: 11px;
+  padding: 4px 2px;
+}
+
+.roster-scroll-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.roster-tile {
+  border: 2px solid;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+  font-family: var(--font-thai);
+  cursor: pointer;
+}
+
+.roster-tile-selected {
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.5);
+  transform: translateY(-1px);
+}
+
+.roster-tile-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.in-team-tag {
+  background: #1d8a55;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+}
+
+.roster-tile-name {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.hero-upgrade-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upgrade-action-box {
+  background: #141126;
+  border: 2px solid var(--border-pixel);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upgrade-action-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* Forge Tab */
+.forge-anvil-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.forge-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.forge-visual-compare {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.forge-preview-box {
+  background: #130f24;
+  border: 2px solid var(--border-pixel);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.forge-next-box {
+  border-style: dashed;
+  border-color: var(--accent-gold);
+}
+
+.forge-arrow {
+  font-size: 18px;
+  color: var(--accent-gold);
+  font-weight: 800;
+}
+
+.forge-info-col {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.forge-item-name {
+  margin: 0;
+  font-size: 17px;
+}
+
+.substats-box {
+  background: #141126;
+  border: 2px solid var(--border-pixel);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.substats-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.substat-pill {
+  background: #241e42;
+  border: 2px solid #5ec8ff;
+  color: #c2f0ff;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  padding: 4px 8px;
+}
+
+.forge-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forge-select-btn {
+  text-align: left;
+  color: #fff;
+  font-family: var(--font-thai);
+  cursor: pointer;
+}
+
+/* FULL-SCREEN ULTIMATE CUT-IN OVERLAY */
+.ult-cutin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow: hidden;
+  animation: cutInFlash 0.25s ease-out;
+}
+
+@keyframes cutInFlash {
+  from { opacity: 0; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.ult-speedlines {
+  position: absolute;
+  inset: 12% -10%;
+  border-top: 4px solid;
+  border-bottom: 4px solid;
+  background: repeating-linear-gradient(
+    -15deg,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 8px,
+    transparent 8px,
+    transparent 24px
+  );
+  pointer-events: none;
+}
+
+.ult-cutin-stage {
+  position: relative;
+  width: 100%;
+  max-width: 410px;
+  background: rgba(15, 11, 29, 0.92);
+  border: 4px solid;
+  padding: 18px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 0 38px rgba(255, 209, 102, 0.45);
+  animation: cutInSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cutInSlide {
+  from { transform: translateX(-60px) skewX(-6deg); opacity: 0; }
+  to { transform: translateX(0) skewX(0); opacity: 1; }
+}
+
+.ult-cutin-top-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ult-tier-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  background: #2e2210;
+  border: 2px solid var(--accent-gold);
+  padding: 2px 8px;
+}
+
+.ult-hero-spotlight {
+  padding: 6px;
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.25) 0%, transparent 70%);
+}
+
+.ult-hero-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e4defa;
+}
+
+.ult-skill-banner {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow: 0 3px 0 #090712;
+}
+
+.ult-catchphrase {
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+  color: #fff3bd;
+}
+
+.ult-skip-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* =========================================
+   BEGINNER QUESTS, MONTHLY QUESTS & 60 STORY STAGES STYLES
+   ========================================= */
+.quest-hud-pill {
+  position: relative;
+  background: #3d2c10;
+  border: 2px solid var(--accent-gold);
+  color: var(--accent-gold);
+  padding: 4px 9px;
+  font-family: var(--font-thai);
+  font-weight: 800;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.quest-hud-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: #ff2e63;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  padding: 0 3px;
+}
+
+.quest-rpg-modal {
+  width: 100%;
+  max-width: 450px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-list-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 66dvh;
+  padding-right: 2px;
+}
+
+.grand-reward-banner {
+  background: linear-gradient(135deg, #422610 0%, #3a1438 100%);
+  border: 3px solid var(--accent-gold);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grand-reward-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--accent-gold);
+}
+
+.month-header-banner {
+  background: #25173d;
+  border: 2px solid #ff4d8d;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  color: #ffb3d1;
+}
+
+.rpg-quest-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #141126;
+  border: 2px solid var(--border-pixel);
+  padding: 9px 10px;
+}
+
+.rpg-quest-claimed {
+  opacity: 0.55;
+}
+
+.rpg-quest-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.rpg-quest-reward {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-top: 2px;
+}
+
+.quest-claim-btn {
+  min-width: 82px;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.stage-pills-row-6 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+/* =========================================
+   SPEED TURN ORDER, FARM-ONLY RUNES & RANDOM SUB-STATS STYLES
+   ========================================= */
+.turn-order-bar {
+  background: #120e22;
+  border: 2px solid var(--border-pixel);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.turn-order-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.3px;
+}
+
+.turn-order-list {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.turn-order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 2px solid var(--border-pixel);
+  background: #1c1733;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.turn-chip-ally {
+  border-color: #36c982;
+  color: #d8ffec;
+  background: #122e22;
+}
+
+.turn-chip-enemy {
+  border-color: #ff5e7e;
+  color: #ffd4de;
+  background: #331322;
+}
+
+.turn-chip-active {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.55);
+  transform: translateY(-1px);
+}
+
+.turn-chip-idx {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  padding: 1px 4px;
+  background: rgba(9, 7, 18, 0.7);
+  color: var(--accent-gold);
+}
+
+.turn-chip-name {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn-chip-spd {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #7dd3fc;
+}
+
+.ally-hud-spd {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #7dd3fc;
+}
+
+.hero-stat-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.stat-box-spd {
+  border-color: #38bdf8;
+}
+
+.stat-box-spd strong {
+  color: #7dd3fc;
+}
+
+.main-stat-line {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  line-height: 1.25;
+}
+
+.main-stat-mini {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffe699;
+}
+
+.gear-substats-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mini-sub-chip {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  background: #141126;
+  border: 1px solid #4d6fa8;
+  color: #bae6fd;
+  padding: 2px 5px;
+}
+
+.rune-slots-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.rune-slot-card {
+  background: #141126;
+  border: 2px solid var(--border-pixel);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.rune-slot-set {
+  font-size: 12px;
+}
+
+.rune-slot-main {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--accent-gold);
+}
+
+.rune-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rune-card-set {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.rune-slot-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  background: #131024;
+  border: 1px solid var(--border-bright);
+  color: #e4defa;
+}
+
+.tier-rune-tag {
+  color: #38bdf8;
+}
+
+.dropped-runes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  background: #141126;
+  border: 2px solid #38bdf8;
+  padding: 8px;
+}
+
+.dropped-runes-title {
+  font-size: 12px;
+  color: #7dd3fc;
+}
+
+.dropped-rune-row {
+  border: 2px solid;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dropped-rune-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dropped-rune-main {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.dropped-rune-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* =========================================
+   100 HEROES, SECRET 0.05%, SIGNATURE WEAPONS & FEATURED EVENT STYLES
+   ========================================= */
+.secret-glow-card {
+  box-shadow: 0 0 22px rgba(0, 245, 212, 0.65), inset 0 0 14px rgba(255, 209, 102, 0.3);
+}
+
+.limited-badge {
+  color: #ffe99e;
+  border-color: #ffd166;
+  background: linear-gradient(90deg, #4a154b 0%, #6b21a8 100%);
+}
+
+.mini-pool-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border: 1px solid;
+}
+
+.pool-lim {
+  color: #ffe99e;
+  border-color: #ffd166;
+  background: #4a154b;
+}
+
+.pool-sec {
+  color: #67fff0;
+  border-color: #00f5d4;
+  background: #082633;
+}
+
+.event-hud-pill {
+  position: relative;
+  background: #4a154b;
+  border: 2px solid #00f5d4;
+  color: #67fff0;
+  padding: 4px 8px;
+  font-family: var(--font-thai);
+  font-weight: 800;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.event-promo-strip {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: linear-gradient(135deg, #3c124f 0%, #102a43 100%);
+  border-color: #00f5d4;
+  color: #fff;
+  font-family: var(--font-thai);
+  cursor: pointer;
+}
+
+.event-promo-cta {
+  background: #ffd166;
+  color: #161026;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.event-hero-banner {
+  background: linear-gradient(135deg, #2d1247 0%, #102038 100%);
+  border: 2px solid #ffd166;
+  padding: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.event-hero-visuals {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.event-sig-box {
+  background: #141026;
+  border: 2px solid #ffd166;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 9px;
+}
+
+.event-hero-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.trial-tag {
+  background: #0e7490;
+  color: #e0f2fe;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+}
+
+.signature-passive-pill {
+  background: #23163b;
+  border: 1px solid #ffd166;
+  color: #ffe99e;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 5px 7px;
+  line-height: 1.3;
+}
+
+.signature-status-box {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 6px;
+  border: 1px solid;
+  line-height: 1.3;
+}
+
+.sig-status-on {
+  color: #67fff0;
+  border-color: #00f5d4;
+  background: #0b2936;
+}
+
+.sig-status-off {
+  color: #ffe699;
+  border-color: #7c5c1f;
+  background: #221a10;
+}
+
+.sig-owner-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #67fff0;
+}
+
+.sig-active-inline {
+  color: #67fff0;
+  font-weight: 800;
+}
+
+.signature-cutin-badge {
+  background: rgba(10, 28, 40, 0.9);
+  border: 2px solid;
+  color: #ffe99e;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+}
+
+.equipped-slots-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}

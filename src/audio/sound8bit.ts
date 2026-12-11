@@ -101,7 +101,12 @@ class Sound8BitEngine {
   }
 
   public playGachaReveal(rarity: Rarity): void {
-    if (rarity === 'mythic') {
+    if (rarity === 'secret') {
+      const seq = [523, 659, 784, 1046, 1318, 1568, 2093, 2637, 3136];
+      seq.forEach((f, i) => {
+        this.playTone(f, i === seq.length - 1 ? 0.55 : 0.08, 'square', 0.09, i * 0.065);
+      });
+    } else if (rarity === 'mythic') {
       const seq = [523, 659, 784, 1046, 1318, 1568, 2093];
       seq.forEach((f, i) => {
         this.playTone(f, i === seq.length - 1 ? 0.45 : 0.085, 'square', 0.085, i * 0.075);

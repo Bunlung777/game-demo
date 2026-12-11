@@ -4,42 +4,51 @@ import {
   PITY_EPIC_LIMIT,
   PITY_LEGENDARY_LIMIT,
   PITY_MYTHIC_LIMIT,
+  SECRET_DROP_RATE,
 } from '../data/banners';
+import { ELEMENT_META, HERO_MAP, HERO_ROSTER } from '../data/heroes';
 import { GEAR_MAP, RARITY_META } from '../data/items';
-import { getPullCostPreview } from '../engine/gameEngine';
+import { emptySlotRecord, getPullCostPreview } from '../engine/gameEngine';
 import type { BannerId, SaveState } from '../types/game';
-import { GearIconCanvas } from './PixelPreviews';
+import { GearIconCanvas, HeroPreviewCanvas } from './PixelPreviews';
 
 interface GachaTabProps {
   state: SaveState;
   luckStat: number;
+  eventClaimableCount: number;
   onPull: (bannerId: BannerId, count: 1 | 10) => void;
+  onOpenEvent: () => void;
 }
 
-export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) => {
-  const [selectedBanner, setSelectedBanner] = useState<BannerId>('standard');
+export const GachaTab: React.FC<GachaTabProps> = ({
+  state,
+  luckStat,
+  eventClaimableCount,
+  onPull,
+  onOpenEvent,
+}) => {
+  const [selectedBanner, setSelectedBanner] = useState<BannerId>('hero_limited');
   const [showRates, setShowRates] = useState(false);
 
   const banner = GACHA_BANNERS.find((b) => b.id === selectedBanner) ?? GACHA_BANNERS[0];
+  const isHeroBanner = banner.kind === 'hero';
+  const activePity = isHeroBanner ? state.heroPity : state.gearPity;
   const cost1 = getPullCostPreview(state, 1);
   const cost10 = getPullCostPreview(state, 10);
 
   const formatCostLabel = (cost: { useTickets: number; useGems: number }) => {
-    if (cost.useTickets > 0 && cost.useGems > 0) {
-      return `${cost.useTickets} ตั๋ว + ${cost.useGems} เพชร`;
-    }
+    if (cost.useTickets > 0 && cost.useGems > 0) return `${cost.useTickets} ตั๋ว + ${cost.useGems} เพชร`;
     if (cost.useTickets > 0) return `${cost.useTickets} ตั๋วสุ่ม`;
     return `${cost.useGems} เพชร`;
   };
 
   const luckCap = Math.min(60, luckStat);
-  const mythicRate = (1.5 + luckCap * 0.04).toFixed(2);
-  const legRate = (6.5 + luckCap * 0.08).toFixed(2);
-  const epicRate = (18.0 + luckCap * 0.14).toFixed(2);
+  const mythicRate = (1.8 + luckCap * 0.03).toFixed(2);
+  const legRate = (6.0 + luckCap * 0.06).toFixed(2);
+  const epicRate = (18.0 + luckCap * 0.12).toFixed(2);
 
   return (
     <div className="tab-stack">
-      {/* Currency Summary */}
       <section className="pixel-panel gacha-wallet-bar">
         <div className="wallet-item">
           <span className="wallet-label">เพชรกาชา</span>
@@ -50,15 +59,38 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
           <strong className="wallet-ticket">{state.tickets} ใบ</strong>
         </div>
         <div className="wallet-item">
-          <span className="wallet-label">สุ่มสะสม</span>
-          <strong>{state.totalPulls} โรล</strong>
+          <span className="wallet-label">ฮีโร่สะสม</span>
+          <strong>
+            {Object.keys(state.ownedHeroes).length}/{HERO_ROSTER.length}
+          </strong>
         </div>
       </section>
 
-      {/* Banner Switcher Tabs */}
-      <div className="banner-tabs-row" role="tablist" aria-label="เลือกตู้กาชา">
+      {/* Featured Event Quick Banner */}
+      <button type="button" className="pixel-panel event-promo-strip" onClick={onOpenEvent}>
+        <div>
+          <span className="pixel-badge limited-badge">กิจกรรมหน้าตู้ตัวใหม่!</span>
+          <strong style={{ display: 'block', marginTop: 3 }}>
+            อีเวนต์สุริยคราส: ทดลองเล่นเซเลน่า + รับเพชรและตั๋วสุ่มฟรี!
+          </strong>
+        </div>
+        <span className="event-promo-cta">
+          เข้ากิจกรรม {eventClaimableCount > 0 ? `(${eventClaimableCount})` : '→'}
+        </span>
+      </button>
+
+      {/* 4 Banners: Hero Limited | Hero Standard | Gear Limited | Gear Standard (NO PETS!) */}
+      <div className="banner-tabs-grid-4" role="tablist" aria-label="เลือกตู้กาชา">
         {GACHA_BANNERS.map((b) => {
           const active = b.id === selectedBanner;
+          const shortLabel =
+            b.id === 'hero_limited'
+              ? 'ฮีโร่ Limited'
+              : b.id === 'hero_standard'
+                ? 'ฮีโร่ถาวร'
+                : b.id === 'gear_limited'
+                  ? 'อาวุธ Limited'
+                  : 'อุปกรณ์ถาวร';
           return (
             <button
               key={b.id}
@@ -69,19 +101,15 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
               style={active ? { borderColor: b.accentColor, color: b.accentColor } : undefined}
               onClick={() => setSelectedBanner(b.id)}
             >
-              {b.id === 'standard' ? 'รวมตำนาน' : b.id === 'armory' ? 'คลังศาสตรา' : 'ปีก&สัตว์เทพ'}
+              {shortLabel}
             </button>
           );
         })}
       </div>
 
-      {/* Featured Banner Showcase Card */}
       <section
         className="pixel-panel banner-hero-card"
-        style={{
-          background: banner.bgGradient,
-          borderColor: banner.accentColor,
-        }}
+        style={{ background: banner.bgGradient, borderColor: banner.accentColor }}
       >
         <div className="banner-hero-top">
           <span
@@ -90,11 +118,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
           >
             {banner.tag}
           </span>
-          <button
-            type="button"
-            className="mini-text-btn"
-            onClick={() => setShowRates((v) => !v)}
-          >
+          <button type="button" className="mini-text-btn" onClick={() => setShowRates((v) => !v)}>
             {showRates ? 'ปิดเรทดรอป' : 'ดูเรท & กติกา'}
           </button>
         </div>
@@ -102,23 +126,61 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
         <h2 className="banner-hero-title">{banner.name}</h2>
         <p className="banner-hero-sub">{banner.subtitle}</p>
 
-        {/* Featured 3 Showcase Pixel Items */}
+        {/* Featured 3 Heroes OR Featured 3 Gear Items */}
         <div className="banner-featured-grid">
-          {banner.featuredItemIds.map((id) => {
+          {banner.featuredIds.map((id) => {
+            if (isHeroBanner) {
+              const h = HERO_MAP[id];
+              if (!h) return null;
+              const r = RARITY_META[h.rarity];
+              const el = ELEMENT_META[h.element];
+              return (
+                <div
+                  key={id}
+                  className={`featured-item-tile ${h.rarity === 'secret' ? 'secret-glow-card' : ''}`}
+                  style={{ borderColor: r.border, backgroundColor: r.bg }}
+                >
+                  <span className="featured-rarity" style={{ color: r.color }}>
+                    {r.label} · {el.label}
+                  </span>
+                  {h.pool === 'limited' && <span className="mini-pool-tag pool-lim">LIMITED</span>}
+                  {h.pool === 'secret' && <span className="mini-pool-tag pool-sec">0.05% ลับ</span>}
+                  <HeroPreviewCanvas
+                    heroId={h.id}
+                    visualTier={3}
+                    equipped={
+                      h.signatureWeaponId
+                        ? { ...emptySlotRecord(), weapon: h.signatureWeaponId }
+                        : emptySlotRecord()
+                    }
+                    size={72}
+                  />
+                  <span className="featured-name">{h.name}</span>
+                  <small className="subtle-copy">{h.title}</small>
+                </div>
+              );
+            }
             const item = GEAR_MAP[id];
             if (!item) return null;
-            const rarity = RARITY_META[item.rarity];
+            const r = RARITY_META[item.rarity];
             return (
               <div
                 key={id}
-                className="featured-item-tile"
-                style={{ borderColor: rarity.border, backgroundColor: rarity.bg }}
+                className={`featured-item-tile ${item.rarity === 'secret' ? 'secret-glow-card' : ''}`}
+                style={{ borderColor: r.border, backgroundColor: r.bg }}
               >
-                <span className="featured-rarity" style={{ color: rarity.color }}>
-                  {rarity.label}
+                <span className="featured-rarity" style={{ color: r.color }}>
+                  {r.label}
                 </span>
-                <GearIconCanvas item={item} size={54} />
+                {item.pool === 'limited' && <span className="mini-pool-tag pool-lim">LIMITED</span>}
+                {item.pool === 'secret' && <span className="mini-pool-tag pool-sec">0.05% ลับ</span>}
+                <GearIconCanvas item={item} size={56} visualTier={3} />
                 <span className="featured-name">{item.name}</span>
+                {item.signatureHeroId && HERO_MAP[item.signatureHeroId] && (
+                  <small className="subtle-copy">
+                    ประจำตัว {HERO_MAP[item.signatureHeroId].name}
+                  </small>
+                )}
               </div>
             );
           })}
@@ -126,6 +188,12 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
 
         {showRates && (
           <div className="rates-box">
+            <div className="rates-row">
+              <span style={{ color: RARITY_META.secret.color }}>ตัวลับ (SECRET) — หายากสุด!</span>
+              <strong style={{ color: RARITY_META.secret.color }}>
+                {SECRET_DROP_RATE.toFixed(2)}%
+              </strong>
+            </div>
             <div className="rates-row">
               <span style={{ color: RARITY_META.mythic.color }}>เทพเจ้า (Mythic)</span>
               <strong>{mythicRate}%</strong>
@@ -139,16 +207,17 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
               <strong>{epicRate}%</strong>
             </div>
             <div className="rates-row">
-              <span style={{ color: RARITY_META.rare.color }}>หายาก (Rare)</span>
-              <strong>34.00%</strong>
+              <span style={{ color: RARITY_META.rare.color }}>หายาก (Rare) / ธรรมดา</span>
+              <strong>เรทปกติ</strong>
             </div>
             <p className="rates-footnote">
-              ค่า LUCK ปัจจุบัน ({luckStat}%) ช่วยเพิ่มเรท Epic–Mythic อัตโนมัติ! ของซ้ำหลอมอัปดาวสูงสุด 5★
+              {banner.isLimited
+                ? 'ตู้ Limited มีโอกาสออกตัว/อุปกรณ์ Limited พิเศษ + Rate-Up 60% เมื่อออก Mythic (ตู้ถาวรจะออกเฉพาะสายถาวร + ตัวลับ 0.05%) · กาชาไม่มีสัตว์เลี้ยง!'
+                : 'ตู้ถาวรออกเฉพาะตัวละคร/อุปกรณ์สายถาวร (ไม่ออก Limited) พร้อมลุ้นระดับตัวลับ 0.05% ทุกโรล · กาชาไม่มีสัตว์เลี้ยง!'}
             </p>
           </div>
         )}
 
-        {/* Summon Buttons (1x & 10x) */}
         <div className="summon-actions-grid">
           <button
             type="button"
@@ -172,22 +241,22 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
         </div>
       </section>
 
-      {/* Pity Counters Panel */}
       <section className="pixel-panel pity-panel">
-        <h3 className="pity-heading">ระบบการันตีหน้าตู้ (นับรวมทุกตู้)</h3>
-
+        <h3 className="pity-heading">
+          ระบบการันตีหน้าตู้ ({isHeroBanner ? 'ตู้ฮีโร่' : 'ตู้อุปกรณ์'})
+        </h3>
         <div className="pity-bar-row">
           <div className="pity-label-line">
             <span style={{ color: RARITY_META.epic.color }}>การันตี เอปิค+</span>
             <span>
-              {state.pity.epic}/{PITY_EPIC_LIMIT} โรล
+              {activePity.epic}/{PITY_EPIC_LIMIT} โรล
             </span>
           </div>
           <div className="pity-track">
             <div
               className="pity-fill"
               style={{
-                width: `${(state.pity.epic / PITY_EPIC_LIMIT) * 100}%`,
+                width: `${(activePity.epic / PITY_EPIC_LIMIT) * 100}%`,
                 background: RARITY_META.epic.border,
               }}
             />
@@ -198,14 +267,14 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
           <div className="pity-label-line">
             <span style={{ color: RARITY_META.legendary.color }}>การันตี ตำนาน+</span>
             <span>
-              {state.pity.legendary}/{PITY_LEGENDARY_LIMIT} โรล
+              {activePity.legendary}/{PITY_LEGENDARY_LIMIT} โรล
             </span>
           </div>
           <div className="pity-track">
             <div
               className="pity-fill"
               style={{
-                width: `${(state.pity.legendary / PITY_LEGENDARY_LIMIT) * 100}%`,
+                width: `${(activePity.legendary / PITY_LEGENDARY_LIMIT) * 100}%`,
                 background: RARITY_META.legendary.border,
               }}
             />
@@ -216,23 +285,19 @@ export const GachaTab: React.FC<GachaTabProps> = ({ state, luckStat, onPull }) =
           <div className="pity-label-line">
             <span style={{ color: RARITY_META.mythic.color }}>การันตี เทพเจ้า (Mythic)</span>
             <span>
-              {state.pity.mythic}/{PITY_MYTHIC_LIMIT} โรล
+              {activePity.mythic}/{PITY_MYTHIC_LIMIT} โรล
             </span>
           </div>
           <div className="pity-track">
             <div
               className="pity-fill"
               style={{
-                width: `${(state.pity.mythic / PITY_MYTHIC_LIMIT) * 100}%`,
+                width: `${(activePity.mythic / PITY_MYTHIC_LIMIT) * 100}%`,
                 background: 'linear-gradient(90deg, #ff2e63, #ffd166)',
               }}
             />
           </div>
         </div>
-
-        <p className="pity-tip">
-          หาเพชรและตั๋วสุ่มฟรีได้จาก: ทำเควสต์จริง (+40–65 เพชร), โค่นบอส (+150 เพชร + 2 ตั๋ว), อัปเลเวล (+60 เพชร) และรับเพชรสมุดสะสมในแท็บกระเป๋า!
-        </p>
       </section>
     </div>
   );

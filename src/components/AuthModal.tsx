@@ -40,7 +40,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `questbit-save-lv${saveState.partyLevel}.json`;
+    a.download = `questbit-save-v4.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
