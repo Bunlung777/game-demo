@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-deep: #110e1c;
   --bg-panel: #1b172e;
   --bg-panel-alt: #251f40;
@@ -21,11 +22,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
+html {
+  margin: 0;
+  padding: 0;
+  background-color: #1b172e;
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   padding: 0;
-  background: radial-gradient(circle at top, #251d45 0%, var(--bg-deep) 65%);
+  background-color: var(--bg-deep);
+  background-image: radial-gradient(circle at top, #251d45 0%, var(--bg-deep) 65%);
   color: var(--text-main);
   font-family: var(--font-thai);
   min-height: 100dvh;
