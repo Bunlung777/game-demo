@@ -1,6 +1,56 @@
-import type { MonsterDef, ZoneDef } from '../types/game';
+import type { CampaignDifficulty, MonsterDef, ZoneDef } from '../types/game';
 
 export const STAGES_PER_ZONE = 6; // Stages 0,1 = normal, 2 = Mini-Boss, 3,4 = elite, 5 = Zone Final Boss!
+
+export interface CampaignDifficultyMeta {
+  id: CampaignDifficulty;
+  label: string;
+  badge: string;
+  color: string;
+  hpMult: number;
+  atkMult: number;
+  spdBonus: number;
+  rewardMult: number;
+  desc: string;
+}
+
+export const CAMPAIGN_DIFFICULTIES: CampaignDifficulty[] = ['normal', 'hard', 'hell'];
+
+export const CAMPAIGN_DIFFICULTY_META: Record<CampaignDifficulty, CampaignDifficultyMeta> = {
+  normal: {
+    id: 'normal',
+    label: 'ปกติ',
+    badge: 'NORMAL',
+    color: '#5ec8ff',
+    hpMult: 1.0,
+    atkMult: 1.0,
+    spdBonus: 0,
+    rewardMult: 1.0,
+    desc: 'เนื้อเรื่องหลักมาตรฐาน 60 ด่าน เหมาะสำหรับเริ่มต้นผจญภัย',
+  },
+  hard: {
+    id: 'hard',
+    label: 'ยาก',
+    badge: 'HARD',
+    color: '#ff9f43',
+    hpMult: 4.5,
+    atkMult: 2.6,
+    spdBonus: 8,
+    rewardMult: 2.2,
+    desc: 'โหมดยาก (HP 4.5x · ATK 2.6x · SPD +8) รางวัล x2.2 + ดรอปรูน Epic–Legendary!',
+  },
+  hell: {
+    id: 'hell',
+    label: 'นรก',
+    badge: 'HELL',
+    color: '#ff2e63',
+    hpMult: 18.0,
+    atkMult: 7.2,
+    spdBonus: 18,
+    rewardMult: 4.5,
+    desc: 'โหมดนรกสุดโหด (HP 18x · ATK 7.2x · SPD +18) รางวัล x4.5 + รูน Legendary–Mythic + ตั๋วเพิ่ม!',
+  },
+};
 
 export const ZONES: ZoneDef[] = [
   {

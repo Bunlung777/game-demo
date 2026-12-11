@@ -4168,3 +4168,73 @@ body {
   margin-top: 6px;
   font-size: 12px;
 }
+
+/* Enhance Success Rate Bar & Campaign Difficulty Switcher */
+.enhance-rate-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  background: #141026;
+  border: 2px solid var(--border-pixel);
+  font-size: 12px;
+}
+
+.enhance-pity-tag {
+  color: #67fff0;
+  font-weight: 700;
+}
+
+.campaign-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.campaign-diff-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: #141026;
+  border: 2px solid var(--border-bright);
+  font-size: 12px;
+}
+
+/* 100x Gacha Summon Button & Result Summary */
+.summon-btn-hundred {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 12px;
+}
+
+.mass-pull-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mass-rarity-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.mass-filter-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mass-pull-scroll-grid {
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}

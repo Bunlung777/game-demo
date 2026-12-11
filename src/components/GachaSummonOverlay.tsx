@@ -78,6 +78,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
   const [playedCutsceneIndices, setPlayedCutsceneIndices] = useState<number[]>([]);
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [isOpeningAll, setIsOpeningAll] = useState(false);
+  const [massFilterHighOnly, setMassFilterHighOnly] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cascadeTimersRef = useRef<number[]>([]);
 
@@ -99,6 +100,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
     setPlayedCutsceneIndices([]);
     setFlippedIndices([]);
     setIsOpeningAll(false);
+    setMassFilterHighOnly(result.entries.length > 10);
     sound8bit.playSummonCharge();
     return () => clearCascadeTimers();
   }, [result]);
@@ -392,10 +394,31 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
       .filter((i) => !flippedIndices.includes(i));
     if (unflipped.length === 0) return;
 
-    setIsOpeningAll(true);
+    const isMass = result.entries.length > 10;
     clearCascadeTimers();
     sound8bit.playGachaReveal(result.highestRarity);
 
+    if (isMass) {
+      // Instant reveal for 100x pulls! Queue Mythic/Secret cutscenes (up to 5) so it feels epic without lag!
+      const allIdx = result.entries.map((_, i) => i);
+      setFlippedIndices(allIdx);
+      const ultraToPlay = unflipped
+        .filter(
+          (i) =>
+            (result.entries[i].rarity === 'mythic' || result.entries[i].rarity === 'secret') &&
+            !playedCutsceneIndices.includes(i)
+        )
+        .slice(0, 5);
+      if (ultraToPlay.length > 0) {
+        setPlayedCutsceneIndices((prev) => [...new Set([...prev, ...ultraToPlay])]);
+        setCutsceneQueue(ultraToPlay);
+        setCutsceneCursor(0);
+        setPhase('cutscene');
+      }
+      return;
+    }
+
+    setIsOpeningAll(true);
     const highToPlay = unflipped.filter(
       (i) => isHighRarity(result.entries[i].rarity) && !playedCutsceneIndices.includes(i)
     );
@@ -426,10 +449,35 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
 
   const topRarityMeta = RARITY_META[result.highestRarity];
   const isSingle = result.entries.length === 1;
+  const isMassPull = result.entries.length > 10;
   const singleEntry = result.entries[0];
   const newCount = result.entries.filter((e) => e.isNew).length;
   const dupCount = result.entries.length - newCount;
   const allFlipped = flippedIndices.length >= result.entries.length;
+
+  const rarityCounts = useMemo(() => {
+    const counts: Record<Rarity, number> = {
+      secret: 0,
+      mythic: 0,
+      legendary: 0,
+      epic: 0,
+      rare: 0,
+      common: 0,
+    };
+    for (const e of result.entries) counts[e.rarity] += 1;
+    return counts;
+  }, [result.entries]);
+
+  const displayIndexedEntries = useMemo(() => {
+    const list = result.entries.map((entry, idx) => ({ entry, idx }));
+    if (!isMassPull) return list;
+    const sorted = [...list].sort(
+      (a, b) => RARITY_ORDER[b.entry.rarity] - RARITY_ORDER[a.entry.rarity]
+    );
+    return massFilterHighOnly
+      ? sorted.filter((x) => RARITY_ORDER[x.entry.rarity] >= RARITY_ORDER.epic)
+      : sorted;
+  }, [result.entries, isMassPull, massFilterHighOnly]);
 
   const renderSpotlightCard = (entry: GachaPullEntry) => {
     const rMeta = RARITY_META[entry.rarity];
@@ -609,7 +657,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
               }}
             >
               {result.kind === 'hero' ? 'อัญเชิญฮีโร่' : 'อัญเชิญอุปกรณ์'}{' '}
-              {isSingle ? '1x' : '10x'} · สูงสุด: {topRarityMeta.label}
+              {isSingle ? '1x' : `${result.entries.length}x`} · สูงสุด: {topRarityMeta.label}
             </span>
             {isSingle ? (
               !flippedIndices.includes(0) && (
@@ -694,15 +742,84 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
                 >
                   {isOpeningAll
                     ? 'กำลังเปิดการ์ด...'
-                    : `เปิดการ์ดทั้งหมดพร้อมกัน (${flippedIndices.length}/10)`}
+                    : `เปิดการ์ดทั้งหมดพร้อมกัน (${flippedIndices.length}/${result.entries.length})`}
                 </button>
               )}
 
-              <div className="ten-pull-grid">
-                {result.entries.map((entry, idx) => {
-                  const rMeta = RARITY_META[entry.rarity];
-                  const isFlipped = flippedIndices.includes(idx);
-                  const isHigh = RARITY_ORDER[entry.rarity] >= 4;
+              {isMassPull && allFlipped && (
+                <div className="mass-pull-summary">
+                  <div className="mass-rarity-pills">
+                    {(['secret', 'mythic', 'legendary', 'epic', 'rare', 'common'] as Rarity[]).map(
+                      (rar) =>
+                        rarityCounts[rar] > 0 && (
+                          <span
+                            key={rar}
+                            className="reward-pill"
+                            style={{
+                              color: RARITY_META[rar].color,
+                              borderColor: RARITY_META[rar].border,
+                              backgroundColor: RARITY_META[rar].bg,
+                            }}
+                          >
+                            {RARITY_META[rar].label}: {rarityCounts[rar]}
+                          </span>
+                        )
+                    )}
+                  </div>
+                  <div className="mass-filter-row">
+                    <button
+                      type="button"
+                      className={`filter-pill ${massFilterHighOnly ? 'filter-pill-active' : ''}`}
+                      onClick={() => setMassFilterHighOnly(true)}
+                    >
+                      เฉพาะระดับสูง Epic+ (
+                      {rarityCounts.secret +
+                        rarityCounts.mythic +
+                        rarityCounts.legendary +
+                        rarityCounts.epic}
+                      )
+                    </button>
+                    <button
+                      type="button"
+                      className={`filter-pill ${!massFilterHighOnly ? 'filter-pill-active' : ''}`}
+                      onClick={() => setMassFilterHighOnly(false)}
+                    >
+                      ดูทั้งหมด {result.entries.length} ใบ
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isMassPull && !allFlipped ? (
+                <button
+                  type="button"
+                  className={`ten-card ten-card-back single-mystery-card ${
+                    result.highestRarity === 'secret'
+                      ? 'secret-glow-card card-pulse-high'
+                      : 'card-pulse-high'
+                  }`}
+                  style={{
+                    borderColor: topRarityMeta.border,
+                    background: `radial-gradient(circle, ${topRarityMeta.border}44 0%, #161029 75%)`,
+                  }}
+                  onClick={handleRevealAllTen}
+                >
+                  <span
+                    className="card-back-gem"
+                    style={{ borderColor: topRarityMeta.border, color: topRarityMeta.color }}
+                  >
+                    100x
+                  </span>
+                  <strong style={{ color: topRarityMeta.color, fontSize: 15 }}>
+                    แตะเพื่อเปิดการ์ดอัญเชิญทั้ง {result.entries.length} ใบทันที!
+                  </strong>
+                </button>
+              ) : (
+                <div className={`ten-pull-grid ${isMassPull ? 'mass-pull-scroll-grid' : ''}`}>
+                  {displayIndexedEntries.map(({ entry, idx }) => {
+                    const rMeta = RARITY_META[entry.rarity];
+                    const isFlipped = flippedIndices.includes(idx);
+                    const isHigh = RARITY_ORDER[entry.rarity] >= 4;
 
                   if (!isFlipped) {
                     return (
@@ -807,6 +924,7 @@ export const GachaSummonOverlay: React.FC<GachaSummonOverlayProps> = ({
                   );
                 })}
               </div>
+              )}
             </>
           )}
 

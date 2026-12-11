@@ -12,6 +12,8 @@ import {
 import {
   ALL_SLOTS,
   ascendHero,
+  attemptEnhanceItem,
+  attemptEnhanceRune,
   awakenHeroWithShard,
   claimBeginnerGrandReward,
   claimBeginnerQuest,
@@ -26,6 +28,7 @@ import {
   evolveItemWithDuplicate,
   feedHeroPotion,
   getClaimableQuestCount,
+  getEnhanceSuccessRate,
   getHeroLevelCap,
   getLevelUpPotionPreview,
   grantHeroToRoster,
@@ -480,5 +483,73 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     expect(sweepRes!.summary.expPotions).toBe(40);
     expect(sweepRes!.nextState.materials.expPotions).toBe(beforePotions + 40);
     expect(sweepRes!.nextState.materials.sweepTickets).toBe(beforeTickets - 5);
+  });
+
+  it('applies enhance success rates with +10% pity bonus on failure and supports Hard/Hell campaign modes', () => {
+    let state = createInitialSave();
+    state = {
+      ...state,
+      coins: 5000,
+      materials: { ...state.materials, forgeStones: 200 },
+      ownedItems: {
+        ...state.ownedItems,
+        w_iron_sword: { ...state.ownedItems.w_iron_sword, enhanceLevel: 6, enhanceFailStacks: 0 },
+      },
+    };
+
+    const rateAt6 = getEnhanceSuccessRate(6, 0);
+    expect(rateAt6.baseRatePct).toBeLessThan(100);
+
+    // Force failure with rng = 0.99 -> level stays 6, failStacks increments to 1 (+10% pity!)
+    const failRes = attemptEnhanceItem(state, 'w_iron_sword', () => 0.99);
+    expect(failRes.succeeded).toBe(false);
+    expect(failRes.nextState.ownedItems.w_iron_sword.enhanceLevel).toBe(6);
+    expect(failRes.nextState.ownedItems.w_iron_sword.enhanceFailStacks).toBe(1);
+    expect(getEnhanceSuccessRate(6, 1).totalRatePct).toBe(rateAt6.baseRatePct + 10);
+
+    // Next attempt succeeds with low rng -> level advances to 7 & failStacks resets to 0
+    const okRes = attemptEnhanceItem(failRes.nextState, 'w_iron_sword', () => 0.05);
+    expect(okRes.succeeded).toBe(true);
+    expect(okRes.nextState.ownedItems.w_iron_sword.enhanceLevel).toBe(7);
+    expect(okRes.nextState.ownedItems.w_iron_sword.enhanceFailStacks).toBe(0);
+
+    // Same for Runes
+    const rune = { ...generateFarmedRune('epic', () => 0.2), id: 'r_rate_test', enhanceLevel: 8 };
+    const runeState = { ...okRes.nextState, ownedRunes: { [rune.id]: rune } };
+    const rFail = attemptEnhanceRune(runeState, rune.id, () => 0.99);
+    expect(rFail.succeeded).toBe(false);
+    expect(rFail.nextState.ownedRunes[rune.id].enhanceLevel).toBe(8);
+    expect(rFail.nextState.ownedRunes[rune.id].enhanceFailStacks).toBe(1);
+
+    // Campaign Normal vs Hard vs Hell difficulty scaling & separate progression!
+    const bNorm = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'normal' }, () => 0.5);
+    const bHard = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'hard' }, () => 0.5);
+    const bHell = createBattle(state, { mode: 'campaign', zoneIndex: 0, stageIndex: 0, campaignDifficulty: 'hell' }, () => 0.5);
+    expect(bHard.enemies[0].maxHp).toBeGreaterThan(bNorm.enemies[0].maxHp * 3);
+    expect(bHell.enemies[0].maxHp).toBeGreaterThan(bHard.enemies[0].maxHp * 3);
+    expect(bHell.enemies[0].spd).toBeGreaterThan(bHard.enemies[0].spd);
+
+    const normWin = applyBattleVictoryRewards(state, bNorm, () => 0.5);
+    const hardWin = applyBattleVictoryRewards(state, bHard, () => 0.5);
+    const hellWin = applyBattleVictoryRewards(state, bHell, () => 0.5);
+    expect(hardWin.rewards.gems).toBeGreaterThan(normWin.rewards.gems * 2);
+    expect(hellWin.rewards.gems).toBeGreaterThan(hardWin.rewards.gems * 1.8);
+    expect(hellWin.nextState.campaignProgressByDiff.hell.stage).toBe(1);
+    expect(hellWin.nextState.campaignProgressByDiff.normal.stage).toBe(0);
+  });
+
+  it('supports 100x Gacha pulls using tickets + gems and triggers 60-pull Mythic hard pity', () => {
+    const rich = { ...createInitialSave(), gems: 9000, tickets: 10 };
+    // 100 rolls with 10 tickets -> uses 10 tickets + 90 * 90 = 8100 gems!
+    const hundred = pullGacha(rich, 'hero_limited', 100, () => 0.99);
+    expect(hundred).not.toBeNull();
+    expect(hundred!.result.entries).toHaveLength(100);
+    expect(hundred!.result.usedTickets).toBe(10);
+    expect(hundred!.result.usedGems).toBe(8100);
+    expect(hundred!.nextState.tickets).toBe(0);
+    expect(hundred!.nextState.gems).toBe(900);
+    expect(hundred!.nextState.totalPulls).toBe(100);
+    expect(hundred!.result.entries.some((e) => e.rarity === 'mythic')).toBe(true);
+    expect(RARITY_ORDER[hundred!.result.highestRarity]).toBeGreaterThanOrEqual(RARITY_ORDER.mythic);
   });
 });

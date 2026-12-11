@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
 import { DUNGEONS, getTowerFloorPreview } from '../data/dungeons';
 import { getCurrentMonthLabel, MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
-import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
+import {
+  CAMPAIGN_DIFFICULTIES,
+  CAMPAIGN_DIFFICULTY_META,
+  resolveEncounterInfo,
+  STAGES_PER_ZONE,
+  ZONES,
+} from '../data/zones';
 import type {
+  CampaignDifficulty,
+  CampaignProgress,
   DungeonId,
   DungeonSweepSummary,
   DungeonTier,
@@ -19,8 +27,9 @@ interface ModesTabProps {
   campaignZone: number;
   campaignStage: number;
   highestZoneUnlocked: number;
+  campaignProgressByDiff: Record<CampaignDifficulty, CampaignProgress>;
   highestTowerFloor: number;
-  onStartCampaign: (zoneIndex: number, stageIndex: number) => void;
+  onStartCampaign: (zoneIndex: number, stageIndex: number, difficulty: CampaignDifficulty) => void;
   onStartDungeon: (dungeonId: DungeonId, tier: DungeonTier) => void;
   onSweepDungeon: (dungeonId: DungeonId, tier: DungeonTier, runs: 1 | 5 | 10) => void;
   onDismissSweepSummary: () => void;
@@ -37,6 +46,7 @@ export const ModesTab: React.FC<ModesTabProps> = ({
   campaignZone,
   campaignStage,
   highestZoneUnlocked,
+  campaignProgressByDiff,
   highestTowerFloor,
   onStartCampaign,
   onStartDungeon,
@@ -47,10 +57,18 @@ export const ModesTab: React.FC<ModesTabProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'dungeon' | 'monthly' | 'tower' | 'campaign'>('dungeon');
   const [selectedDungeonId, setSelectedDungeonId] = useState<DungeonId>('potion_sanctum');
+  const [campaignDiff, setCampaignDiff] = useState<CampaignDifficulty>('normal');
 
   const activeDungeon = DUNGEONS.find((d) => d.id === selectedDungeonId) ?? DUNGEONS[0];
   const clearedForActive = clearedDungeonTiers[activeDungeon.id] ?? [];
   const sweepTickets = materials.sweepTickets ?? 0;
+
+  const activeCampaignProg: CampaignProgress =
+    campaignProgressByDiff?.[campaignDiff] ??
+    (campaignDiff === 'normal'
+      ? { zone: campaignZone, stage: campaignStage, highestZoneUnlocked }
+      : { zone: 0, stage: 0, highestZoneUnlocked: 0 });
+  const activeDiffMeta = CAMPAIGN_DIFFICULTY_META[campaignDiff];
 
   const nextTowerFloor = highestTowerFloor + 1;
   const nextTowerPreview = getTowerFloorPreview(nextTowerFloor);
@@ -58,7 +76,7 @@ export const ModesTab: React.FC<ModesTabProps> = ({
   const bossMilestonePreview = getTowerFloorPreview(nextBossMilestone);
 
   const zoneIndices = Array.from(
-    { length: Math.max(ZONES.length, highestZoneUnlocked + 1) },
+    { length: Math.max(ZONES.length, activeCampaignProg.highestZoneUnlocked + 1) },
     (_, i) => i
   );
   const stageIndices = Array.from({ length: STAGES_PER_ZONE }, (_, i) => i);
@@ -390,32 +408,84 @@ export const ModesTab: React.FC<ModesTabProps> = ({
 
       {subTab === 'campaign' && (
         <section className="pixel-panel">
-          <h2 className="section-heading">เนื้อเรื่องหลัก 10 โซน (60 ด่าน + โหมดนิรันดร์)</h2>
-          <p className="subtle-copy">
-            ด่านปัจจุบัน: โซน {campaignZone + 1} ด่าน {campaignStage + 1}/{STAGES_PER_ZONE} · ด่านที่ 3 มินิบอส · ด่านที่ 6 บอสประจำโซน!
-          </p>
+          <h2 className="section-heading">เนื้อเรื่องหลัก 10 โซน (ปกติ / ยาก / นรก)</h2>
+
+          {/* Normal / Hard / Hell Difficulty Switcher */}
+          <div className="campaign-diff-grid" role="tablist" aria-label="เลือกระดับความยากเนื้อเรื่องหลัก">
+            {CAMPAIGN_DIFFICULTIES.map((diffId) => {
+              const meta = CAMPAIGN_DIFFICULTY_META[diffId];
+              const active = campaignDiff === diffId;
+              const prog = campaignProgressByDiff?.[diffId] ?? {
+                zone: 0,
+                stage: 0,
+                highestZoneUnlocked: 0,
+              };
+              return (
+                <button
+                  key={diffId}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`dungeon-pick-btn ${active ? 'dungeon-pick-active' : ''}`}
+                  style={active ? { borderColor: meta.color, color: meta.color } : undefined}
+                  onClick={() => setCampaignDiff(diffId)}
+                >
+                  <span>
+                    {meta.label} ({meta.badge})
+                  </span>
+                  <small>
+                    โซน {prog.zone + 1}-{prog.stage + 1} · x{meta.rewardMult}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="campaign-diff-banner"
+            style={{ borderColor: activeDiffMeta.color }}
+          >
+            <strong style={{ color: activeDiffMeta.color }}>
+              โหมด{activeDiffMeta.label} ({activeDiffMeta.badge}) · รางวัล x{activeDiffMeta.rewardMult}
+            </strong>
+            <small className="subtle-copy">{activeDiffMeta.desc}</small>
+            <small className="subtle-copy">
+              ด่านปัจจุบัน: โซน {activeCampaignProg.zone + 1} ด่าน {activeCampaignProg.stage + 1}/{STAGES_PER_ZONE} · ด่านที่ 3 มินิบอส · ด่านที่ 6 บอสประจำโซน!
+            </small>
+          </div>
+
           <div className="zone-list">
             {zoneIndices.map((zIdx) => {
               const info = resolveEncounterInfo(zIdx, 0);
               const bossInfo = resolveEncounterInfo(zIdx, STAGES_PER_ZONE - 1);
-              const unlocked = zIdx <= highestZoneUnlocked;
+              const scaledBossHp = Math.round(bossInfo.scaledMaxHp * activeDiffMeta.hpMult);
+              const unlocked = zIdx <= activeCampaignProg.highestZoneUnlocked;
               return (
                 <div key={zIdx} className={`zone-card-v3 ${!unlocked ? 'zone-card-locked' : ''}`}>
                   <div className="zone-card-title">
                     <strong>
                       โซน {zIdx + 1}: {info.displayZoneName}
                     </strong>
-                    {zIdx === campaignZone && <span className="pixel-badge stage-badge">ปัจจุบัน</span>}
+                    {zIdx === activeCampaignProg.zone && (
+                      <span
+                        className="pixel-badge stage-badge"
+                        style={{ borderColor: activeDiffMeta.color, color: activeDiffMeta.color }}
+                      >
+                        {activeDiffMeta.badge}
+                      </span>
+                    )}
                   </div>
                   <small className="subtle-copy">
-                    บอสโซน: {bossInfo.displayMonsterName} (ความโหด HP ฐาน {bossInfo.scaledMaxHp.toLocaleString()})
+                    บอสโซน: {bossInfo.displayMonsterName} (ความโหด HP ฐาน {scaledBossHp.toLocaleString()})
                   </small>
                   {unlocked ? (
                     <div className="stage-pills-row-6">
                       {stageIndices.map((st) => {
-                        const isFrontier = zIdx === campaignZone && st === campaignStage;
+                        const isFrontier =
+                          zIdx === activeCampaignProg.zone && st === activeCampaignProg.stage;
                         const canEnter =
-                          zIdx < campaignZone || (zIdx === campaignZone && st <= campaignStage);
+                          zIdx < activeCampaignProg.zone ||
+                          (zIdx === activeCampaignProg.zone && st <= activeCampaignProg.stage);
                         const label =
                           st === STAGES_PER_ZONE - 1
                             ? `บอส ${zIdx + 1}-6`
@@ -428,7 +498,7 @@ export const ModesTab: React.FC<ModesTabProps> = ({
                             type="button"
                             disabled={!canEnter}
                             className={`stage-pick-btn ${isFrontier ? 'stage-pick-active' : ''}`}
-                            onClick={() => onStartCampaign(zIdx, st)}
+                            onClick={() => onStartCampaign(zIdx, st, campaignDiff)}
                           >
                             {label}
                           </button>
@@ -436,7 +506,9 @@ export const ModesTab: React.FC<ModesTabProps> = ({
                       })}
                     </div>
                   ) : (
-                    <span className="locked-label">ปราบบอสด่าน 6 ของโซนก่อนหน้าเพื่อปลดล็อก</span>
+                    <span className="locked-label">
+                      ปราบบอสด่าน 6 ของโซนก่อนหน้าในโหมด{activeDiffMeta.label}เพื่อปลดล็อก
+                    </span>
                   )}
                 </div>
               );

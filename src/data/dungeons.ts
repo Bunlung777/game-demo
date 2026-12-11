@@ -44,10 +44,10 @@ const TIER_TITLES: Record<DungeonTier, string> = {
 
 const ALL_TIERS: DungeonTier[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-// Progressive 10-stage scaling curve: smooth early progression -> challenging endgame farming!
-const TIER_CP_BASE = [600, 1200, 2100, 3400, 5200, 7800, 11500, 16800, 24500, 36000];
-const TIER_HP_SCALE = [0.9, 1.55, 2.45, 3.8, 5.7, 8.4, 12.2, 17.5, 25.0, 36.0];
-const TIER_ATK_SCALE = [0.85, 1.35, 1.95, 2.75, 3.8, 5.1, 6.8, 9.0, 11.8, 15.5];
+// Escalated high-challenge 10-stage scaling curve: demands hero upgrades, runes & high-enhanced gear!
+const TIER_CP_BASE = [900, 2000, 3800, 6800, 11500, 18500, 29000, 44000, 66000, 98000];
+const TIER_HP_SCALE = [1.25, 2.4, 4.2, 7.2, 11.8, 18.5, 28.5, 43.0, 64.0, 95.0];
+const TIER_ATK_SCALE = [1.15, 1.95, 3.0, 4.4, 6.2, 8.6, 11.8, 15.8, 21.0, 28.0];
 
 function buildPotionTiers(): DungeonTierDef[] {
   const potions = [8, 14, 24, 38, 56, 80, 112, 155, 215, 300];

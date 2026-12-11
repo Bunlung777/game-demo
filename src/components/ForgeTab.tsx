@@ -13,6 +13,7 @@ import {
   ALL_SLOTS,
   getEffectiveItemStats,
   getEnhanceCost,
+  getEnhanceSuccessRate,
   getGearMainStatLabel,
   getGearVisualTier,
   MAX_ENHANCE,
@@ -68,6 +69,9 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
   );
 
   const enhanceCost = owned ? getEnhanceCost(owned.enhanceLevel) : { forgeStones: 0, coins: 0 };
+  const enhanceRate = owned
+    ? getEnhanceSuccessRate(owned.enhanceLevel, owned.enhanceFailStacks ?? 0)
+    : { baseRatePct: 100, bonusRatePct: 0, totalRatePct: 100 };
   const canEnhance =
     Boolean(owned) &&
     owned!.enhanceLevel < MAX_ENHANCE &&
@@ -86,6 +90,9 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
   const runeEnhanceCost = selectedRune
     ? getEnhanceCost(selectedRune.enhanceLevel)
     : { forgeStones: 0, coins: 0 };
+  const runeEnhanceRate = selectedRune
+    ? getEnhanceSuccessRate(selectedRune.enhanceLevel, selectedRune.enhanceFailStacks ?? 0)
+    : { baseRatePct: 100, bonusRatePct: 0, totalRatePct: 100 };
   const canEnhanceRune =
     Boolean(selectedRune) &&
     selectedRune!.enhanceLevel < MAX_ENHANCE &&
@@ -226,8 +233,34 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
             )}
           </div>
 
-          {/* 2 Forge Actions: Enhance (+1..+15) & Evolve Star (Duplicates!) */}
+          {/* 2 Forge Actions: Enhance (+1..+15 with Success Rate) & Evolve Star (Duplicates!) */}
           <div className="forge-actions-stack">
+            {owned.enhanceLevel < MAX_ENHANCE && (
+              <div className="enhance-rate-bar">
+                <span>
+                  โอกาสตีบวกสำเร็จ:{' '}
+                  <strong
+                    style={{
+                      color:
+                        enhanceRate.totalRatePct >= 80
+                          ? '#56e39f'
+                          : enhanceRate.totalRatePct >= 50
+                            ? '#ffd166'
+                            : '#ff5e7e',
+                    }}
+                  >
+                    {enhanceRate.totalRatePct}%
+                  </strong>
+                  {enhanceRate.bonusRatePct > 0 && (
+                    <small className="enhance-pity-tag">
+                      {' '}
+                      (พื้นฐาน {enhanceRate.baseRatePct}% + โบนัสพลาด +{enhanceRate.bonusRatePct}%)
+                    </small>
+                  )}
+                </span>
+                <small className="subtle-copy">พลาดไม่ลดขั้น · +10% โอกาสทุกครั้งที่พลาด</small>
+              </div>
+            )}
             <button
               type="button"
               className={`pixel-btn full-width-btn ${canEnhance ? 'pixel-btn-primary' : 'pixel-btn-ghost'}`}
@@ -236,7 +269,7 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
             >
               {owned.enhanceLevel >= MAX_ENHANCE
                 ? 'ตีบวกเต็ม +15 แล้ว!'
-                : `ตีบวกเป็น +${owned.enhanceLevel + 1} (${enhanceCost.forgeStones} หินตีบวก + ${enhanceCost.coins}G)`}
+                : `ตีบวกเป็น +${owned.enhanceLevel + 1} (${enhanceRate.totalRatePct}% · ${enhanceCost.forgeStones} หิน + ${enhanceCost.coins}G)`}
             </button>
 
             <button
@@ -373,6 +406,33 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
                 </div>
               </div>
 
+              {selectedRune.enhanceLevel < MAX_ENHANCE && (
+                <div className="enhance-rate-bar">
+                  <span>
+                    โอกาสตีบวกรูนสำเร็จ:{' '}
+                    <strong
+                      style={{
+                        color:
+                          runeEnhanceRate.totalRatePct >= 80
+                            ? '#56e39f'
+                            : runeEnhanceRate.totalRatePct >= 50
+                              ? '#ffd166'
+                              : '#ff5e7e',
+                      }}
+                    >
+                      {runeEnhanceRate.totalRatePct}%
+                    </strong>
+                    {runeEnhanceRate.bonusRatePct > 0 && (
+                      <small className="enhance-pity-tag">
+                        {' '}
+                        (พื้นฐาน {runeEnhanceRate.baseRatePct}% + โบนัสพลาด +{runeEnhanceRate.bonusRatePct}%)
+                      </small>
+                    )}
+                  </span>
+                  <small className="subtle-copy">พลาดไม่ลดขั้น · +10% โอกาสทุกครั้งที่พลาด</small>
+                </div>
+              )}
+
               <button
                 type="button"
                 className={`pixel-btn full-width-btn ${canEnhanceRune ? 'pixel-btn-primary' : 'pixel-btn-ghost'}`}
@@ -381,7 +441,7 @@ export const ForgeTab: React.FC<ForgeTabProps> = ({
               >
                 {selectedRune.enhanceLevel >= MAX_ENHANCE
                   ? 'ตีบวกรูนเต็ม +15 แล้ว!'
-                  : `ตีบวกรูนเป็น +${selectedRune.enhanceLevel + 1} (${runeEnhanceCost.forgeStones} หินตีบวก + ${runeEnhanceCost.coins}G)`}
+                  : `ตีบวกรูนเป็น +${selectedRune.enhanceLevel + 1} (${runeEnhanceRate.totalRatePct}% · ${runeEnhanceCost.forgeStones} หิน + ${runeEnhanceCost.coins}G)`}
               </button>
             </section>
           ) : (

@@ -8,7 +8,12 @@ import { HERO_MAP, TOWER_DUNGEON_BG_ASSET, ZONE_BG_ASSETS } from '../data/heroes
 import { GEAR_ITEMS, GEAR_MAP } from '../data/items';
 import { MONTHLY_EVENT_STAGES } from '../data/rpgQuests';
 import { generateFarmedRune } from '../data/runes';
-import { resolveEncounterInfo, STAGES_PER_ZONE, ZONES } from '../data/zones';
+import {
+  CAMPAIGN_DIFFICULTY_META,
+  resolveEncounterInfo,
+  STAGES_PER_ZONE,
+  ZONES,
+} from '../data/zones';
 import {
   computeActiveTeamPower,
   computeHeroStats,
@@ -21,6 +26,7 @@ import type {
   BattleRewardSummary,
   BattleState,
   BattleUnit,
+  CampaignDifficulty,
   DungeonId,
   DungeonSweepSummary,
   DungeonTier,
@@ -285,6 +291,7 @@ export function createBattle(
     mode: BattleMode;
     zoneIndex?: number;
     stageIndex?: number;
+    campaignDifficulty?: CampaignDifficulty;
     dungeonId?: DungeonId;
     dungeonTier?: DungeonTier;
     towerFloor?: number;
@@ -298,45 +305,55 @@ export function createBattle(
   let title = '';
   let subtitle = '';
   let bgAsset = ZONE_BG_ASSETS[0];
-  let zoneIndex = opts.zoneIndex ?? state.campaignZone;
-  let stageIndex = opts.stageIndex ?? state.campaignStage;
+  const campaignDifficulty: CampaignDifficulty = opts.campaignDifficulty ?? 'normal';
+  const diffProg = state.campaignProgressByDiff?.[campaignDifficulty] ?? {
+    zone: state.campaignZone,
+    stage: state.campaignStage,
+    highestZoneUnlocked: state.highestZoneUnlocked,
+  };
+  let zoneIndex = opts.zoneIndex ?? diffProg.zone;
+  let stageIndex = opts.stageIndex ?? diffProg.stage;
 
   if (opts.mode === 'campaign') {
+    const diffMeta = CAMPAIGN_DIFFICULTY_META[campaignDifficulty];
     const info = resolveEncounterInfo(zoneIndex, stageIndex);
     bgAsset = ZONE_BG_ASSETS[zoneIndex % ZONE_BG_ASSETS.length];
-    title = `เนื้อเรื่อง ${info.stageCode} · ${info.displayZoneName}`;
+    const diffTag = campaignDifficulty === 'normal' ? '' : ` [${diffMeta.label}]`;
+    title = `เนื้อเรื่อง${diffTag} ${info.stageCode} · ${info.displayZoneName}`;
     subtitle = info.isZoneBoss
-      ? `ศึกบอสประจำโซน: ${info.displayMonsterName}`
+      ? `ศึกบอสประจำโซน (${diffMeta.badge}): ${info.displayMonsterName}`
       : info.isMiniBoss
-        ? `ศึกมินิบอสกลางทาง: ${info.displayMonsterName}`
-        : 'กองกำลังศัตรูประจำด่าน';
+        ? `ศึกมินิบอสกลางทาง (${diffMeta.badge}): ${info.displayMonsterName}`
+        : `กองกำลังศัตรูระดับ${diffMeta.label}`;
 
     const zoneMonsters = info.zoneDef.monsters;
     const stepMult = 1 + stageIndex * 0.14;
     const cycleScale = (info.endlessCycle === 0 ? 1 : Math.pow(1.85, info.endlessCycle)) * stepMult;
-    const spdBonus = zoneIndex * 2 + stageIndex;
+    const hpScale = cycleScale * diffMeta.hpMult;
+    const atkScale = cycleScale * diffMeta.atkMult;
+    const spdBonus = zoneIndex * 2 + stageIndex + diffMeta.spdBonus;
 
     if (info.isZoneBoss) {
       enemies = [
-        buildEnemyUnit(zoneMonsters[0], 0, 0.78 * cycleScale, 0.88 * cycleScale, spdBonus, '', rng),
-        buildEnemyUnit(info.monster, 1, 1.12 * cycleScale, 1.08 * cycleScale, spdBonus + 2, '', rng),
-        buildEnemyUnit(zoneMonsters[1], 2, 0.78 * cycleScale, 0.88 * cycleScale, spdBonus, '', rng),
+        buildEnemyUnit(zoneMonsters[0], 0, 0.78 * hpScale, 0.88 * atkScale, spdBonus, '', rng),
+        buildEnemyUnit(info.monster, 1, 1.12 * hpScale, 1.08 * atkScale, spdBonus + 2, '', rng),
+        buildEnemyUnit(zoneMonsters[1], 2, 0.78 * hpScale, 0.88 * atkScale, spdBonus, '', rng),
       ];
     } else if (info.isMiniBoss) {
       enemies = [
-        buildEnemyUnit(zoneMonsters[0], 0, 0.75 * cycleScale, 0.85 * cycleScale, spdBonus, '', rng),
-        buildEnemyUnit(info.monster, 1, 0.98 * cycleScale, 0.98 * cycleScale, spdBonus + 1, '', rng),
-        buildEnemyUnit(zoneMonsters[1], 2, 0.75 * cycleScale, 0.85 * cycleScale, spdBonus, '', rng),
+        buildEnemyUnit(zoneMonsters[0], 0, 0.75 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
+        buildEnemyUnit(info.monster, 1, 0.98 * hpScale, 0.98 * atkScale, spdBonus + 1, '', rng),
+        buildEnemyUnit(zoneMonsters[1], 2, 0.75 * hpScale, 0.85 * atkScale, spdBonus, '', rng),
       ];
     } else {
       const second = zoneMonsters[(stageIndex + 1) % 3];
       enemies = [
-        buildEnemyUnit(info.monster, 0, 0.82 * cycleScale, 0.88 * cycleScale, spdBonus, ' A', rng),
-        buildEnemyUnit(second, 1, 0.88 * cycleScale, 0.92 * cycleScale, spdBonus, '', rng),
+        buildEnemyUnit(info.monster, 0, 0.82 * hpScale, 0.88 * atkScale, spdBonus, ' A', rng),
+        buildEnemyUnit(second, 1, 0.88 * hpScale, 0.92 * atkScale, spdBonus, '', rng),
       ];
-      if (stageIndex >= 1) {
+      if (stageIndex >= 1 || campaignDifficulty !== 'normal') {
         enemies.push(
-          buildEnemyUnit(info.monster, 2, 0.78 * cycleScale, 0.85 * cycleScale, spdBonus, ' B', rng)
+          buildEnemyUnit(info.monster, 2, 0.78 * hpScale, 0.85 * atkScale, spdBonus, ' B', rng)
         );
       }
     }
@@ -431,13 +448,13 @@ export function createBattle(
               : ZONE_BG_ASSETS[3];
     title = `${dungeon.name} · ${tierDef.label}`;
     subtitle = dungeon.rewardTag;
-    const spdBonus = (tierDef.tier - 1) * 5;
+    const spdBonus = 2 + (tierDef.tier - 1) * 6;
 
     const zMonsters = ZONES[dungeon.zoneVisualIndex % ZONES.length].monsters;
     enemies = [
-      buildEnemyUnit(zMonsters[0], 0, 0.82 * tierDef.hpScale, 0.85 * tierDef.atkScale, spdBonus, '', rng),
-      buildEnemyUnit(zMonsters[3], 1, 0.95 * tierDef.hpScale, 0.95 * tierDef.atkScale, spdBonus + 2, '', rng),
-      buildEnemyUnit(zMonsters[2], 2, 0.82 * tierDef.hpScale, 0.85 * tierDef.atkScale, spdBonus, '', rng),
+      buildEnemyUnit(zMonsters[0], 0, 0.92 * tierDef.hpScale, 0.92 * tierDef.atkScale, spdBonus, '', rng),
+      buildEnemyUnit(zMonsters[3], 1, 1.18 * tierDef.hpScale, 1.08 * tierDef.atkScale, spdBonus + 3, '', rng),
+      buildEnemyUnit(zMonsters[2], 2, 0.92 * tierDef.hpScale, 0.92 * tierDef.atkScale, spdBonus, '', rng),
     ];
   } else {
     const floor = Math.max(1, opts.towerFloor ?? state.highestTowerFloor + 1);
@@ -485,6 +502,7 @@ export function createBattle(
     bgAsset,
     zoneIndex,
     stageIndex,
+    campaignDifficulty: opts.mode === 'campaign' ? campaignDifficulty : undefined,
     dungeonId: opts.dungeonId,
     dungeonTier: opts.dungeonTier,
     towerFloor: opts.towerFloor,
@@ -993,34 +1011,81 @@ export function applyBattleVictoryRewards(
   };
 
   if (battle.mode === 'campaign') {
+    const diff: CampaignDifficulty = battle.campaignDifficulty ?? 'normal';
+    const diffMeta = CAMPAIGN_DIFFICULTY_META[diff];
+    const rMult = diffMeta.rewardMult;
     const isZoneBoss = battle.stageIndex === STAGES_PER_ZONE - 1;
     const isMiniBoss = battle.stageIndex === 2;
     coins = Math.round(
       (55 + battle.zoneIndex * 38 + battle.stageIndex * 14 + (isZoneBoss ? 110 : isMiniBoss ? 50 : 0)) *
-        luckMult
+        luckMult *
+        rMult
     );
-    gems = Math.round(60 + battle.zoneIndex * 20 + (isZoneBoss ? 180 : isMiniBoss ? 80 : 0));
-    tickets = isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.25 ? 1 : 0;
-    expPotions = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
-    ascensionShards = 1 + battle.zoneIndex + (isZoneBoss ? 4 : isMiniBoss ? 2 : 0);
-    forgeStones = 3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0);
-    sweepTickets = isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.35 ? 1 : 0;
-    if (isZoneBoss) {
-      runeDropCount = 1;
-      runeDropRarity = battle.zoneIndex >= 5 ? 'legendary' : battle.zoneIndex >= 2 ? 'epic' : 'rare';
+    gems = Math.round((60 + battle.zoneIndex * 20 + (isZoneBoss ? 180 : isMiniBoss ? 80 : 0)) * rMult);
+    const diffExtraTickets = diff === 'hell' ? (isZoneBoss ? 2 : 1) : diff === 'hard' && isZoneBoss ? 1 : 0;
+    tickets = (isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.25 ? 1 : 0) + diffExtraTickets;
+    expPotions = Math.round((3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0)) * rMult);
+    ascensionShards = Math.round((1 + battle.zoneIndex + (isZoneBoss ? 4 : isMiniBoss ? 2 : 0)) * rMult);
+    forgeStones = Math.round((3 + battle.zoneIndex * 2 + (isZoneBoss ? 6 : isMiniBoss ? 3 : 0)) * rMult);
+    sweepTickets =
+      (isZoneBoss ? 2 : isMiniBoss ? 1 : rng() < 0.35 ? 1 : 0) +
+      (diff === 'hell' ? 2 : diff === 'hard' ? 1 : 0);
+
+    if (isZoneBoss || (diff !== 'normal' && isMiniBoss)) {
+      runeDropCount = diff === 'hell' ? 2 : 1;
+      runeDropRarity =
+        diff === 'hell'
+          ? battle.zoneIndex >= 4
+            ? 'mythic'
+            : 'legendary'
+          : diff === 'hard'
+            ? battle.zoneIndex >= 4
+              ? 'legendary'
+              : 'epic'
+            : battle.zoneIndex >= 5
+              ? 'legendary'
+              : battle.zoneIndex >= 2
+                ? 'epic'
+                : 'rare';
     }
 
-    if (battle.zoneIndex === synced.campaignZone && battle.stageIndex === synced.campaignStage) {
+    const baseDiffMap = nextState.campaignProgressByDiff ?? {
+      normal: {
+        zone: synced.campaignZone,
+        stage: synced.campaignStage,
+        highestZoneUnlocked: synced.highestZoneUnlocked,
+      },
+      hard: { zone: 0, stage: 0, highestZoneUnlocked: 0 },
+      hell: { zone: 0, stage: 0, highestZoneUnlocked: 0 },
+    };
+    const curProg = baseDiffMap[diff] ?? { zone: 0, stage: 0, highestZoneUnlocked: 0 };
+
+    if (battle.zoneIndex === curProg.zone && battle.stageIndex === curProg.stage) {
+      let nextZone = curProg.zone;
+      let nextStage = curProg.stage;
+      let nextHighest = curProg.highestZoneUnlocked;
       if (isZoneBoss) {
-        const nextZone = synced.campaignZone + 1;
-        nextState.campaignZone = nextZone;
-        nextState.campaignStage = 0;
-        if (nextZone > nextState.highestZoneUnlocked) {
-          nextState.highestZoneUnlocked = nextZone;
-          unlockedNewZone = resolveEncounterInfo(nextZone, 0).displayZoneName;
+        nextZone = curProg.zone + 1;
+        nextStage = 0;
+        if (nextZone > nextHighest) {
+          nextHighest = nextZone;
+          unlockedNewZone = `${resolveEncounterInfo(nextZone, 0).displayZoneName}${
+            diff === 'normal' ? '' : ` (${diffMeta.label})`
+          }`;
         }
       } else {
-        nextState.campaignStage = synced.campaignStage + 1;
+        nextStage = curProg.stage + 1;
+      }
+
+      nextState.campaignProgressByDiff = {
+        ...baseDiffMap,
+        [diff]: { zone: nextZone, stage: nextStage, highestZoneUnlocked: nextHighest },
+      };
+
+      if (diff === 'normal') {
+        nextState.campaignZone = nextZone;
+        nextState.campaignStage = nextStage;
+        nextState.highestZoneUnlocked = nextHighest;
       }
     }
   } else if (battle.mode === 'event') {

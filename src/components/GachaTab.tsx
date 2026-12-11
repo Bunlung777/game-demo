@@ -17,7 +17,7 @@ interface GachaTabProps {
   state: SaveState;
   luckStat: number;
   eventClaimableCount: number;
-  onPull: (bannerId: BannerId, count: 1 | 10) => void;
+  onPull: (bannerId: BannerId, count: 1 | 10 | 100) => void;
   onOpenEvent: () => void;
 }
 
@@ -36,6 +36,7 @@ export const GachaTab: React.FC<GachaTabProps> = ({
   const activePity = isHeroBanner ? state.heroPity : state.gearPity;
   const cost1 = getPullCostPreview(state, 1);
   const cost10 = getPullCostPreview(state, 10);
+  const cost100 = getPullCostPreview(state, 100);
 
   const formatCostLabel = (cost: { useTickets: number; useGems: number }) => {
     if (cost.useTickets > 0 && cost.useGems > 0) return `${cost.useTickets} ตั๋ว + ${cost.useGems} เพชร`;
@@ -242,6 +243,16 @@ export const GachaTab: React.FC<GachaTabProps> = ({
             <small>{formatCostLabel(cost10)}</small>
           </button>
         </div>
+
+        <button
+          type="button"
+          className={`pixel-btn full-width-btn summon-btn-hundred ${cost100.canAfford ? 'pixel-btn-success' : 'pixel-btn-ghost'}`}
+          disabled={!cost100.canAfford}
+          onClick={() => onPull(banner.id, 100)}
+        >
+          <span className="summon-btn-main">สุ่ม 100 ครั้งรวด! (การันตี Mythic+!)</span>
+          <small>{formatCostLabel(cost100)}</small>
+        </button>
       </section>
 
       <section className="pixel-panel pity-panel">

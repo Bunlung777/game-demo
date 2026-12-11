@@ -16,6 +16,14 @@ export type TabKey = 'battle' | 'modes' | 'gacha' | 'party' | 'forge';
 
 export type BattleMode = 'campaign' | 'dungeon' | 'tower' | 'monthly' | 'event';
 
+export type CampaignDifficulty = 'normal' | 'hard' | 'hell';
+
+export interface CampaignProgress {
+  zone: number;
+  stage: number;
+  highestZoneUnlocked: number;
+}
+
 export type DungeonId =
   | 'potion_sanctum'
   | 'ascension_ruins'
@@ -150,6 +158,7 @@ export interface OwnedRune {
   mainStat: { type: RuneMainStatType; value: number };
   subStats: GearSubStat[];
   enhanceLevel: number; // +0..+15
+  enhanceFailStacks?: number; // +10% pity bonus per failed enhance
 }
 
 export interface GearItem {
@@ -179,6 +188,7 @@ export interface OwnedItem {
   stars: number; // 1..5 (Refinement / Evolution tier — visibly evolves gear look!)
   duplicates: number; // extra copies waiting to be fused to evolve star tier!
   enhanceLevel: number; // +0..+15 (forged with Forge Stones + Coins)
+  enhanceFailStacks?: number; // +10% pity bonus per failed enhance
   subStats: GearSubStat[]; // unlocked at +3, +6, +9, +12, +15
   count: number;
 }
@@ -366,6 +376,7 @@ export interface BattleState {
   bgAsset: string;
   zoneIndex: number;
   stageIndex: number;
+  campaignDifficulty?: CampaignDifficulty;
   dungeonId?: DungeonId;
   dungeonTier?: DungeonTier;
   towerFloor?: number;
@@ -497,6 +508,7 @@ export interface SaveState {
   campaignZone: number;
   campaignStage: number; // 0..5 (6 stages per zone!)
   highestZoneUnlocked: number;
+  campaignProgressByDiff: Record<CampaignDifficulty, CampaignProgress>;
   highestTowerFloor: number;
   clearedDungeonTiers: Partial<Record<DungeonId, number[]>>;
   heroPity: PityState;

@@ -23,6 +23,8 @@ import {
 } from './engine/battleEngine';
 import {
   ascendHero,
+  attemptEnhanceItem,
+  attemptEnhanceRune,
   autoEquipActiveTeam,
   autoEquipRunesForHero,
   awakenHeroWithShard,
@@ -33,8 +35,6 @@ import {
   claimMonthlyQuest,
   computeActiveTeamPower,
   createInitialSave,
-  enhanceItem,
-  enhanceRune,
   equipItemForHero,
   equipRuneForHero,
   evolveItemWithDuplicate,
@@ -64,6 +64,7 @@ import type {
   BannerId,
   BattleActionVisual,
   BattleState,
+  CampaignDifficulty,
   DungeonId,
   DungeonSweepSummary,
   DungeonTier,
@@ -251,6 +252,7 @@ export const App: React.FC = () => {
           mode: battle.mode,
           zoneIndex: battle.zoneIndex,
           stageIndex: battle.stageIndex,
+          campaignDifficulty: battle.campaignDifficulty,
           dungeonId: battle.dungeonId,
           dungeonTier: battle.dungeonTier,
           towerFloor: battle.towerFloor,
@@ -322,10 +324,17 @@ export const App: React.FC = () => {
         dungeonTier: battle.dungeonTier,
       });
     } else {
+      const diff: CampaignDifficulty = battle.campaignDifficulty ?? 'normal';
+      const prog = state.campaignProgressByDiff?.[diff] ?? {
+        zone: state.campaignZone,
+        stage: state.campaignStage,
+        highestZoneUnlocked: state.highestZoneUnlocked,
+      };
       startFreshBattle({
         mode: 'campaign',
-        zoneIndex: state.campaignZone,
-        stageIndex: state.campaignStage,
+        zoneIndex: prog.zone,
+        stageIndex: prog.stage,
+        campaignDifficulty: diff,
       });
     }
   };
@@ -336,6 +345,7 @@ export const App: React.FC = () => {
       mode: battle.mode,
       zoneIndex: battle.zoneIndex,
       stageIndex: battle.stageIndex,
+      campaignDifficulty: battle.campaignDifficulty,
       dungeonId: battle.dungeonId,
       dungeonTier: battle.dungeonTier,
       towerFloor: battle.towerFloor,
@@ -344,7 +354,7 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleGachaPull = (bannerId: BannerId, count: 1 | 10) => {
+  const handleGachaPull = (bannerId: BannerId, count: 1 | 10 | 100) => {
     const pulled = pullGacha(state, bannerId, count);
     if (!pulled) return;
     setState(pulled.nextState);
@@ -360,6 +370,7 @@ export const App: React.FC = () => {
           mode: battle.mode,
           zoneIndex: battle.zoneIndex,
           stageIndex: battle.stageIndex,
+          campaignDifficulty: battle.campaignDifficulty,
           dungeonId: battle.dungeonId,
           dungeonTier: battle.dungeonTier,
           towerFloor: battle.towerFloor,
@@ -518,10 +529,16 @@ export const App: React.FC = () => {
               campaignZone={state.campaignZone}
               campaignStage={state.campaignStage}
               highestZoneUnlocked={state.highestZoneUnlocked}
+              campaignProgressByDiff={state.campaignProgressByDiff}
               highestTowerFloor={state.highestTowerFloor}
-              onStartCampaign={(z, s) => {
+              onStartCampaign={(z, s, diff: CampaignDifficulty) => {
                 sound8bit.playClick();
-                startFreshBattle({ mode: 'campaign', zoneIndex: z, stageIndex: s });
+                startFreshBattle({
+                  mode: 'campaign',
+                  zoneIndex: z,
+                  stageIndex: s,
+                  campaignDifficulty: diff,
+                });
               }}
               onStartDungeon={(dId: DungeonId, tier: DungeonTier) => {
                 sound8bit.playClick();
@@ -641,10 +658,18 @@ export const App: React.FC = () => {
             <ForgeTab
               state={state}
               onEnhanceItem={(itemId) => {
-                sound8bit.playUpgrade();
-                const next = enhanceItem(state, itemId);
-                updateStateAndSyncBattleIfNeeded(next, true);
-                showToast('ตีบวกอุปกรณ์สำเร็จ! พลังพุ่งขึ้นแล้ว!', 'gold');
+                const res = attemptEnhanceItem(state, itemId);
+                updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
+                if (res.succeeded) {
+                  sound8bit.playUpgrade();
+                  showToast(`ตีบวกสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%) พลังพุ่งขึ้นแล้ว!`, 'gold');
+                } else {
+                  sound8bit.playClick();
+                  showToast(
+                    `ตีบวกพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
+                    'info'
+                  );
+                }
               }}
               onRerollSubStats={(itemId) => {
                 sound8bit.playSpin();
@@ -659,10 +684,18 @@ export const App: React.FC = () => {
                 showToast('หลอมใบซ้ำอัปขั้นสำเร็จ! อาวุธเปลี่ยนหน้าตาและแรงขึ้นแล้ว!', 'gold');
               }}
               onEnhanceRune={(runeId) => {
-                sound8bit.playUpgrade();
-                const next = enhanceRune(state, runeId);
-                updateStateAndSyncBattleIfNeeded(next, true);
-                showToast('ตีบวกรูนสำเร็จ! ค่าหลักและค่ารองแกร่งขึ้นแล้ว!', 'gold');
+                const res = attemptEnhanceRune(state, runeId);
+                updateStateAndSyncBattleIfNeeded(res.nextState, res.succeeded);
+                if (res.succeeded) {
+                  sound8bit.playUpgrade();
+                  showToast(`ตีบวกรูนสำเร็จเป็น +${res.nextLevel}! (โอกาส ${res.ratePct}%)`, 'gold');
+                } else {
+                  sound8bit.playClick();
+                  showToast(
+                    `ตีบวกรูนพลาด! (โอกาส ${res.ratePct}%) ไม่ลดขั้น · รับโบนัสโอกาสสำเร็จ +10% ในครั้งถัดไป!`,
+                    'info'
+                  );
+                }
               }}
               onRerollRuneSubStats={(runeId) => {
                 sound8bit.playSpin();

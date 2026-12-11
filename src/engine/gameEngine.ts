@@ -33,6 +33,8 @@ import type {
   ActiveRuneSetStatus,
   ActiveSetStatus,
   BannerId,
+  CampaignDifficulty,
+  CampaignProgress,
   GachaPullEntry,
   GachaPullResult,
   GearItem,
@@ -88,6 +90,28 @@ export function getEnhanceCost(currentEnhance: number): { forgeStones: number; c
     forgeStones: 2 + currentEnhance * 2,
     coins: 35 + currentEnhance * 40,
   };
+}
+
+const ENHANCE_BASE_RATES = [100, 100, 95, 88, 80, 72, 64, 56, 48, 42, 36, 30, 25, 20, 15];
+export const ENHANCE_FAIL_PITY_BONUS_PCT = 10;
+
+export function getEnhanceSuccessRate(
+  currentEnhance: number,
+  failStacks = 0
+): { baseRatePct: number; bonusRatePct: number; totalRatePct: number } {
+  const idx = Math.min(ENHANCE_BASE_RATES.length - 1, Math.max(0, currentEnhance));
+  const baseRatePct = ENHANCE_BASE_RATES[idx];
+  const bonusRatePct = Math.max(0, failStacks) * ENHANCE_FAIL_PITY_BONUS_PCT;
+  const totalRatePct = Math.min(100, baseRatePct + bonusRatePct);
+  return { baseRatePct, bonusRatePct, totalRatePct };
+}
+
+export interface EnhanceAttemptResult {
+  nextState: SaveState;
+  succeeded: boolean;
+  ratePct: number;
+  nextLevel: number;
+  failStacks: number;
 }
 
 export function getHeroVisualTier(owned: OwnedHero): number {
@@ -467,6 +491,11 @@ export function createInitialSave(): SaveState {
     campaignZone: 0,
     campaignStage: 0,
     highestZoneUnlocked: 0,
+    campaignProgressByDiff: {
+      normal: { zone: 0, stage: 0, highestZoneUnlocked: 0 },
+      hard: { zone: 0, stage: 0, highestZoneUnlocked: 0 },
+      hell: { zone: 0, stage: 0, highestZoneUnlocked: 0 },
+    },
     highestTowerFloor: 0,
     clearedDungeonTiers: {},
     heroPity: { epic: 0, legendary: 0, mythic: 0, guaranteedFeatured: false },
@@ -636,19 +665,60 @@ export function toggleHeroInActiveTeam(state: SaveState, heroId: string): SaveSt
 }
 
 // ============================================================================
-// WEAPON & GEAR FORGE (+0..+15, RANDOM SUB-STATS, DUPLICATE STAR EVOLUTION)
+// WEAPON & GEAR FORGE (+0..+15 WITH SUCCESS RATE & PITY, SUB-STATS, EVOLUTION)
 // ============================================================================
-export function enhanceItem(
+export function attemptEnhanceItem(
   state: SaveState,
   itemId: string,
   rng: () => number = Math.random
-): SaveState {
+): EnhanceAttemptResult {
   const owned = state.ownedItems[itemId];
   const item = GEAR_MAP[itemId];
-  if (!owned || !item || owned.enhanceLevel >= MAX_ENHANCE) return state;
+  if (!owned || !item || owned.enhanceLevel >= MAX_ENHANCE) {
+    return {
+      nextState: state,
+      succeeded: false,
+      ratePct: 0,
+      nextLevel: owned?.enhanceLevel ?? 0,
+      failStacks: owned?.enhanceFailStacks ?? 0,
+    };
+  }
 
   const cost = getEnhanceCost(owned.enhanceLevel);
-  if (state.materials.forgeStones < cost.forgeStones || state.coins < cost.coins) return state;
+  if (state.materials.forgeStones < cost.forgeStones || state.coins < cost.coins) {
+    return {
+      nextState: state,
+      succeeded: false,
+      ratePct: getEnhanceSuccessRate(owned.enhanceLevel, owned.enhanceFailStacks ?? 0).totalRatePct,
+      nextLevel: owned.enhanceLevel,
+      failStacks: owned.enhanceFailStacks ?? 0,
+    };
+  }
+
+  const rateInfo = getEnhanceSuccessRate(owned.enhanceLevel, owned.enhanceFailStacks ?? 0);
+  const succeeded = rng() * 100 < rateInfo.totalRatePct;
+  const synced = ensureCurrentMonth(state);
+
+  if (!succeeded) {
+    const nextStacks = (owned.enhanceFailStacks ?? 0) + 1;
+    const nextState: SaveState = {
+      ...synced,
+      coins: synced.coins - cost.coins,
+      materials: { ...synced.materials, forgeStones: synced.materials.forgeStones - cost.forgeStones },
+      ownedItems: {
+        ...synced.ownedItems,
+        [itemId]: { ...owned, enhanceFailStacks: nextStacks },
+      },
+      updatedAtMs: Date.now(),
+    };
+    return {
+      nextState,
+      succeeded: false,
+      ratePct: rateInfo.totalRatePct,
+      nextLevel: owned.enhanceLevel,
+      failStacks: nextStacks,
+    };
+  }
 
   const nextEnhance = owned.enhanceLevel + 1;
   const nextSubStats = [...owned.subStats];
@@ -662,8 +732,7 @@ export function enhanceItem(
     }
   }
 
-  const synced = ensureCurrentMonth(state);
-  return {
+  const nextState: SaveState = {
     ...synced,
     coins: synced.coins - cost.coins,
     materials: { ...synced.materials, forgeStones: synced.materials.forgeStones - cost.forgeStones },
@@ -671,10 +740,31 @@ export function enhanceItem(
     monthly: { ...synced.monthly, enhancesDone: synced.monthly.enhancesDone + 1 },
     ownedItems: {
       ...synced.ownedItems,
-      [itemId]: { ...owned, enhanceLevel: nextEnhance, subStats: nextSubStats },
+      [itemId]: {
+        ...owned,
+        enhanceLevel: nextEnhance,
+        enhanceFailStacks: 0,
+        subStats: nextSubStats,
+      },
     },
     updatedAtMs: Date.now(),
   };
+
+  return {
+    nextState,
+    succeeded: true,
+    ratePct: rateInfo.totalRatePct,
+    nextLevel: nextEnhance,
+    failStacks: 0,
+  };
+}
+
+export function enhanceItem(
+  state: SaveState,
+  itemId: string,
+  rng: () => number = Math.random
+): SaveState {
+  return attemptEnhanceItem(state, itemId, rng).nextState;
 }
 
 export function rerollItemSubStats(
@@ -772,16 +862,57 @@ export function autoEquipRunesForHero(state: SaveState, heroId: string): SaveSta
   return working;
 }
 
-export function enhanceRune(
+export function attemptEnhanceRune(
   state: SaveState,
   runeId: string,
   rng: () => number = Math.random
-): SaveState {
+): EnhanceAttemptResult {
   const rune = state.ownedRunes[runeId];
-  if (!rune || rune.enhanceLevel >= MAX_ENHANCE) return state;
+  if (!rune || rune.enhanceLevel >= MAX_ENHANCE) {
+    return {
+      nextState: state,
+      succeeded: false,
+      ratePct: 0,
+      nextLevel: rune?.enhanceLevel ?? 0,
+      failStacks: rune?.enhanceFailStacks ?? 0,
+    };
+  }
 
   const cost = getEnhanceCost(rune.enhanceLevel);
-  if (state.materials.forgeStones < cost.forgeStones || state.coins < cost.coins) return state;
+  if (state.materials.forgeStones < cost.forgeStones || state.coins < cost.coins) {
+    return {
+      nextState: state,
+      succeeded: false,
+      ratePct: getEnhanceSuccessRate(rune.enhanceLevel, rune.enhanceFailStacks ?? 0).totalRatePct,
+      nextLevel: rune.enhanceLevel,
+      failStacks: rune.enhanceFailStacks ?? 0,
+    };
+  }
+
+  const rateInfo = getEnhanceSuccessRate(rune.enhanceLevel, rune.enhanceFailStacks ?? 0);
+  const succeeded = rng() * 100 < rateInfo.totalRatePct;
+  const synced = ensureCurrentMonth(state);
+
+  if (!succeeded) {
+    const nextStacks = (rune.enhanceFailStacks ?? 0) + 1;
+    const nextState: SaveState = {
+      ...synced,
+      coins: synced.coins - cost.coins,
+      materials: { ...synced.materials, forgeStones: synced.materials.forgeStones - cost.forgeStones },
+      ownedRunes: {
+        ...synced.ownedRunes,
+        [runeId]: { ...rune, enhanceFailStacks: nextStacks },
+      },
+      updatedAtMs: Date.now(),
+    };
+    return {
+      nextState,
+      succeeded: false,
+      ratePct: rateInfo.totalRatePct,
+      nextLevel: rune.enhanceLevel,
+      failStacks: nextStacks,
+    };
+  }
 
   const nextEnhance = rune.enhanceLevel + 1;
   const nextSubs = [...rune.subStats];
@@ -795,8 +926,7 @@ export function enhanceRune(
     }
   }
 
-  const synced = ensureCurrentMonth(state);
-  return {
+  const nextState: SaveState = {
     ...synced,
     coins: synced.coins - cost.coins,
     materials: { ...synced.materials, forgeStones: synced.materials.forgeStones - cost.forgeStones },
@@ -804,10 +934,26 @@ export function enhanceRune(
     monthly: { ...synced.monthly, enhancesDone: synced.monthly.enhancesDone + 1 },
     ownedRunes: {
       ...synced.ownedRunes,
-      [runeId]: { ...rune, enhanceLevel: nextEnhance, subStats: nextSubs },
+      [runeId]: { ...rune, enhanceLevel: nextEnhance, enhanceFailStacks: 0, subStats: nextSubs },
     },
     updatedAtMs: Date.now(),
   };
+
+  return {
+    nextState,
+    succeeded: true,
+    ratePct: rateInfo.totalRatePct,
+    nextLevel: nextEnhance,
+    failStacks: 0,
+  };
+}
+
+export function enhanceRune(
+  state: SaveState,
+  runeId: string,
+  rng: () => number = Math.random
+): SaveState {
+  return attemptEnhanceRune(state, runeId, rng).nextState;
 }
 
 export function rerollRuneSubStats(
@@ -960,7 +1106,7 @@ export function autoEquipActiveTeam(state: SaveState): SaveState {
 // ============================================================================
 export function getPullCostPreview(
   state: SaveState,
-  count: 1 | 10
+  count: 1 | 10 | 100
 ): { canAfford: boolean; useTickets: number; useGems: number } {
   if (count === 1) {
     if (state.tickets >= 1) return { canAfford: true, useTickets: 1, useGems: 0 };
@@ -970,9 +1116,10 @@ export function getPullCostPreview(
       useGems: GACHA_SINGLE_GEM_COST,
     };
   }
-  const useTickets = Math.min(10, state.tickets);
-  const remainingPulls = 10 - useTickets;
-  const useGems = remainingPulls === 10 ? GACHA_TEN_GEM_COST : remainingPulls * 90;
+  const useTickets = Math.min(count, state.tickets);
+  const remainingPulls = count - useTickets;
+  const useGems =
+    count === 10 && remainingPulls === 10 ? GACHA_TEN_GEM_COST : remainingPulls * 90;
   return { canAfford: state.gems >= useGems, useTickets, useGems };
 }
 
@@ -1165,7 +1312,7 @@ function pickWeightedGear(
 export function pullGacha(
   state: SaveState,
   bannerId: BannerId,
-  count: 1 | 10,
+  count: 1 | 10 | 100,
   rng: () => number = Math.random
 ): { nextState: SaveState; result: GachaPullResult } | null {
   const cost = getPullCostPreview(state, count);
@@ -1442,6 +1589,7 @@ export function parseSaveJson(raw: string): SaveState | null {
         stars: it.stars ?? 1,
         duplicates: it.duplicates ?? 0,
         enhanceLevel: it.enhanceLevel ?? 0,
+        enhanceFailStacks: typeof it.enhanceFailStacks === 'number' ? it.enhanceFailStacks : 0,
         subStats: existingSubs,
         count: it.count ?? 1,
       };
@@ -1467,6 +1615,24 @@ export function parseSaveJson(raw: string): SaveState | null {
         parsed.clearedDungeonTiers && typeof parsed.clearedDungeonTiers === 'object'
           ? parsed.clearedDungeonTiers
           : {},
+      campaignProgressByDiff: {
+        normal: parsed.campaignProgressByDiff?.normal ?? {
+          zone: typeof parsed.campaignZone === 'number' ? parsed.campaignZone : 0,
+          stage: typeof parsed.campaignStage === 'number' ? parsed.campaignStage : 0,
+          highestZoneUnlocked:
+            typeof parsed.highestZoneUnlocked === 'number' ? parsed.highestZoneUnlocked : 0,
+        },
+        hard: parsed.campaignProgressByDiff?.hard ?? {
+          zone: 0,
+          stage: 0,
+          highestZoneUnlocked: 0,
+        },
+        hell: parsed.campaignProgressByDiff?.hell ?? {
+          zone: 0,
+          stage: 0,
+          highestZoneUnlocked: 0,
+        },
+      } as Record<CampaignDifficulty, CampaignProgress>,
       heroPity: {
         ...initial.heroPity,
         ...(parsed.heroPity ?? {}),
