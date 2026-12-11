@@ -43,12 +43,14 @@ import {
   getClaimableQuestCount,
   getPullCostPreview,
   getUnclaimedCodexIds,
+  isFreshUnplayedSave,
   loadSave,
   parseSaveJson,
   persistSave,
   pullGacha,
   rerollItemSubStats,
   rerollRuneSubStats,
+  shouldPreferCloudSave,
   toggleHeroInActiveTeam,
   unequipRuneFromHero,
 } from './engine/gameEngine';
@@ -58,6 +60,7 @@ import {
   signInWithGoogle,
   signOutGoogle,
   subscribeAuthState,
+  subscribeCloudSave,
   type CloudUserInfo,
 } from './services/firebase';
 import type {
@@ -106,6 +109,7 @@ export const App: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<number | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMsg | null>(null);
 
@@ -113,6 +117,10 @@ export const App: React.FC = () => {
   const rewardAppliedSeqRef = useRef<number | null>(null);
   const cloudSyncTimerRef = useRef<number | null>(null);
   const lastCutInSeqRef = useRef<number>(0);
+  const stateRef = useRef<SaveState>(state);
+  stateRef.current = state;
+  const cloudReadyUidRef = useRef<string | null>(null);
+  const lastSyncedUpdatedAtRef = useRef<number>(0);
 
   const showToast = (text: string, tone: ToastMsg['tone'] = 'info') => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -124,38 +132,133 @@ export const App: React.FC = () => {
     sound8bit.setEnabled(state.soundEnabled);
     persistSave(state);
 
-    if (cloudUser) {
+    // Only auto-upload AFTER initial Cloud load has completed for this user,
+    // never overwrite Cloud with an unplayed starter save, and never re-upload
+    // the exact timestamp we just received from Cloud.
+    if (
+      cloudUser &&
+      cloudReadyUidRef.current === cloudUser.uid &&
+      state.updatedAtMs > 0 &&
+      state.updatedAtMs !== lastSyncedUpdatedAtRef.current &&
+      !isFreshUnplayedSave(state)
+    ) {
       if (cloudSyncTimerRef.current) window.clearTimeout(cloudSyncTimerRef.current);
       setSyncStatus('syncing');
+      const snapshotToSave = state;
       cloudSyncTimerRef.current = window.setTimeout(() => {
-        saveToCloud(cloudUser.uid, state)
-          .then(() => setSyncStatus('synced'))
-          .catch(() => setSyncStatus('error'));
+        saveToCloud(cloudUser.uid, snapshotToSave)
+          .then(() => {
+            lastSyncedUpdatedAtRef.current = snapshotToSave.updatedAtMs;
+            setLastCloudSyncAt(Date.now());
+            setAuthError(null);
+            setSyncStatus('synced');
+          })
+          .catch((err) => {
+            setSyncStatus('error');
+            setAuthError(
+              err instanceof Error ? `ซิงก์ขึ้น Cloud ไม่สำเร็จ: ${err.message}` : 'ซิงก์ขึ้น Cloud ไม่สำเร็จ'
+            );
+          });
       }, 900);
     }
   }, [state, cloudUser]);
 
   useEffect(() => {
-    return subscribeAuthState((u) => {
+    let unsubCloudDoc: (() => void) | null = null;
+    let activeRunId = 0;
+
+    const unsubAuth = subscribeAuthState((u) => {
+      activeRunId += 1;
+      const runId = activeRunId;
+
+      if (unsubCloudDoc) {
+        unsubCloudDoc();
+        unsubCloudDoc = null;
+      }
+      if (cloudSyncTimerRef.current) {
+        window.clearTimeout(cloudSyncTimerRef.current);
+        cloudSyncTimerRef.current = null;
+      }
+      cloudReadyUidRef.current = null;
       setCloudUser(u);
+
       if (!u) {
         setSyncStatus('idle');
+        setLastCloudSyncAt(null);
         return;
       }
+
       setSyncStatus('syncing');
+      setAuthError(null);
+
       loadCloudSave(u.uid)
-        .then((cloudSave) => {
-          if (cloudSave && cloudSave.updatedAtMs > state.updatedAtMs) {
+        .then(async (cloudSave) => {
+          if (runId !== activeRunId) return;
+          const local = stateRef.current;
+
+          if (cloudSave && shouldPreferCloudSave(local, cloudSave)) {
+            lastSyncedUpdatedAtRef.current = cloudSave.updatedAtMs;
             setState(cloudSave);
             setBattle(createBattle(cloudSave, { mode: 'campaign' }));
+            setLastCloudSyncAt(Date.now());
             showToast(`โหลดเซฟจาก Google (${u.displayName}) สำเร็จ!`, 'success');
-          } else {
-            return saveToCloud(u.uid, state);
+          } else if (!isFreshUnplayedSave(local)) {
+            const toUpload =
+              local.updatedAtMs > 0 ? local : { ...local, updatedAtMs: Date.now() };
+            await saveToCloud(u.uid, toUpload);
+            if (runId !== activeRunId) return;
+            lastSyncedUpdatedAtRef.current = toUpload.updatedAtMs;
+            if (toUpload !== local) setState(toUpload);
+            setLastCloudSyncAt(Date.now());
+          } else if (cloudSave) {
+            lastSyncedUpdatedAtRef.current = cloudSave.updatedAtMs;
+            setState(cloudSave);
+            setBattle(createBattle(cloudSave, { mode: 'campaign' }));
+            setLastCloudSyncAt(Date.now());
           }
+
+          cloudReadyUidRef.current = u.uid;
+          setSyncStatus('synced');
+
+          // Live real-time listener: syncs automatically when another device updates Cloud!
+          unsubCloudDoc = subscribeCloudSave(
+            u.uid,
+            (remoteSave) => {
+              if (runId !== activeRunId || cloudReadyUidRef.current !== u.uid) return;
+              const current = stateRef.current;
+              const isNewer =
+                (isFreshUnplayedSave(current) && !isFreshUnplayedSave(remoteSave)) ||
+                (remoteSave.updatedAtMs > current.updatedAtMs &&
+                  remoteSave.updatedAtMs !== lastSyncedUpdatedAtRef.current);
+              if (isNewer) {
+                lastSyncedUpdatedAtRef.current = remoteSave.updatedAtMs;
+                setState(remoteSave);
+                setBattle(createBattle(remoteSave, { mode: 'campaign' }));
+                setLastCloudSyncAt(Date.now());
+                setSyncStatus('synced');
+                showToast('อัปเดตเซฟล่าสุดจากอีกเครื่องอัตโนมัติแล้ว!', 'success');
+              }
+            },
+            (err) => {
+              setSyncStatus('error');
+              setAuthError(`รับข้อมูล Real-time ไม่สำเร็จ: ${err.message}`);
+            }
+          );
         })
-        .then(() => setSyncStatus('synced'))
-        .catch(() => setSyncStatus('error'));
+        .catch((err) => {
+          if (runId !== activeRunId) return;
+          setSyncStatus('error');
+          setAuthError(
+            err instanceof Error ? `เชื่อมต่อ Cloud ไม่สำเร็จ: ${err.message}` : 'เชื่อมต่อ Cloud ไม่สำเร็จ'
+          );
+        });
     });
+
+    return () => {
+      activeRunId += 1;
+      if (unsubCloudDoc) unsubCloudDoc();
+      unsubAuth();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -822,6 +925,7 @@ export const App: React.FC = () => {
           <AuthModal
             user={cloudUser}
             syncStatus={syncStatus}
+            lastCloudSyncAt={lastCloudSyncAt}
             authError={authError}
             soundEnabled={state.soundEnabled}
             saveState={state}
@@ -841,19 +945,57 @@ export const App: React.FC = () => {
             onManualCloudSync={async () => {
               if (!cloudUser) return;
               setSyncStatus('syncing');
+              setAuthError(null);
               try {
-                await saveToCloud(cloudUser.uid, state);
+                const stamped: SaveState = { ...stateRef.current, updatedAtMs: Date.now() };
+                await saveToCloud(cloudUser.uid, stamped);
+                lastSyncedUpdatedAtRef.current = stamped.updatedAtMs;
+                setState(stamped);
+                cloudReadyUidRef.current = cloudUser.uid;
+                setLastCloudSyncAt(Date.now());
                 setSyncStatus('synced');
-                showToast('ซิงก์เซฟขึ้น Cloud สำเร็จ!', 'success');
-              } catch {
+                showToast('ส่งเซฟเครื่องนี้ขึ้น Cloud สำเร็จ!', 'success');
+              } catch (err) {
                 setSyncStatus('error');
+                setAuthError(
+                  err instanceof Error ? `ส่งเซฟขึ้น Cloud ไม่สำเร็จ: ${err.message}` : 'ส่งเซฟขึ้น Cloud ไม่สำเร็จ'
+                );
+              }
+            }}
+            onPullFromCloud={async () => {
+              if (!cloudUser) return;
+              setSyncStatus('syncing');
+              setAuthError(null);
+              try {
+                const cloudSave = await loadCloudSave(cloudUser.uid);
+                if (!cloudSave) {
+                  setSyncStatus('synced');
+                  showToast('ยังไม่พบเซฟบน Cloud ของบัญชีนี้', 'info');
+                  return;
+                }
+                lastSyncedUpdatedAtRef.current = cloudSave.updatedAtMs;
+                setState(cloudSave);
+                setBattle(createBattle(cloudSave, { mode: 'campaign' }));
+                cloudReadyUidRef.current = cloudUser.uid;
+                setLastCloudSyncAt(Date.now());
+                setSyncStatus('synced');
+                showToast('ดึงเซฟล่าสุดจาก Cloud ลงเครื่องนี้แล้ว!', 'success');
+              } catch (err) {
+                setSyncStatus('error');
+                setAuthError(
+                  err instanceof Error ? `ดึงเซฟจาก Cloud ไม่สำเร็จ: ${err.message}` : 'ดึงเซฟจาก Cloud ไม่สำเร็จ'
+                );
               }
             }}
             onImportSaveJson={(raw) => {
               const parsed = parseSaveJson(raw);
               if (!parsed) return false;
-              setState(parsed);
-              setBattle(createBattle(parsed, { mode: 'campaign' }));
+              const imported: SaveState = {
+                ...parsed,
+                updatedAtMs: Math.max(parsed.updatedAtMs, Date.now()),
+              };
+              setState(imported);
+              setBattle(createBattle(imported, { mode: 'campaign' }));
               showToast('นำเข้าไฟล์เซฟสำเร็จ!', 'success');
               return true;
             }}

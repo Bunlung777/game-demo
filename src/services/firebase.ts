@@ -12,6 +12,7 @@ import {
   doc,
   getDoc,
   getFirestore,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   type Firestore,
@@ -104,12 +105,40 @@ export async function loadCloudSave(uid: string): Promise<SaveState | null> {
 }
 
 export async function saveToCloud(uid: string, state: SaveState): Promise<void> {
-  if (!db) return;
+  if (!db) throw new Error('ยังไม่ได้เชื่อมต่อ Firebase Firestore');
+  const saveJson = JSON.stringify(state);
   const ref = doc(db, 'users', uid, 'saves', 'main');
   await setDoc(ref, {
     uid,
     version: SAVE_VERSION,
     updatedAt: serverTimestamp(),
-    saveJson: JSON.stringify(state),
+    saveJson,
   });
+}
+
+/**
+ * Subscribes to live Cloud Firestore updates for the user's canonical save slot
+ * so playing on another device automatically syncs to open tabs in real time.
+ */
+export function subscribeCloudSave(
+  uid: string,
+  onRemoteSave: (save: SaveState) => void,
+  onError?: (err: Error) => void
+): () => void {
+  if (!db) return () => undefined;
+  const ref = doc(db, 'users', uid, 'saves', 'main');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      // Ignore local pending writes echoed back from this same device
+      if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+      const data = snap.data();
+      if (typeof data?.saveJson !== 'string') return;
+      const parsed = parseSaveJson(data.saveJson);
+      if (parsed) onRemoteSave(parsed);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }

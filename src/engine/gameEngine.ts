@@ -518,8 +518,53 @@ export function createInitialSave(): SaveState {
     totalBattlesWon: 0,
     totalBossesDefeated: 0,
     soundEnabled: true,
-    updatedAtMs: Date.now(),
+    updatedAtMs: 0,
   };
+}
+
+/**
+ * Returns true when a save is a brand-new, unplayed starter save.
+ * Used during Cloud Sync so a fresh device NEVER overwrites a progressed Cloud save.
+ */
+export function isFreshUnplayedSave(state: SaveState): boolean {
+  if (
+    state.totalPulls > 0 ||
+    state.totalBattlesWon > 0 ||
+    state.totalBossesDefeated > 0 ||
+    state.highestTowerFloor > 0 ||
+    state.highestZoneUnlocked > 0 ||
+    state.campaignZone > 0 ||
+    state.campaignStage > 0 ||
+    state.questCounters.dungeonsCleared > 0 ||
+    state.questCounters.enhancesDone > 0 ||
+    state.questCounters.ascensionsDone > 0 ||
+    state.claimedCodexIds.length > 0 ||
+    state.claimedBeginnerQuestIds.length > 0 ||
+    Object.keys(state.ownedRunes).length > 0 ||
+    Object.keys(state.ownedHeroes).length > STARTER_HERO_IDS.length
+  ) {
+    return false;
+  }
+  const heroes = Object.values(state.ownedHeroes);
+  if (heroes.some((h) => h.level > 1 || h.exp > 0 || h.ascension > 0 || h.stars > 1 || h.shards > 0)) {
+    return false;
+  }
+  const items = Object.values(state.ownedItems);
+  if (items.some((i) => i.enhanceLevel > 0 || i.stars > 1 || i.duplicates > 0)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Determines whether the remote Cloud save should win over the local device save on sign-in.
+ */
+export function shouldPreferCloudSave(local: SaveState, cloud: SaveState): boolean {
+  const localFresh = isFreshUnplayedSave(local);
+  const cloudFresh = isFreshUnplayedSave(cloud);
+  if (localFresh && !cloudFresh) return true;
+  if (!localFresh && cloudFresh) return false;
+  return cloud.updatedAtMs > local.updatedAtMs;
 }
 
 // ============================================================================
@@ -1695,7 +1740,7 @@ export function parseSaveJson(raw: string): SaveState | null {
       ownedRunes: parsed.ownedRunes && typeof parsed.ownedRunes === 'object' ? parsed.ownedRunes : {},
       activeTeamIds: validTeam.length > 0 ? validTeam.slice(0, 3) : Object.keys(ownedHeroes).slice(0, 3),
       claimedCodexIds: Array.isArray(parsed.claimedCodexIds) ? parsed.claimedCodexIds : [],
-      updatedAtMs: typeof parsed.updatedAtMs === 'number' ? parsed.updatedAtMs : Date.now(),
+      updatedAtMs: typeof parsed.updatedAtMs === 'number' ? parsed.updatedAtMs : 0,
     };
     return ensureCurrentMonth(normalized);
   } catch {

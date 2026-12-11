@@ -5,12 +5,14 @@ import type { SaveState } from '../types/game';
 interface AuthModalProps {
   user: CloudUserInfo | null;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  lastCloudSyncAt: number | null;
   authError: string | null;
   soundEnabled: boolean;
   saveState: SaveState;
   onGoogleLogin: () => void;
   onGoogleLogout: () => void;
   onManualCloudSync: () => void;
+  onPullFromCloud: () => void;
   onImportSaveJson: (raw: string) => boolean;
   onToggleSound: () => void;
   onResetSave: () => void;
@@ -20,12 +22,14 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({
   user,
   syncStatus,
+  lastCloudSyncAt,
   authError,
   soundEnabled,
   saveState,
   onGoogleLogin,
   onGoogleLogout,
   onManualCloudSync,
+  onPullFromCloud,
   onImportSaveJson,
   onToggleSound,
   onResetSave,
@@ -86,16 +90,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         : syncStatus === 'error'
                           ? 'ซิงก์ขัดข้อง (ยังเซฟในเครื่องไว้แล้ว)'
                           : 'พร้อมซิงก์'}
+                    {lastCloudSyncAt && syncStatus === 'synced' && (
+                      <span>
+                        {' '}
+                        · ล่าสุด{' '}
+                        {new Date(lastCloudSyncAt).toLocaleTimeString('th-TH', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
+              {authError && <div className="auth-error-box">{authError}</div>}
               <div className="auth-btn-row">
                 <button
                   type="button"
                   className="pixel-btn pixel-btn-success"
                   onClick={onManualCloudSync}
                 >
-                  ซิงก์ Cloud ทันที
+                  ส่งเซฟเครื่องนี้ขึ้น Cloud
+                </button>
+                <button
+                  type="button"
+                  className="pixel-btn pixel-btn-primary"
+                  onClick={onPullFromCloud}
+                >
+                  ดึงเซฟจาก Cloud ลงเครื่องนี้
                 </button>
                 <button
                   type="button"

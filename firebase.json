@@ -1,4 +1,16 @@
 {
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "QuestBit Pixel RPG",
+        "supportEmail": "bunlung7777l@gmail.com",
+        "authorizedRedirectUris": [
+          "https://temp-html-host-b7777.firebaseapp.com/__/auth/handler",
+          "http://localhost:5173"
+        ]
+      }
+    }
+  },
   "firestore": {
     "rules": "firestore.rules"
   }

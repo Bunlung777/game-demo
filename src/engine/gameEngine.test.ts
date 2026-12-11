@@ -34,8 +34,10 @@ import {
   getLevelUpPotionPreview,
   grantHeroToRoster,
   grantItemToInventory,
+  isFreshUnplayedSave,
   pullGacha,
   rerollItemSubStats,
+  shouldPreferCloudSave,
   toggleHeroInActiveTeam,
 } from './gameEngine';
 import { PITY_MYTHIC_LIMIT } from '../data/banners';
@@ -844,5 +846,28 @@ describe('QuestBit V4 Hero-Gacha, Evolution, Weapon Forge & Turn-Based Engine', 
     const secretHeroes = HERO_ROSTER.filter((h) => h.rarity === 'secret');
     expect(secretHeroes).toHaveLength(8);
     expect(secretHeroes.every((h) => Boolean(h.signatureWeaponId && GEAR_MAP[h.signatureWeaponId]))).toBe(true);
+  });
+
+  it('prevents a fresh device starter save from overwriting a progressed Cloud save across devices', () => {
+    const freshDeviceB = createInitialSave();
+    expect(freshDeviceB.updatedAtMs).toBe(0);
+    expect(isFreshUnplayedSave(freshDeviceB)).toBe(true);
+
+    // Device A played earlier and synced to Cloud
+    const pulled = pullGacha(createInitialSave(), 'hero_standard', 1, () => 0.1)!;
+    const cloudFromDeviceA = { ...pulled.nextState, updatedAtMs: 1_700_000_000_000 };
+    expect(isFreshUnplayedSave(cloudFromDeviceA)).toBe(false);
+
+    // Even if Device B somehow had a newer clock timestamp, fresh starter save must NEVER beat real Cloud progress
+    const freshWithClockSkew = { ...freshDeviceB, updatedAtMs: 1_900_000_000_000 };
+    expect(shouldPreferCloudSave(freshWithClockSkew, cloudFromDeviceA)).toBe(true);
+
+    // Conversely, a progressed local save beats a fresh/empty Cloud save
+    expect(shouldPreferCloudSave(cloudFromDeviceA, freshDeviceB)).toBe(false);
+
+    // When both devices have progress, the newer updatedAtMs wins
+    const newerCloud = { ...cloudFromDeviceA, coins: cloudFromDeviceA.coins + 500, updatedAtMs: 1_700_000_050_000 };
+    expect(shouldPreferCloudSave(cloudFromDeviceA, newerCloud)).toBe(true);
+    expect(shouldPreferCloudSave(newerCloud, cloudFromDeviceA)).toBe(false);
   });
 });
